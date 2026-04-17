@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime
+from datetime import date as Date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -42,7 +42,7 @@ class DeadlineOut(BaseModel):
     id: uuid.UUID
     course_id: uuid.UUID
     title: str
-    due_date: date
+    due_date: Date
     type: str
 
 
@@ -68,7 +68,7 @@ class CourseBrief(BaseModel):
 class StudyDayOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
-    date: date
+    date: Date
     completed: bool
     skipped: bool
     topic: TopicBrief
@@ -78,8 +78,34 @@ class StudyDayOut(BaseModel):
 class StudyDayUpdate(BaseModel):
     completed: bool | None = None
     skipped: bool | None = None
-    date: date | None = None
+    date: Date | None = None
 
 
 class HealthOut(BaseModel):
     status: str
+
+
+class ChatMessageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    conversation_id: str
+    role: str
+    content: str
+    created_at: datetime
+
+
+class ScheduleAction(BaseModel):
+    type: str  # "reschedule" | "skip" | "mark_complete"
+    study_day_id: uuid.UUID
+    new_date: Date | None = None
+
+
+class ChatRequest(BaseModel):
+    message: str
+    conversation_id: str = "default"
+
+
+class ChatResponse(BaseModel):
+    response: str
+    actions: list[ScheduleAction] = []
+    conversation_id: str

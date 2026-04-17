@@ -97,3 +97,13 @@ class Grade(Base):
     created_at: Mapped[datetime] = mapped_column(sa.DateTime, server_default=sa.func.now())
 
     course: Mapped["Course"] = relationship("Course", back_populates="grades")
+
+
+class ChatMessage(Base):
+    __tablename__ = "chat_messages"
+
+    id: Mapped[uuid.UUID] = mapped_column(sa.UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[str] = mapped_column(sa.Text, nullable=False, server_default="default")
+    role: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    content: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(sa.DateTime, server_default=sa.func.now())
