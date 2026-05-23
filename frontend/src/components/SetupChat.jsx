@@ -8,17 +8,32 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
   const [preferences, setPreferences] = useState(null);
   const [scheduleMsg, setScheduleMsg] = useState(null);
   const bottomRef = useRef(null);
+  const didSeedRef = useRef(false);
+  const msgIdRef = useRef(0);
+  const scheduleTimerRef = useRef(null);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Intentionally run once on mount — revisiting/courseData are read from the
+  // initial render only; the component unmounts when the view changes.
   useEffect(() => {
+    if (didSeedRef.current) return;
+    didSeedRef.current = true;
+
     const seedContent = revisiting
       ? `I'd like to review and update my existing study preferences${courseData ? ` for ${courseData.name}` : ''}.`
       : `Let's set up my study preferences${courseData ? ` for ${courseData.name}` : ''}.`;
 
     sendMessages([{ role: 'user', content: seedContent }]).then((data) => {
       if (!data) return;
-      setMessages([{ role: 'model', content: data.message }]);
+      setMessages([{ role: 'model', content: data.message, id: msgIdRef.current++ }]);
       if (data.preferences) setPreferences(data.preferences);
     });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (scheduleTimerRef.current) clearTimeout(scheduleTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -52,7 +67,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     e.preventDefault();
     if (!input.trim() || loading) return;
 
-    const userMsg = { role: 'user', content: input.trim() };
+    const userMsg = { role: 'user', content: input.trim(), id: msgIdRef.current++ };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput('');
@@ -60,16 +75,22 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     const data = await sendMessages(newMessages);
     if (!data) return;
 
-    setMessages((prev) => [...prev, { role: 'model', content: data.message }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: 'model', content: data.message, id: msgIdRef.current++ },
+    ]);
     if (data.preferences) setPreferences(data.preferences);
   }
 
   async function handleGenerate() {
     try {
       await fetch('/schedule/generate', { method: 'POST' });
-    } catch {}
+    } catch (err) {
+      // Fire-and-forget placeholder — endpoint returns 501 until Feature 4 is built.
+      console.warn('Schedule generate (placeholder):', err);
+    }
     setScheduleMsg('Schedule generation coming soon — check back after Feature 4 is built.');
-    setTimeout(() => onComplete(), 2000);
+    scheduleTimerRef.current = setTimeout(() => onComplete(), 2000);
   }
 
   return (
@@ -81,20 +102,31 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
         </p>
       )}
 
-      <div className="chat-thread">
-        {messages.map((m, i) => (
+      <div className="chat-thread" role="log" aria-live="polite">
+        {messages.map((m) => (
           <div
-            key={i}
+            key={m.id}
             className={`chat-bubble ${m.role === 'user' ? 'chat-bubble--user' : 'chat-bubble--bot'}`}
           >
             {m.content}
           </div>
         ))}
-        {loading && <div className="chat-bubble chat-bubble--bot chat-bubble--loading">…</div>}
+        {loading && (
+          <div
+            className="chat-bubble chat-bubble--bot chat-bubble--loading"
+            aria-label="Assistant is typing"
+          >
+            …
+          </div>
+        )}
         <div ref={bottomRef} />
       </div>
 
-      {error && <p className="error" style={{ marginTop: '0.75rem' }}>{error}</p>}
+      {error && (
+        <p className="error" role="alert" style={{ marginTop: '0.75rem' }}>
+          {error}
+        </p>
+      )}
 
       {preferences && (
         <div className="prefs-summary">
@@ -132,6 +164,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Type your reply…"
+            aria-label="Message"
             disabled={loading}
           />
           <button type="submit" className="btn-primary" disabled={loading || !input.trim()}>
