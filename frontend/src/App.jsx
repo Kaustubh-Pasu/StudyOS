@@ -5,57 +5,69 @@ import SupplementUpload from './components/SupplementUpload';
 import SetupChat from './components/SetupChat';
 import Nav from './components/Nav';
 
+const VIEWS = Object.freeze({
+  CREATE: 'create',
+  SUPPLEMENT: 'supplement',
+  REVIEW: 'review',
+  CHAT: 'chat',
+});
+
 export default function App() {
-  const [view, setView] = useState('create');
+  const [view, setView] = useState(VIEWS.CREATE);
   const [courseData, setCourseData] = useState(null);
   const [setupDone, setSetupDone] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
 
   useEffect(() => {
-    fetch('/preferences')
+    const controller = new AbortController();
+    fetch('/preferences', { signal: controller.signal })
       .then((res) => { if (res.ok) setSetupDone(true); })
-      .catch(() => {});
+      .catch((err) => {
+        if (err.name !== 'AbortError') console.error('Failed to load preferences:', err);
+      });
+    return () => controller.abort();
   }, []);
 
   function handleUploadSuccess(data) {
     setCourseData(data);
-    setView(data.flaggedModules?.length > 0 ? 'supplement' : 'review');
+    setView(data.flaggedModules?.length > 0 ? VIEWS.SUPPLEMENT : VIEWS.REVIEW);
   }
 
   function handleSupplementSuccess(data) {
     setCourseData(data);
-    setView('review');
+    setView(VIEWS.REVIEW);
   }
 
   function handleConfirm() {
     setRevisiting(false);
-    setView('chat');
+    setView(VIEWS.CHAT);
   }
 
   function handleSetupComplete() {
     setSetupDone(true);
     setRevisiting(false);
     setCourseData(null);
-    setView('create');
+    setView(VIEWS.CREATE);
   }
 
+  // courseData is null when revisiting from Nav (no active course); SetupChat handles both cases.
   function handleRevisit() {
     setRevisiting(true);
-    setView('chat');
+    setView(VIEWS.CHAT);
   }
 
   return (
     <>
       <Nav setupDone={setupDone} onRevisit={handleRevisit} />
       <div className="app">
-        {view === 'create' && <CourseCreation onSuccess={handleUploadSuccess} />}
-        {view === 'supplement' && courseData && (
+        {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
+        {view === VIEWS.SUPPLEMENT && courseData && (
           <SupplementUpload courseData={courseData} onSuccess={handleSupplementSuccess} />
         )}
-        {view === 'review' && courseData && (
+        {view === VIEWS.REVIEW && courseData && (
           <ConceptReview courseData={courseData} onConfirm={handleConfirm} />
         )}
-        {view === 'chat' && (
+        {view === VIEWS.CHAT && (
           <SetupChat
             courseData={courseData}
             revisiting={revisiting}
