@@ -209,6 +209,9 @@ When you have collected and confirmed all required information, respond with:
 {"message": "summary of what was set up", "preferences": {"availableDays": [...], "dailyHours": <number>, "courseModes": {"<courseId>": "<on-pace|ahead>"}}}`;
 }
 
+const VALID_DAYS = new Set(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+const VALID_MODES = new Set(['on-pace', 'ahead']);
+
 function validateChatResponse(data) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     throw new Error('Chat response must be a JSON object');
@@ -218,14 +221,21 @@ function validateChatResponse(data) {
     throw new Error('preferences must be null or an object');
   }
   if (data.preferences) {
-    if (!Array.isArray(data.preferences.availableDays)) {
-      throw new Error('preferences.availableDays must be an array');
+    const { availableDays, dailyHours, courseModes } = data.preferences;
+    if (!Array.isArray(availableDays) || availableDays.length === 0 ||
+        !availableDays.every((d) => VALID_DAYS.has(d))) {
+      throw new Error('preferences.availableDays must be a non-empty array of weekday names');
     }
-    if (typeof data.preferences.dailyHours !== 'number') {
-      throw new Error('preferences.dailyHours must be a number');
+    if (!Number.isFinite(dailyHours) || dailyHours <= 0 || dailyHours > 24) {
+      throw new Error('preferences.dailyHours must be a positive number up to 24');
     }
-    if (typeof data.preferences.courseModes !== 'object' || data.preferences.courseModes === null) {
+    if (typeof courseModes !== 'object' || courseModes === null) {
       throw new Error('preferences.courseModes must be an object');
+    }
+    for (const mode of Object.values(courseModes)) {
+      if (!VALID_MODES.has(mode)) {
+        throw new Error('preferences.courseModes values must be "on-pace" or "ahead"');
+      }
     }
   }
 }

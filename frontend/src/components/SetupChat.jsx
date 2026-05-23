@@ -84,9 +84,10 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
 
   async function handleGenerate() {
     try {
-      await fetch('/schedule/generate', { method: 'POST' });
+      const res = await fetch('/schedule/generate', { method: 'POST' });
+      // 501 is expected until Feature 4 is built; any other non-ok status is unexpected.
+      if (!res.ok && res.status !== 501) console.warn('Schedule generate returned', res.status);
     } catch (err) {
-      // Fire-and-forget placeholder — endpoint returns 501 until Feature 4 is built.
       console.warn('Schedule generate (placeholder):', err);
     }
     setScheduleMsg('Schedule generation coming soon — check back after Feature 4 is built.');

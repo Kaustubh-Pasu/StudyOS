@@ -15,11 +15,16 @@ router.get('/', (req, res) => {
     if (!fs.existsSync(prefsPath)) {
       return res.status(404).json({ error: 'No preferences found.' });
     }
-    const prefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8'));
+    let prefs;
+    try {
+      prefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8'));
+    } catch {
+      return res.status(404).json({ error: 'No preferences found.' });
+    }
     res.json(prefs);
   } catch (err) {
     console.error('Preferences error:', err);
-    res.status(500).json({ error: err.message });
+    res.status(500).json({ error: 'Failed to read preferences.' });
   }
 });
 
