@@ -210,6 +210,9 @@ When you have collected and confirmed all required information, respond with:
 }
 
 function validateChatResponse(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Chat response must be a JSON object');
+  }
   if (typeof data.message !== 'string') throw new Error('Response missing message string');
   if (data.preferences !== null && typeof data.preferences !== 'object') {
     throw new Error('preferences must be null or an object');
@@ -228,6 +231,9 @@ function validateChatResponse(data) {
 }
 
 async function chatSetup(messages, course, existingPrefs) {
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new Error('chatSetup requires at least one message');
+  }
   const model = genAI.getGenerativeModel({
     model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     systemInstruction: chatSetupSystemPrompt(course, existingPrefs),

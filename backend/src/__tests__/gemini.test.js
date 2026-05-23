@@ -175,4 +175,21 @@ describe('chatSetup', () => {
     expect(result.message).toBe('Retry!');
     expect(mockSendMessage).toHaveBeenCalledTimes(2);
   });
+
+  it('retries when first response fails schema validation', async () => {
+    mockSendMessage
+      .mockResolvedValueOnce({ response: { text: () => JSON.stringify({ message: 123 }) } })
+      .mockResolvedValueOnce({
+        response: { text: () => JSON.stringify({ message: 'ok', preferences: null }) },
+      });
+
+    const result = await chatSetup(
+      [{ role: 'user', content: 'Hello' }],
+      { id: 'cs101', name: 'CS 101' },
+      null
+    );
+
+    expect(result.message).toBe('ok');
+    expect(mockSendMessage).toHaveBeenCalledTimes(2);
+  });
 });
