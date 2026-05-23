@@ -1,6 +1,6 @@
 export default function Nav({ setupDone, onRevisit }) {
   return (
-    <header className="nav">
+    <nav className="nav">
       <div className="nav-inner">
         <span className="nav-brand">StudyOS</span>
         {setupDone && (
@@ -9,6 +9,6 @@ export default function Nav({ setupDone, onRevisit }) {
           </button>
         )}
       </div>
-    </header>
+    </nav>
   );
 }
