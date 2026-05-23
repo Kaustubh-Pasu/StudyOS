@@ -1,16 +1,24 @@
 jest.mock('@google/generative-ai');
 
-// Set up implementation before gemini.js loads (genAI is created at module level)
 const mockGenerateContent = jest.fn();
+const mockSendMessage = jest.fn();
+const mockStartChat = jest.fn(() => ({ sendMessage: mockSendMessage }));
+
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 GoogleGenerativeAI.mockImplementation(() => ({
-  getGenerativeModel: () => ({ generateContent: mockGenerateContent }),
+  getGenerativeModel: () => ({
+    generateContent: mockGenerateContent,
+    startChat: mockStartChat,
+  }),
 }));
 
-const { parseModuleSupplement } = require('../services/gemini');
+const { parseModuleSupplement, chatSetup } = require('../services/gemini');
 
 beforeEach(() => {
   mockGenerateContent.mockReset();
+  mockSendMessage.mockReset();
+  mockStartChat.mockReset();
+  mockStartChat.mockImplementation(() => ({ sendMessage: mockSendMessage }));
 });
 
 describe('parseModuleSupplement', () => {
@@ -94,5 +102,77 @@ describe('parseModuleSupplement', () => {
 
     const result = await parseModuleSupplement(moduleNames, 'content');
     expect(result.modules[0].concepts[0].difficulty).toBe(5);
+  });
+});
+
+describe('chatSetup', () => {
+  it('returns message and null preferences mid-conversation', async () => {
+    mockSendMessage.mockResolvedValueOnce({
+      response: { text: () => JSON.stringify({ message: 'Which days?', preferences: null }) },
+    });
+
+    const result = await chatSetup(
+      [{ role: 'user', content: 'Hello' }],
+      { id: 'cs101', name: 'CS 101' },
+      null
+    );
+
+    expect(result.message).toBe('Which days?');
+    expect(result.preferences).toBeNull();
+  });
+
+  it('returns preferences object when setup is complete', async () => {
+    const prefs = { availableDays: ['Monday'], dailyHours: 2, courseModes: { cs101: 'ahead' } };
+    mockSendMessage.mockResolvedValueOnce({
+      response: { text: () => JSON.stringify({ message: 'All done!', preferences: prefs }) },
+    });
+
+    const result = await chatSetup(
+      [{ role: 'user', content: 'Yes, that works.' }],
+      { id: 'cs101', name: 'CS 101' },
+      null
+    );
+
+    expect(result.preferences.availableDays).toEqual(['Monday']);
+    expect(result.preferences.courseModes.cs101).toBe('ahead');
+  });
+
+  it('passes prior messages as history and last message via sendMessage', async () => {
+    mockSendMessage.mockResolvedValueOnce({
+      response: { text: () => JSON.stringify({ message: 'Reply', preferences: null }) },
+    });
+
+    const messages = [
+      { role: 'user', content: 'Hello' },
+      { role: 'model', content: 'Hi there' },
+      { role: 'user', content: 'Next question' },
+    ];
+
+    await chatSetup(messages, { id: 'cs101', name: 'CS 101' }, null);
+
+    expect(mockStartChat).toHaveBeenCalledWith({
+      history: [
+        { role: 'user', parts: [{ text: 'Hello' }] },
+        { role: 'model', parts: [{ text: 'Hi there' }] },
+      ],
+    });
+    expect(mockSendMessage).toHaveBeenCalledWith('Next question');
+  });
+
+  it('retries when first response is not valid JSON', async () => {
+    mockSendMessage
+      .mockResolvedValueOnce({ response: { text: () => 'not json' } })
+      .mockResolvedValueOnce({
+        response: { text: () => JSON.stringify({ message: 'Retry!', preferences: null }) },
+      });
+
+    const result = await chatSetup(
+      [{ role: 'user', content: 'Hello' }],
+      { id: 'cs101', name: 'CS 101' },
+      null
+    );
+
+    expect(result.message).toBe('Retry!');
+    expect(mockSendMessage).toHaveBeenCalledTimes(2);
   });
 });

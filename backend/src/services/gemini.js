@@ -180,4 +180,79 @@ ${supplementText}`;
   return data;
 }
 
-module.exports = { parseSyllabus, parseModuleSupplement };
+function chatSetupSystemPrompt(course, existingPrefs) {
+  const courseInfo = course
+    ? `The course being set up is: "${course.name}" (ID: ${course.id}).`
+    : 'The user is revisiting to update their existing preferences. No specific new course is being added.';
+
+  const prefsInfo = existingPrefs
+    ? `Existing preferences on file: ${JSON.stringify(existingPrefs)}. Open by summarising the current settings and asking what the user would like to change.`
+    : 'No preferences have been set yet. Start by greeting the user and asking which days of the week they are available to study.';
+
+  return `You are a study setup assistant for StudyOS, helping a student configure their study schedule.
+
+${courseInfo}
+
+${prefsInfo}
+
+Your goal is to collect the following through natural conversation, one question at a time:
+1. availableDays — which days of the week they can study (e.g. ["Monday", "Wednesday", "Friday"])
+2. dailyHours — how many hours per day they plan to study (a positive number)
+${course ? `3. studyMode for "${course.name}" — either "on-pace" (match the class schedule) or "ahead" (complete modules before class covers them)` : '3. Any updates to existing settings the user wants to make'}
+
+Keep preferences null until ALL required inputs are confirmed.
+
+CRITICAL: You MUST always respond with ONLY valid JSON — no markdown, no code fences, no text outside the JSON:
+{"message": "your conversational reply here", "preferences": null}
+
+When you have collected and confirmed all required information, respond with:
+{"message": "summary of what was set up", "preferences": {"availableDays": [...], "dailyHours": <number>, "courseModes": {"<courseId>": "<on-pace|ahead>"}}}`;
+}
+
+function validateChatResponse(data) {
+  if (typeof data.message !== 'string') throw new Error('Response missing message string');
+  if (data.preferences !== null && typeof data.preferences !== 'object') {
+    throw new Error('preferences must be null or an object');
+  }
+  if (data.preferences) {
+    if (!Array.isArray(data.preferences.availableDays)) {
+      throw new Error('preferences.availableDays must be an array');
+    }
+    if (typeof data.preferences.dailyHours !== 'number') {
+      throw new Error('preferences.dailyHours must be a number');
+    }
+    if (typeof data.preferences.courseModes !== 'object' || data.preferences.courseModes === null) {
+      throw new Error('preferences.courseModes must be an object');
+    }
+  }
+}
+
+async function chatSetup(messages, course, existingPrefs) {
+  const model = genAI.getGenerativeModel({
+    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    systemInstruction: chatSetupSystemPrompt(course, existingPrefs),
+  });
+
+  const history = messages.slice(0, -1).map((m) => ({
+    role: m.role,
+    parts: [{ text: m.content }],
+  }));
+  const lastContent = messages[messages.length - 1].content;
+
+  const first = await model.startChat({ history }).sendMessage(lastContent);
+  try {
+    const data = extractJSON(first.response.text());
+    validateChatResponse(data);
+    return data;
+  } catch (err) {
+    console.warn('First chat parse failed:', err.message, '— retrying');
+  }
+
+  const retryContent = `${lastContent}\n\nIMPORTANT: Respond ONLY with raw JSON matching exactly one of these shapes:\n{"message":"your reply","preferences":null}\n{"message":"summary","preferences":{"availableDays":[...],"dailyHours":2,"courseModes":{"id":"on-pace"}}}`;
+  const retry = await model.startChat({ history }).sendMessage(retryContent);
+  const data = extractJSON(retry.response.text());
+  validateChatResponse(data);
+  return data;
+}
+
+module.exports = { parseSyllabus, parseModuleSupplement, chatSetup };
