@@ -263,6 +263,30 @@ describe('POST /chat with mode=reschedule', () => {
     expect(written.dailyHours).toBe(3);
   });
 
+  it('produces empty diff when no courses exist for reschedule', async () => {
+    chatReschedule.mockResolvedValueOnce({
+      message: 'Rescheduling now.',
+      action: 'reschedule',
+      preferenceUpdates: null,
+      rescheduleFromDate: '2025-01-20',
+    });
+
+    // Remove the courses directory so readAllCourses returns []
+    const cd = path.join(tmpDir, 'courses');
+    if (fs.existsSync(cd)) fs.rmSync(cd, { recursive: true });
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: 'I missed some days.' }],
+        mode: 'reschedule',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.diff).toBeDefined();
+    expect(res.body.diff.newTotal).toBe(0);
+  });
+
   it('returns 400 when no preferences exist in reschedule mode', async () => {
     fs.rmSync(path.join(tmpDir, 'preferences.json'));
 

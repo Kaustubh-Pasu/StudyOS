@@ -2,24 +2,9 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const { generateSchedule } = require('../services/scheduler');
+const { prefsFilePath, schedulePath, coursesDir } = require('../lib/paths');
 
 const router = express.Router();
-
-function dataDir() {
-  return process.env.DATA_DIR || path.join(process.cwd(), 'data');
-}
-
-function schedulePath() {
-  return path.join(dataDir(), 'schedule.json');
-}
-
-function prefsPath() {
-  return path.join(dataDir(), 'preferences.json');
-}
-
-function coursesDir() {
-  return path.join(dataDir(), 'courses');
-}
 
 function readJSON(filePath) {
   return JSON.parse(fs.readFileSync(filePath, 'utf8'));
@@ -42,7 +27,7 @@ router.get('/', (req, res) => {
 // POST /schedule/generate — build and persist a fresh schedule
 router.post('/generate', (req, res) => {
   try {
-    const pp = prefsPath();
+    const pp = prefsFilePath();
     if (!fs.existsSync(pp)) {
       return res.status(400).json({ error: 'No preferences found. Complete setup first.' });
     }
