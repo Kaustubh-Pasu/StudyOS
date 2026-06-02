@@ -12,7 +12,7 @@ GoogleGenerativeAI.mockImplementation(() => ({
   }),
 }));
 
-const { parseModuleSupplement, chatSetup } = require('../services/gemini');
+const { parseModuleSupplement, chatSetup, chatReschedule } = require('../services/gemini');
 
 beforeEach(() => {
   mockGenerateContent.mockReset();
@@ -190,6 +190,117 @@ describe('chatSetup', () => {
     );
 
     expect(result.message).toBe('ok');
+    expect(mockSendMessage).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('chatReschedule', () => {
+  const prefs = {
+    availableDays: ['Monday', 'Wednesday'],
+    dailyHours: 2,
+    courseModes: { 'cs101': 'on-pace' },
+  };
+  const summary = {
+    totalTasks: 30,
+    dateRange: { start: '2025-01-20', end: '2025-04-15' },
+    upcoming: [],
+  };
+
+  it('returns message with action "none" mid-conversation', async () => {
+    mockSendMessage.mockResolvedValueOnce({
+      response: {
+        text: () => JSON.stringify({
+          message: 'What would you like to change?',
+          action: 'none',
+          preferenceUpdates: null,
+          rescheduleFromDate: null,
+        }),
+      },
+    });
+
+    const result = await chatReschedule(
+      [{ role: 'user', content: "I'd like to adjust my schedule." }],
+      prefs,
+      summary,
+    );
+
+    expect(result.message).toBe('What would you like to change?');
+    expect(result.action).toBe('none');
+    expect(result.preferenceUpdates).toBeNull();
+    expect(result.rescheduleFromDate).toBeNull();
+  });
+
+  it('returns action "reschedule" with a YYYY-MM-DD date when user missed days', async () => {
+    mockSendMessage.mockResolvedValueOnce({
+      response: {
+        text: () => JSON.stringify({
+          message: 'Got it, rescheduling from Feb 10.',
+          action: 'reschedule',
+          preferenceUpdates: null,
+          rescheduleFromDate: '2025-02-10',
+        }),
+      },
+    });
+
+    const result = await chatReschedule(
+      [{ role: 'user', content: 'I missed last Monday and Tuesday.' }],
+      prefs,
+      summary,
+    );
+
+    expect(result.action).toBe('reschedule');
+    expect(result.rescheduleFromDate).toBe('2025-02-10');
+  });
+
+  it('returns action "update_preferences" with a full preferenceUpdates object', async () => {
+    const updatedPrefs = {
+      availableDays: ['Monday', 'Tuesday', 'Thursday'],
+      dailyHours: 3,
+      courseModes: { 'cs101': 'ahead' },
+    };
+    mockSendMessage.mockResolvedValueOnce({
+      response: {
+        text: () => JSON.stringify({
+          message: 'Updated your availability.',
+          action: 'update_preferences',
+          preferenceUpdates: updatedPrefs,
+          rescheduleFromDate: null,
+        }),
+      },
+    });
+
+    const result = await chatReschedule(
+      [{ role: 'user', content: 'I can now study Tuesdays too.' }],
+      prefs,
+      summary,
+    );
+
+    expect(result.action).toBe('update_preferences');
+    expect(result.preferenceUpdates.availableDays).toContain('Tuesday');
+    expect(result.preferenceUpdates.dailyHours).toBe(3);
+  });
+
+  it('retries and succeeds when first response is not valid JSON', async () => {
+    mockSendMessage
+      .mockResolvedValueOnce({ response: { text: () => 'not json' } })
+      .mockResolvedValueOnce({
+        response: {
+          text: () => JSON.stringify({
+            message: 'Retry response.',
+            action: 'none',
+            preferenceUpdates: null,
+            rescheduleFromDate: null,
+          }),
+        },
+      });
+
+    const result = await chatReschedule(
+      [{ role: 'user', content: 'Hello' }],
+      prefs,
+      summary,
+    );
+
+    expect(result.message).toBe('Retry response.');
     expect(mockSendMessage).toHaveBeenCalledTimes(2);
   });
 });

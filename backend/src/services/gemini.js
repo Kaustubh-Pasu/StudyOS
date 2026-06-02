@@ -271,4 +271,82 @@ async function chatSetup(messages, course, existingPrefs) {
   return data;
 }
 
-module.exports = { parseSyllabus, parseModuleSupplement, chatSetup };
+const VALID_ACTIONS = new Set(['none', 'reschedule', 'update_preferences']);
+
+function validateRescheduleResponse(data) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new Error('Reschedule response must be a JSON object');
+  }
+  if (typeof data.message !== 'string') throw new Error('Response missing message string');
+  if (!VALID_ACTIONS.has(data.action)) {
+    throw new Error('action must be "none", "reschedule", or "update_preferences"');
+  }
+  if (data.action === 'reschedule' && data.rescheduleFromDate !== null) {
+    if (
+      typeof data.rescheduleFromDate !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(data.rescheduleFromDate)
+    ) {
+      throw new Error('rescheduleFromDate must be a YYYY-MM-DD string or null');
+    }
+  }
+  if (data.action === 'update_preferences' && data.preferenceUpdates !== null) {
+    validateChatResponse({ message: 'check', preferences: data.preferenceUpdates });
+  }
+}
+
+function chatRescheduleSystemPrompt(preferences, scheduleSummary) {
+  return `You are a study schedule assistant. A student wants to adjust their existing study plan.
+
+Current preferences:
+${JSON.stringify(preferences, null, 2)}
+
+Schedule summary:
+${JSON.stringify(scheduleSummary, null, 2)}
+
+Respond ONLY with valid JSON — no markdown, no code fences, no text outside the JSON:
+{"message":"your reply","action":"none","preferenceUpdates":null,"rescheduleFromDate":null}
+
+Possible action values:
+- "none" — still gathering info or nothing to change
+- "reschedule" — user missed days; re-run schedule from a given date
+- "update_preferences" — user changed availability/hours/modes
+
+Rules:
+- For missed days: set action "reschedule", rescheduleFromDate to the first missed date (YYYY-MM-DD)
+- For preference changes: set action "update_preferences", preferenceUpdates to the FULL merged preferences object (existing + changes). Shape: {"availableDays":[...],"dailyHours":N,"courseModes":{"id":"on-pace|ahead"}}
+- Confirm the change in your message before setting a non-"none" action
+- Keep action "none" while still gathering info`;
+}
+
+async function chatReschedule(messages, preferences, scheduleSummary) {
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new Error('chatReschedule requires at least one message');
+  }
+  const model = genAI.getGenerativeModel({
+    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    systemInstruction: chatRescheduleSystemPrompt(preferences, scheduleSummary),
+  });
+
+  const history = messages.slice(0, -1).map((m) => ({
+    role: m.role,
+    parts: [{ text: m.content }],
+  }));
+  const lastContent = messages[messages.length - 1].content;
+
+  const first = await model.startChat({ history }).sendMessage(lastContent);
+  try {
+    const data = extractJSON(first.response.text());
+    validateRescheduleResponse(data);
+    return data;
+  } catch (err) {
+    console.warn('First reschedule chat parse failed:', err.message, '— retrying');
+  }
+
+  const retryContent = `${lastContent}\n\nIMPORTANT: Respond ONLY with raw JSON:\n{"message":"reply","action":"none","preferenceUpdates":null,"rescheduleFromDate":null}`;
+  const retry = await model.startChat({ history }).sendMessage(retryContent);
+  const data = extractJSON(retry.response.text());
+  validateRescheduleResponse(data);
+  return data;
+}
+
+module.exports = { parseSyllabus, parseModuleSupplement, chatSetup, chatReschedule };
