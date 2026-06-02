@@ -563,3 +563,34 @@ input[type='file'] {
   color: #065f46;
   flex-shrink: 0;
 }
+
+/* ── Schedule header ──────────────────────────────────────── */
+.schedule-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.4rem;
+}
+
+.schedule-header h1 {
+  margin-bottom: 0;
+}
+
+.btn-reschedule {
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #555;
+  background: none;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  padding: 0.3rem 0.75rem;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.btn-reschedule:hover {
+  border-color: #888;
+  color: #111;
+}
