@@ -24,9 +24,13 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
       ? `I'd like to review and update my existing study preferences${courseData ? ` for ${courseData.name}` : ''}.`
       : `Let's set up my study preferences${courseData ? ` for ${courseData.name}` : ''}.`;
 
+    const seedMsg = { role: 'user', content: seedContent, id: msgIdRef.current++ };
     sendMessages([{ role: 'user', content: seedContent }]).then((data) => {
       if (!data) return;
-      setMessages([{ role: 'model', content: data.message, id: msgIdRef.current++ }]);
+      setMessages([
+        seedMsg,
+        { role: 'model', content: data.message, id: msgIdRef.current++ },
+      ]);
       if (data.preferences) setPreferences(data.preferences);
     });
   }, []);

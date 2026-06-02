@@ -15,12 +15,15 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
   useEffect(() => {
     if (!open || didSeedRef.current) return;
     didSeedRef.current = true;
-    sendMessages([{ role: 'user', content: "I'd like to adjust my study schedule." }]).then(
-      (data) => {
-        if (!data) return;
-        setMessages([{ role: 'model', content: data.message, id: msgIdRef.current++ }]);
-      },
-    );
+    const seedContent = "I'd like to adjust my study schedule.";
+    const seedMsg = { role: 'user', content: seedContent, id: msgIdRef.current++ };
+    sendMessages([{ role: 'user', content: seedContent }]).then((data) => {
+      if (!data) return;
+      setMessages([
+        seedMsg,
+        { role: 'model', content: data.message, id: msgIdRef.current++ },
+      ]);
+    });
   }, [open]);
 
   // Reset all state when the modal closes so it starts fresh next time.
