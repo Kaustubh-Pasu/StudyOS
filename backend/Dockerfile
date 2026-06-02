@@ -1,18 +1,8 @@
-FROM python:3.12-slim
-
+FROM node:20-alpine
 WORKDIR /app
-
-# System dependencies for asyncpg (C extension) and cryptography
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libpq-dev && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy source into a `backend/` subdirectory so `from backend.xxx import ...` resolves
-COPY . ./backend
-
-RUN chmod +x /app/backend/entrypoint.sh
-
-EXPOSE 8000
-ENTRYPOINT ["/app/backend/entrypoint.sh"]
+COPY package*.json ./
+RUN npm ci --only=production
+COPY src ./src
+EXPOSE 3001
+ENV NODE_ENV=production
+CMD ["node", "src/index.js"]

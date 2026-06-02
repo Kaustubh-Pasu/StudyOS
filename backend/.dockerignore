@@ -1,7 +1,5 @@
-venv/
-__pycache__/
-**/__pycache__/
-*.pyc
-*.pyo
+node_modules
+data
 .env
-.git
+.env.*
+*.tmp
