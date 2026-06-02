@@ -7,7 +7,7 @@ process.env.DATA_DIR = tmpDir;
 
 jest.mock('../services/gemini');
 
-const { chatSetup } = require('../services/gemini');
+const { chatSetup, chatReschedule } = require('../services/gemini');
 const request = require('supertest');
 const express = require('express');
 const chatRouter = require('../routes/chat');
@@ -131,6 +131,148 @@ describe('GET /preferences', () => {
 describe('POST /schedule/generate', () => {
   it('returns 400 when preferences are missing', async () => {
     const res = await request(app).post('/schedule/generate');
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/preferences/i);
+  });
+});
+
+// ── helpers used by reschedule tests ──────────────────────────────────────
+function writeCourse(dir, courseId, courseObj) {
+  const cd = path.join(dir, 'courses');
+  fs.mkdirSync(cd, { recursive: true });
+  fs.writeFileSync(path.join(cd, `${courseId}.json`), JSON.stringify(courseObj));
+}
+
+const SAMPLE_COURSE = {
+  id: 'cs101',
+  name: 'CS 101',
+  modules: [
+    {
+      name: 'Arrays',
+      concepts: [{ name: 'Dynamic arrays', difficulty: 2 }],
+      assessmentDates: [],
+    },
+  ],
+};
+
+const SAMPLE_PREFS = {
+  availableDays: ['Monday', 'Wednesday', 'Friday'],
+  dailyHours: 2,
+  courseModes: { cs101: 'on-pace' },
+};
+
+describe('POST /chat with mode=reschedule', () => {
+  beforeEach(() => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'preferences.json'),
+      JSON.stringify(SAMPLE_PREFS),
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'schedule.json'),
+      JSON.stringify({
+        '2025-01-20': [
+          {
+            id: 'task-1',
+            conceptName: 'Dynamic arrays',
+            courseName: 'CS 101',
+            difficulty: 2,
+            completed: false,
+          },
+        ],
+      }),
+    );
+    writeCourse(tmpDir, 'cs101', SAMPLE_COURSE);
+  });
+
+  afterEach(() => {
+    const cd = path.join(tmpDir, 'courses');
+    if (fs.existsSync(cd)) fs.rmSync(cd, { recursive: true });
+    const sp = path.join(tmpDir, 'schedule.json');
+    if (fs.existsSync(sp)) fs.rmSync(sp);
+  });
+
+  it('returns message with no diff when action is "none"', async () => {
+    chatReschedule.mockResolvedValueOnce({
+      message: 'What would you like to change?',
+      action: 'none',
+      preferenceUpdates: null,
+      rescheduleFromDate: null,
+    });
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: "I'd like to reschedule." }],
+        mode: 'reschedule',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('What would you like to change?');
+    expect(res.body.diff).toBeUndefined();
+  });
+
+  it('regenerates schedule and returns diff when action is "reschedule"', async () => {
+    chatReschedule.mockResolvedValueOnce({
+      message: 'Rescheduling from today.',
+      action: 'reschedule',
+      preferenceUpdates: null,
+      rescheduleFromDate: '2025-01-20',
+    });
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: 'I missed 3 days.' }],
+        mode: 'reschedule',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe('Rescheduling from today.');
+    expect(res.body.diff).toBeDefined();
+    expect(typeof res.body.diff.newTotal).toBe('number');
+    expect(typeof res.body.diff.oldTotal).toBe('number');
+  });
+
+  it('updates preferences.json and returns diff when action is "update_preferences"', async () => {
+    const updatedPrefs = {
+      availableDays: ['Monday', 'Tuesday', 'Wednesday', 'Friday'],
+      dailyHours: 3,
+      courseModes: { cs101: 'on-pace' },
+    };
+    chatReschedule.mockResolvedValueOnce({
+      message: 'Updated your availability.',
+      action: 'update_preferences',
+      preferenceUpdates: updatedPrefs,
+      rescheduleFromDate: null,
+    });
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: 'I can now study Tuesdays too.' }],
+        mode: 'reschedule',
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.diff).toBeDefined();
+
+    const written = JSON.parse(
+      fs.readFileSync(path.join(tmpDir, 'preferences.json'), 'utf8'),
+    );
+    expect(written.availableDays).toContain('Tuesday');
+    expect(written.dailyHours).toBe(3);
+  });
+
+  it('returns 400 when no preferences exist in reschedule mode', async () => {
+    fs.rmSync(path.join(tmpDir, 'preferences.json'));
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: 'Reschedule please.' }],
+        mode: 'reschedule',
+      });
+
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/preferences/i);
   });
