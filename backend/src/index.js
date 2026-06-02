@@ -11,6 +11,7 @@ const PORT = process.env.PORT || 3001;
 
 app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
+app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
 app.use('/upload', uploadRouter);
 app.use('/chat', chatRouter);
 app.use('/preferences', preferencesRouter);

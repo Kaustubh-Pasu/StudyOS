@@ -129,8 +129,9 @@ describe('GET /preferences', () => {
 });
 
 describe('POST /schedule/generate', () => {
-  it('returns 501', async () => {
+  it('returns 400 when preferences are missing', async () => {
     const res = await request(app).post('/schedule/generate');
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/preferences/i);
   });
 });

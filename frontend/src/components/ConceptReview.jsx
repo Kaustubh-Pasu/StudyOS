@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_BASE } from '../lib/api';
 
 export default function ConceptReview({ courseData, onConfirm }) {
   const [modules, setModules] = useState(courseData.modules);
@@ -41,7 +42,7 @@ export default function ConceptReview({ courseData, onConfirm }) {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/upload/confirm/${courseData.courseId}`, {
+      const res = await fetch(`${API_BASE}/upload/confirm/${courseData.courseId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ modules }),

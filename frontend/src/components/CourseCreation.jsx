@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_BASE } from '../lib/api';
 
 export default function CourseCreation({ onSuccess }) {
   const [courseName, setCourseName] = useState('');
@@ -25,7 +26,7 @@ export default function CourseCreation({ onSuccess }) {
         body.append('syllabusText', text);
       }
 
-      const res = await fetch('/upload', { method: 'POST', body });
+      const res = await fetch(`${API_BASE}/upload`, { method: 'POST', body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Upload failed.');
       onSuccess(data);

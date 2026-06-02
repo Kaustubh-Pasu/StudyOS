@@ -1,13 +1,20 @@
-export default function Nav({ setupDone, onRevisit = () => {} }) {
+export default function Nav({ setupDone, scheduleReady, onRevisit = () => {}, onViewSchedule = () => {} }) {
   return (
     <nav className="nav" aria-label="Primary">
       <div className="nav-inner">
         <span className="nav-brand">StudyOS</span>
-        {setupDone && (
-          <button className="nav-link" onClick={onRevisit}>
-            Revisit Setup
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          {scheduleReady && (
+            <button className="nav-link" onClick={onViewSchedule}>
+              My Schedule
+            </button>
+          )}
+          {setupDone && (
+            <button className="nav-link" onClick={onRevisit}>
+              Revisit Setup
+            </button>
+          )}
+        </div>
       </div>
     </nav>
   );

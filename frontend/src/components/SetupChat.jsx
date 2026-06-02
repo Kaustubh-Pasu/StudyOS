@@ -1,20 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
+import { API_BASE } from '../lib/api';
 
 export default function SetupChat({ courseData, revisiting, onComplete }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
   const [preferences, setPreferences] = useState(null);
   const [scheduleMsg, setScheduleMsg] = useState(null);
   const bottomRef = useRef(null);
   const didSeedRef = useRef(false);
   const msgIdRef = useRef(0);
-  const scheduleTimerRef = useRef(null);
 
+  // Intentionally run once on mount — revisiting/courseData are stable for the
+  // component's lifetime; it unmounts when the view changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // Intentionally run once on mount — revisiting/courseData are read from the
-  // initial render only; the component unmounts when the view changes.
   useEffect(() => {
     if (didSeedRef.current) return;
     didSeedRef.current = true;
@@ -31,12 +32,6 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (scheduleTimerRef.current) clearTimeout(scheduleTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
@@ -44,7 +39,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/chat', {
+      const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -83,15 +78,21 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
   }
 
   async function handleGenerate() {
+    setGenerating(true);
+    setError(null);
     try {
-      const res = await fetch('/schedule/generate', { method: 'POST' });
-      // 501 is expected until Feature 4 is built; any other non-ok status is unexpected.
-      if (!res.ok && res.status !== 501) console.warn('Schedule generate returned', res.status);
+      const res = await fetch(`${API_BASE}/schedule/generate`, { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Schedule generation failed.');
+      }
+      onComplete();
     } catch (err) {
-      console.warn('Schedule generate (placeholder):', err);
+      setScheduleMsg(null);
+      setError(err.message);
+    } finally {
+      setGenerating(false);
     }
-    setScheduleMsg('Schedule generation coming soon — check back after Feature 4 is built.');
-    scheduleTimerRef.current = setTimeout(() => onComplete(), 2000);
   }
 
   return (
@@ -151,8 +152,13 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
           {scheduleMsg ? (
             <p className="subtitle" style={{ marginTop: '0.75rem' }}>{scheduleMsg}</p>
           ) : (
-            <button className="btn-primary" style={{ marginTop: '1rem' }} onClick={handleGenerate}>
-              Generate Schedule
+            <button
+              className="btn-primary"
+              style={{ marginTop: '1rem' }}
+              onClick={handleGenerate}
+              disabled={generating}
+            >
+              {generating ? 'Generating…' : 'Generate Schedule'}
             </button>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { API_BASE } from '../lib/api';
 
 export default function SupplementUpload({ courseData: initialData, onSuccess }) {
   const [current, setCurrent] = useState(initialData);
@@ -28,7 +29,7 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
         body.append('syllabusText', text);
       }
 
-      const res = await fetch('/upload/supplement', { method: 'POST', body });
+      const res = await fetch(`${API_BASE}/upload/supplement`, { method: 'POST', body });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Supplement upload failed.');
 

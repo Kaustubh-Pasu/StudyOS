@@ -6,6 +6,9 @@ export default defineConfig({
   server: {
     proxy: {
       '/upload': 'http://localhost:3001',
+      '/chat': 'http://localhost:3001',
+      '/preferences': 'http://localhost:3001',
+      '/schedule': 'http://localhost:3001',
     },
   },
 });
