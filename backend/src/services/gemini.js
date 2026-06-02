@@ -281,15 +281,19 @@ function validateRescheduleResponse(data) {
   if (!VALID_ACTIONS.has(data.action)) {
     throw new Error('action must be "none", "reschedule", or "update_preferences"');
   }
-  if (data.action === 'reschedule' && data.rescheduleFromDate !== null) {
+  if (data.action === 'reschedule') {
     if (
+      !data.rescheduleFromDate ||
       typeof data.rescheduleFromDate !== 'string' ||
       !/^\d{4}-\d{2}-\d{2}$/.test(data.rescheduleFromDate)
     ) {
-      throw new Error('rescheduleFromDate must be a YYYY-MM-DD string or null');
+      throw new Error('rescheduleFromDate must be a non-null YYYY-MM-DD string when action is "reschedule"');
     }
   }
-  if (data.action === 'update_preferences' && data.preferenceUpdates !== null) {
+  if (data.action === 'update_preferences') {
+    if (!data.preferenceUpdates || typeof data.preferenceUpdates !== 'object') {
+      throw new Error('preferenceUpdates must be a non-null object when action is "update_preferences"');
+    }
     validateChatResponse({ message: 'check', preferences: data.preferenceUpdates });
   }
 }

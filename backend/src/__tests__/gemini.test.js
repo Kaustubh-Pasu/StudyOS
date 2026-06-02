@@ -303,4 +303,68 @@ describe('chatReschedule', () => {
     expect(result.message).toBe('Retry response.');
     expect(mockSendMessage).toHaveBeenCalledTimes(2);
   });
+
+  it('throws when action is "reschedule" but rescheduleFromDate is null', async () => {
+    mockSendMessage
+      .mockResolvedValueOnce({
+        response: {
+          text: () => JSON.stringify({
+            message: 'Let me reschedule.',
+            action: 'reschedule',
+            preferenceUpdates: null,
+            rescheduleFromDate: null,
+          }),
+        },
+      })
+      .mockResolvedValueOnce({
+        response: {
+          text: () => JSON.stringify({
+            message: 'Let me reschedule.',
+            action: 'reschedule',
+            preferenceUpdates: null,
+            rescheduleFromDate: null,
+          }),
+        },
+      });
+
+    await expect(
+      chatReschedule(
+        [{ role: 'user', content: 'Reschedule me.' }],
+        prefs,
+        summary,
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('throws when action is "update_preferences" but preferenceUpdates is null', async () => {
+    mockSendMessage
+      .mockResolvedValueOnce({
+        response: {
+          text: () => JSON.stringify({
+            message: 'Updating preferences.',
+            action: 'update_preferences',
+            preferenceUpdates: null,
+            rescheduleFromDate: null,
+          }),
+        },
+      })
+      .mockResolvedValueOnce({
+        response: {
+          text: () => JSON.stringify({
+            message: 'Updating preferences.',
+            action: 'update_preferences',
+            preferenceUpdates: null,
+            rescheduleFromDate: null,
+          }),
+        },
+      });
+
+    await expect(
+      chatReschedule(
+        [{ role: 'user', content: 'Change my preferences.' }],
+        prefs,
+        summary,
+      ),
+    ).rejects.toThrow();
+  });
 });
