@@ -87,13 +87,24 @@ describe('generateSchedule (pure)', () => {
     expect(scheduled).toBe(totalConcepts);
   });
 
-  it('respects the daily hours budget', () => {
+  it('respects the daily hours budget when multiple tasks fit', () => {
     const schedule = generateSchedule([SAMPLE_COURSE], SAMPLE_PREFS, '2026-06-01');
     const dailyMinutes = SAMPLE_PREFS.dailyHours * 60;
     for (const tasks of Object.values(schedule)) {
+      if (tasks.length === 1) continue; // single oversized task is allowed on its own day
       const used = tasks.reduce((sum, t) => sum + t.difficulty * 30, 0);
       expect(used).toBeLessThanOrEqual(dailyMinutes);
     }
+  });
+
+  it('never skips a concept because it is too hard to fit the budget', () => {
+    // With 30 min/day a difficulty-2 task (60 min) exceeds the budget,
+    // but every concept must still be scheduled rather than silently dropped.
+    const tightPrefs = { availableDays: ['Monday'], dailyHours: 0.5, courseModes: {} };
+    const schedule = generateSchedule([SAMPLE_COURSE], tightPrefs, '2026-06-01');
+    const totalConcepts = SAMPLE_COURSE.modules.reduce((s, m) => s + m.concepts.length, 0);
+    const scheduled = Object.values(schedule).flat().length;
+    expect(scheduled).toBe(totalConcepts);
   });
 
   it('returns empty object when no courses provided', () => {

@@ -77,14 +77,15 @@ function generateSchedule(courses, prefs, todayStr) {
     return b.difficulty - a.difficulty;
   });
 
-  // 3. Determine scheduling window (up to 90 days, or last deadline + 14 days).
+  // 3. Determine scheduling window: at least 90 days, extended to last deadline + 14 days
+  //    if that falls further in the future (covers full-semester courses uploaded in summer).
   const deadlines = allTasks.filter((t) => t.moduleDeadline).map((t) => t.moduleDeadline);
   const lastDeadline = deadlines.length > 0 ? deadlines.reduce((m, d) => (d > m ? d : m)) : today;
   const windowEnd90 = new Date(today);
   windowEnd90.setDate(windowEnd90.getDate() + 90);
   const windowEndDeadline = new Date(lastDeadline);
   windowEndDeadline.setDate(windowEndDeadline.getDate() + 14);
-  const windowEnd = windowEndDeadline < windowEnd90 ? windowEndDeadline : windowEnd90;
+  const windowEnd = windowEndDeadline > windowEnd90 ? windowEndDeadline : windowEnd90;
 
   // 4. Greedily assign tasks to available days.
   const schedule = {};
@@ -101,7 +102,10 @@ function generateSchedule(courses, prefs, todayStr) {
       while (taskIdx < allTasks.length) {
         const t = allTasks[taskIdx];
         const duration = conceptMinutes(t.difficulty);
-        if (minutesUsed + duration > dailyMinutes) break;
+        // Always schedule at least one concept per day even if it alone exceeds the
+        // daily budget — otherwise a hard concept (difficulty ≥ 3 at 1 hr/day) would
+        // stall the entire remaining schedule by blocking every future available day.
+        if (minutesUsed > 0 && minutesUsed + duration > dailyMinutes) break;
         const { moduleIndex, moduleDeadline, mode, ...taskData } = t;
         dayTasks.push(taskData);
         minutesUsed += duration;
