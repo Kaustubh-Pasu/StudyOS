@@ -300,4 +300,130 @@ describe('POST /chat with mode=reschedule', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/preferences/i);
   });
+
+  it('"reschedule" action preserves completed work and anchors generation to today, ignoring a stale rescheduleFromDate', async () => {
+    // Two-concept course so we can prove one is skipped (completed) while the
+    // other is still scheduled — a single-concept course would just produce {}.
+    writeCourse(tmpDir, 'cs101', {
+      id: 'cs101',
+      name: 'CS 101',
+      modules: [
+        {
+          name: 'Arrays',
+          concepts: [
+            { name: 'Dynamic arrays', difficulty: 2 },
+            { name: 'Linked lists', difficulty: 2 },
+          ],
+          assessmentDates: [],
+        },
+      ],
+    });
+    fs.writeFileSync(
+      path.join(tmpDir, 'schedule.json'),
+      JSON.stringify({
+        '2020-01-01': [
+          {
+            id: 'task-1',
+            conceptName: 'Dynamic arrays',
+            courseName: 'CS 101',
+            courseId: 'cs101',
+            difficulty: 2,
+            completed: true,
+          },
+        ],
+      }),
+    );
+
+    chatReschedule.mockResolvedValueOnce({
+      message: 'Rescheduling from today.',
+      action: 'reschedule',
+      preferenceUpdates: null,
+      // Deliberately a past date — must NOT be used to seed generation.
+      rescheduleFromDate: '2020-01-01',
+    });
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: 'I missed a bunch of days.' }],
+        mode: 'reschedule',
+      });
+
+    expect(res.status).toBe(200);
+    const newSchedule = JSON.parse(fs.readFileSync(path.join(tmpDir, 'schedule.json'), 'utf8'));
+    const allTasks = Object.values(newSchedule).flat();
+
+    // Completed concept is not re-scheduled...
+    expect(allTasks.some((t) => t.conceptName === 'Dynamic arrays')).toBe(false);
+    // ...but the incomplete one still is.
+    expect(allTasks.some((t) => t.conceptName === 'Linked lists')).toBe(true);
+
+    // No date in the regenerated schedule is in the past.
+    const todayStr = new Date().toISOString().split('T')[0];
+    for (const dateStr of Object.keys(newSchedule)) {
+      expect(dateStr >= todayStr).toBe(true);
+    }
+  });
+
+  it('"update_preferences" action also preserves completed work and anchors generation to today', async () => {
+    writeCourse(tmpDir, 'cs101', {
+      id: 'cs101',
+      name: 'CS 101',
+      modules: [
+        {
+          name: 'Arrays',
+          concepts: [
+            { name: 'Dynamic arrays', difficulty: 2 },
+            { name: 'Linked lists', difficulty: 2 },
+          ],
+          assessmentDates: [],
+        },
+      ],
+    });
+    fs.writeFileSync(
+      path.join(tmpDir, 'schedule.json'),
+      JSON.stringify({
+        '2020-01-01': [
+          {
+            id: 'task-1',
+            conceptName: 'Dynamic arrays',
+            courseName: 'CS 101',
+            courseId: 'cs101',
+            difficulty: 2,
+            completed: true,
+          },
+        ],
+      }),
+    );
+
+    chatReschedule.mockResolvedValueOnce({
+      message: 'Updated your availability.',
+      action: 'update_preferences',
+      preferenceUpdates: {
+        availableDays: ['Monday', 'Tuesday', 'Wednesday', 'Friday'],
+        dailyHours: 3,
+        courseModes: { cs101: 'on-pace' },
+      },
+      rescheduleFromDate: null,
+    });
+
+    const res = await request(app)
+      .post('/chat')
+      .send({
+        messages: [{ role: 'user', content: 'I can study more days now.' }],
+        mode: 'reschedule',
+      });
+
+    expect(res.status).toBe(200);
+    const newSchedule = JSON.parse(fs.readFileSync(path.join(tmpDir, 'schedule.json'), 'utf8'));
+    const allTasks = Object.values(newSchedule).flat();
+
+    expect(allTasks.some((t) => t.conceptName === 'Dynamic arrays')).toBe(false);
+    expect(allTasks.some((t) => t.conceptName === 'Linked lists')).toBe(true);
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    for (const dateStr of Object.keys(newSchedule)) {
+      expect(dateStr >= todayStr).toBe(true);
+    }
+  });
 });

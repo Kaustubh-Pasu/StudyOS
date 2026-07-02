@@ -5,6 +5,7 @@ const uploadRouter = require('./routes/upload');
 const chatRouter = require('./routes/chat');
 const preferencesRouter = require('./routes/preferences');
 const scheduleRouter = require('./routes/schedule');
+const coursesRouter = require('./routes/courses');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -19,6 +20,7 @@ app.use('/upload', uploadRouter);
 app.use('/chat', chatRouter);
 app.use('/preferences', preferencesRouter);
 app.use('/schedule', scheduleRouter);
+app.use('/courses', coursesRouter);
 
 app.listen(PORT, () => {
   console.log(`StudyOS backend running on http://localhost:${PORT}`);

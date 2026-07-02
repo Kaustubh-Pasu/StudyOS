@@ -28,27 +28,53 @@ function toDateStr(d) {
   return `${y}-${m}-${day}`;
 }
 
+// Build the set of "already completed" concept keys from a previous schedule,
+// so a regenerate doesn't wipe out and re-schedule finished work.
+function completedKeysFrom(prevSchedule) {
+  const keys = new Set();
+  if (!prevSchedule) return keys;
+  for (const tasks of Object.values(prevSchedule)) {
+    for (const t of tasks) {
+      if (t.completed) {
+        keys.add(`${t.courseId}::${t.conceptName}`);
+      }
+    }
+  }
+  return keys;
+}
+
 /**
  * Generate a day-keyed study schedule.
  *
- * @param {Object[]} courses  Array of course JSON objects (from data/courses/).
- * @param {Object}   prefs    Preferences JSON: { availableDays, dailyHours, courseModes }.
- * @param {string}   todayStr Today's date as YYYY-MM-DD.
+ * @param {Object[]} courses      Array of course JSON objects (from data/courses/).
+ * @param {Object}   prefs        Preferences JSON: { availableDays, dailyHours, courseModes }.
+ * @param {string}   todayStr     Today's date as YYYY-MM-DD.
+ * @param {Object|null} [prevSchedule] Previous schedule (day-keyed), if any. Concepts
+ *   marked `completed: true` anywhere in it are treated as finished and are not
+ *   re-scheduled. Pass null/omit for a first-time generation (schedules everything).
  * @returns {Object} Schedule keyed by YYYY-MM-DD date string.
  */
-function generateSchedule(courses, prefs, todayStr) {
+function generateSchedule(courses, prefs, todayStr, prevSchedule = null) {
   const today = new Date(todayStr + 'T12:00:00');
   const availableDays = new Set(prefs.availableDays || []);
   const dailyMinutes = (prefs.dailyHours || 2) * 60;
   const courseModes = prefs.courseModes || {};
 
-  // 1. Flatten all concepts with scheduling metadata.
+  // Completed work is matched by `${courseId}::${conceptName}` — schedule entries
+  // don't carry a stable concept id back to the source course, so name is what we
+  // have. Tradeoff: two concepts with the identical name within the SAME course
+  // collapse into one key, so completing one marks both as done. Acceptable here
+  // since course syllabi aren't expected to repeat a concept name within a course.
+  const completedKeys = completedKeysFrom(prevSchedule);
+
+  // 1. Flatten all concepts with scheduling metadata, skipping completed ones.
   const allTasks = [];
   for (const course of courses) {
     for (let mi = 0; mi < course.modules.length; mi++) {
       const mod = course.modules[mi];
       const deadline = nearestDeadline(mod.assessmentDates, today);
       for (const concept of mod.concepts) {
+        if (completedKeys.has(`${course.id}::${concept.name}`)) continue;
         allTasks.push({
           id: randomUUID(),
           conceptName: concept.name,

@@ -162,6 +162,95 @@ describe('generateSchedule (pure)', () => {
   });
 });
 
+// ── Completion preservation (prevSchedule) ───────────────────────────────────
+
+describe('generateSchedule — completion preservation via prevSchedule', () => {
+  it('schedules every concept when prevSchedule is omitted (unchanged default behavior)', () => {
+    const schedule = generateSchedule([SAMPLE_COURSE], SAMPLE_PREFS, '2026-06-01');
+    const totalConcepts = SAMPLE_COURSE.modules.reduce((s, m) => s + m.concepts.length, 0);
+    const scheduled = Object.values(schedule).flat().length;
+    expect(scheduled).toBe(totalConcepts);
+  });
+
+  it('does not reschedule a concept marked completed in prevSchedule', () => {
+    const prevSchedule = {
+      '2026-05-01': [
+        {
+          id: 'old-1',
+          conceptName: 'Dynamic arrays',
+          courseName: 'Data Structures',
+          courseId: 'cs101',
+          difficulty: 2,
+          completed: true,
+        },
+      ],
+    };
+    const schedule = generateSchedule([SAMPLE_COURSE], SAMPLE_PREFS, '2026-06-01', prevSchedule);
+    const allTasks = Object.values(schedule).flat();
+    expect(allTasks.some((t) => t.conceptName === 'Dynamic arrays')).toBe(false);
+    // The other two concepts in the course are unaffected.
+    expect(allTasks.some((t) => t.conceptName === 'Sorting')).toBe(true);
+    expect(allTasks.some((t) => t.conceptName === 'Binary search tree')).toBe(true);
+  });
+
+  it('does not skip a task that is present in prevSchedule but not completed', () => {
+    const prevSchedule = {
+      '2026-05-01': [
+        { id: 'old-1', conceptName: 'Dynamic arrays', courseId: 'cs101', completed: false },
+      ],
+    };
+    const schedule = generateSchedule([SAMPLE_COURSE], SAMPLE_PREFS, '2026-06-01', prevSchedule);
+    const allTasks = Object.values(schedule).flat();
+    expect(allTasks.some((t) => t.conceptName === 'Dynamic arrays')).toBe(true);
+  });
+
+  it('matches completion by courseId + conceptName, not conceptName alone', () => {
+    const otherCourse = {
+      id: 'other-course',
+      name: 'Other Course',
+      modules: [
+        { name: 'M', concepts: [{ name: 'Dynamic arrays', difficulty: 1 }], assessmentDates: [] },
+      ],
+    };
+    const prevSchedule = {
+      '2026-05-01': [
+        { id: 'old-1', conceptName: 'Dynamic arrays', courseId: 'cs101', completed: true },
+      ],
+    };
+    const prefs = {
+      ...SAMPLE_PREFS,
+      courseModes: { cs101: 'on-pace', 'other-course': 'on-pace' },
+    };
+    const schedule = generateSchedule(
+      [SAMPLE_COURSE, otherCourse],
+      prefs,
+      '2026-06-01',
+      prevSchedule
+    );
+    const allTasks = Object.values(schedule).flat();
+    // cs101's "Dynamic arrays" was completed and is skipped...
+    expect(
+      allTasks.some((t) => t.conceptName === 'Dynamic arrays' && t.courseId === 'cs101')
+    ).toBe(false);
+    // ...but the same concept name in a different course is unrelated and still scheduled.
+    expect(
+      allTasks.some((t) => t.conceptName === 'Dynamic arrays' && t.courseId === 'other-course')
+    ).toBe(true);
+  });
+
+  it('returns {} when every concept across all courses is already completed', () => {
+    const prevSchedule = {
+      '2026-05-01': [
+        { conceptName: 'Dynamic arrays', courseId: 'cs101', completed: true },
+        { conceptName: 'Sorting', courseId: 'cs101', completed: true },
+        { conceptName: 'Binary search tree', courseId: 'cs101', completed: true },
+      ],
+    };
+    const schedule = generateSchedule([SAMPLE_COURSE], SAMPLE_PREFS, '2026-06-01', prevSchedule);
+    expect(schedule).toEqual({});
+  });
+});
+
 // ── Route tests ──────────────────────────────────────────────────────────────
 
 function writePrefs(prefs) {
@@ -233,6 +322,29 @@ describe('POST /schedule/generate', () => {
     await request(app).post('/schedule/generate');
     const saved = JSON.parse(fs.readFileSync(path.join(tmpDir, 'schedule.json'), 'utf8'));
     expect(saved['2020-01-01']).toBeUndefined();
+  });
+
+  it('preserves completed work from the existing schedule when regenerating', async () => {
+    writePrefs(SAMPLE_PREFS);
+    writeCourse(SAMPLE_COURSE);
+    writeSchedule({
+      '2020-01-01': [
+        {
+          id: 'old-1',
+          conceptName: 'Dynamic arrays',
+          courseId: 'cs101',
+          completed: true,
+        },
+      ],
+    });
+
+    const res = await request(app).post('/schedule/generate');
+    expect(res.status).toBe(200);
+
+    const saved = JSON.parse(fs.readFileSync(path.join(tmpDir, 'schedule.json'), 'utf8'));
+    const allTasks = Object.values(saved).flat();
+    expect(allTasks.some((t) => t.conceptName === 'Dynamic arrays')).toBe(false);
+    expect(allTasks.some((t) => t.conceptName === 'Sorting')).toBe(true);
   });
 });
 

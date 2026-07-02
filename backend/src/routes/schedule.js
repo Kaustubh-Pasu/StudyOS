@@ -48,16 +48,19 @@ router.post('/generate', (req, res) => {
       return res.status(400).json({ error: 'No courses found. Upload a syllabus first.' });
     }
 
+    const sp = schedulePath();
+    const prevSchedule = fs.existsSync(sp) ? readJSON(sp) : null;
+
     const todayStr = new Date().toISOString().split('T')[0];
-    const schedule = generateSchedule(courses, prefs, todayStr);
+    const schedule = generateSchedule(courses, prefs, todayStr, prevSchedule);
 
     const taskCount = Object.values(schedule).reduce((sum, tasks) => sum + tasks.length, 0);
     const daysCount = Object.keys(schedule).length;
 
     // Atomic write
-    const tmpPath = schedulePath() + '.tmp';
+    const tmpPath = sp + '.tmp';
     fs.writeFileSync(tmpPath, JSON.stringify(schedule, null, 2));
-    fs.renameSync(tmpPath, schedulePath());
+    fs.renameSync(tmpPath, sp);
 
     res.json({ ok: true, taskCount, daysCount });
   } catch (err) {

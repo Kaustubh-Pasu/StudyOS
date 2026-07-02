@@ -95,6 +95,12 @@ router.post('/', async (req, res) => {
 
       const result = await chatReschedule(messages, prefs, summary);
 
+      // Regeneration always starts from today, never the past — rescheduleFromDate
+      // is informational only (surfaced to the user via `result`, not used to seed
+      // generation), and oldSchedule is passed through as prevSchedule so already
+      // completed work is preserved rather than re-scheduled.
+      const todayStr = new Date().toISOString().split('T')[0];
+
       if (result.action === 'update_preferences' && result.preferenceUpdates) {
         const mergedModes = { ...prefs.courseModes, ...result.preferenceUpdates.courseModes };
         const newPrefs = { ...result.preferenceUpdates, courseModes: mergedModes };
@@ -103,16 +109,13 @@ router.post('/', async (req, res) => {
         fs.writeFileSync(tmpPath, JSON.stringify(newPrefs, null, 2));
         fs.renameSync(tmpPath, prefsPath);
 
-        const todayStr = new Date().toISOString().split('T')[0];
         const courses = readAllCourses();
-        const newSchedule = generateSchedule(courses, newPrefs, todayStr);
+        const newSchedule = generateSchedule(courses, newPrefs, todayStr, oldSchedule);
         writeScheduleAtomic(newSchedule);
         result.diff = computeDiff(oldSchedule, newSchedule);
       } else if (result.action === 'reschedule') {
-        const fromDate =
-          result.rescheduleFromDate || new Date().toISOString().split('T')[0];
         const courses = readAllCourses();
-        const newSchedule = generateSchedule(courses, prefs, fromDate);
+        const newSchedule = generateSchedule(courses, prefs, todayStr, oldSchedule);
         writeScheduleAtomic(newSchedule);
         result.diff = computeDiff(oldSchedule, newSchedule);
       }
