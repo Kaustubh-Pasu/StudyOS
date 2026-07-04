@@ -1,14 +1,21 @@
 # CLAUDE.md — StudyOS
 
-Read this file fully at the start of every session. Load additional docs only when relevant to the current task.
+Read this file fully at the start of every session. Load additional docs
+from `docs/` only when relevant to the current task.
 
 ---
 
 ## What this project is
 
-StudyOS is a full-stack student dashboard. Users upload a course syllabus PDF, AI generates a day-by-day concept study plan for the semester. Users track grades, view a daily digest, and adjust their plan manually.
+StudyOS is a personal, local-only study planner. You upload a course
+syllabus (PDF or pasted text), Gemini extracts modules and concepts, and the
+app generates a day-by-day study schedule for the semester — weighted by
+concept difficulty and proximity to quizzes/exams. You track daily progress,
+view the plan as a list or calendar, and reschedule through a chatbot when
+you fall behind or your availability changes.
 
-**This is an open source portfolio project. Code must be clean, typed, and well-structured — it will be read by others on GitHub.**
+**This is an open source portfolio project. Code must be clean and
+well-structured — it will be read by others on GitHub.**
 
 ---
 
@@ -16,15 +23,13 @@ StudyOS is a full-stack student dashboard. Users upload a course syllabus PDF, A
 
 | Layer | Technology |
 |---|---|
-| Frontend | Next.js 14 (App Router), shadcn/ui, Tailwind CSS |
-| Auth | Supabase (Google + Apple OAuth only) |
-| Backend | FastAPI, Python 3.11+, SQLAlchemy (async) |
-| Database | PostgreSQL on Railway |
-| Cache | Redis on Railway |
-| AI | Anthropic Claude API (`claude-sonnet-4-20250514`) |
-| PDF parsing | pypdf |
-| Email | Resend |
-| Hosting | Vercel (frontend) + Railway (backend + DB) |
+| Frontend | Vite 5 + React 18 (plain JS/JSX), single-file CSS (`frontend/src/index.css`) |
+| Backend | Node.js 20 + Express 4 |
+| AI | Google Gemini (`@google/generative-ai`, model `gemini-2.5-flash`) |
+| Storage | Local JSON files under `backend/data/` — no database |
+| Auth | None — personal, local, single-user tool |
+| Tests | Jest + Supertest (backend), Vitest (frontend) |
+| Deploy | Docker Compose (Node backend image + nginx-served frontend image) |
 
 ---
 
@@ -33,34 +38,54 @@ StudyOS is a full-stack student dashboard. Users upload a course syllabus PDF, A
 ```
 studyos/
 ├── CLAUDE.md
+├── README.md
+├── brd.md
+├── dev-flow.md
+├── docker-compose.yml
 ├── docs/
-│   ├── DATABASE.md
 │   ├── API.md
+│   ├── DATABASE.md
 │   ├── AI_PROMPTS.md
 │   ├── FRONTEND.md
 │   ├── DECISIONS.md
-│   └── ERRORS.md
+│   ├── ERRORS.md
+│   └── PLAN.md            # historical — superseded, see banner at top
 ├── frontend/
-│   ├── app/
-│   ├── components/
-│   └── lib/
+│   ├── Dockerfile
+│   └── src/
+│       ├── App.jsx
+│       ├── components/
+│       └── lib/
+│           ├── api.js      # exports API_BASE
+│           └── calendar.js
 └── backend/
-    ├── routers/
-    ├── services/
-    ├── models/
-    └── db/
+    ├── Dockerfile
+    └── src/
+        ├── index.js
+        ├── routes/
+        ├── services/
+        │   ├── gemini.js    # all Gemini calls live here
+        │   └── scheduler.js
+        ├── lib/paths.js
+        └── __tests__/
 ```
 
 ---
 
 ## Core conventions
 
-- TypeScript everywhere in frontend. No `any`.
-- Python type hints everywhere in backend. Pydantic for all request/response shapes.
-- All API calls go through `frontend/lib/api.ts`. Never call `fetch()` directly in a component.
-- All Claude API calls go in `backend/services/claude.py`. No other file imports `anthropic`.
-- All routes require Supabase JWT auth except `GET /health`.
-- Migrations are raw SQL files in `backend/db/migrations/`, numbered `001_`, `002_`, etc.
+- No TypeScript. Plain JSX, matching the surrounding style exactly.
+- All frontend HTTP calls use `API_BASE` from `frontend/src/lib/api.js`.
+  Never hardcode the backend URL in a component.
+- All Gemini calls live in `backend/src/services/gemini.js`. No other file
+  imports `@google/generative-ai`.
+- Backend data-file paths go through `backend/src/lib/paths.js` (`dataDir`,
+  `prefsFilePath`, `schedulePath`, `coursesDir`). Don't build `data/` paths
+  by hand elsewhere.
+- Writes to JSON data files are atomic: write to a `.tmp` file, then
+  `rename` it into place.
+- Keep functions small and single-purpose; separate pure logic (e.g.
+  `scheduler.js`) from I/O.
 - Never hardcode secrets, URLs, or model names.
 
 ---
@@ -68,12 +93,23 @@ studyos/
 ## How to run locally
 
 ```bash
-# Backend
-cd backend && source venv/bin/activate
-uvicorn main:app --reload --port 8000
+# Backend — http://localhost:3001
+cd backend && npm install && npm run dev
 
-# Frontend
-cd frontend && npm run dev     # localhost:3000
+# Frontend — http://localhost:5173
+cd frontend && npm install && npm run dev
+```
+
+Or via Docker: `cp .env.example .env`, set `GEMINI_API_KEY`, then
+`docker compose up --build` (see `README.md`).
+
+---
+
+## How to run tests
+
+```bash
+cd backend && npm test    # Jest + Supertest
+cd frontend && npm test   # Vitest
 ```
 
 ---
@@ -82,22 +118,13 @@ cd frontend && npm run dev     # localhost:3000
 
 | File | Load when you are... |
 |---|---|
-| `docs/DATABASE.md` | Writing migrations, queries, or anything touching the DB schema |
 | `docs/API.md` | Writing or consuming any backend route |
-| `docs/AI_PROMPTS.md` | Working on syllabus parsing, plan generation, or the daily digest |
-| `docs/FRONTEND.md` | Writing React components, pages, or anything in `frontend/` |
-| `docs/DECISIONS.md` | Unsure about an architectural choice or being asked to change the stack |
-| `docs/ERRORS.md` | Hitting a bug — check here first before debugging from scratch |
+| `docs/DATABASE.md` | Touching the shape of `backend/data/*.json` |
+| `docs/AI_PROMPTS.md` | Working on syllabus parsing, the setup chat, or the rescheduler |
+| `docs/FRONTEND.md` | Writing React components or anything in `frontend/` |
+| `docs/DECISIONS.md` | Unsure about an architectural choice, or asked to change the stack |
+| `docs/ERRORS.md` | Debugging a failure or unexpected behavior |
 
----
-
-## Current build phase
-
-> Update these bullets at the start of each session.
-
-- **Phase:** Phase 1 — Core foundation (weeks 1–3)
-- **Working on:** [current task]
-- **Done:** [completed items]
-- **Next:** [next 2–3 items]
-
-Full phase plan: `PLAN.md`
+`docs/PLAN.md` is historical (a pre-implementation plan for a stack that was
+never built) — see the banner at the top of that file. `brd.md` is the
+current product spec.

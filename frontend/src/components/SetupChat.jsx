@@ -8,7 +8,6 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
   const [preferences, setPreferences] = useState(null);
-  const [scheduleMsg, setScheduleMsg] = useState(null);
   const bottomRef = useRef(null);
   const didSeedRef = useRef(false);
   const msgIdRef = useRef(0);
@@ -92,7 +91,6 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
       }
       onComplete();
     } catch (err) {
-      setScheduleMsg(null);
       setError(err.message);
     } finally {
       setGenerating(false);
@@ -153,18 +151,14 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
               );
             })}
           </ul>
-          {scheduleMsg ? (
-            <p className="subtitle" style={{ marginTop: '0.75rem' }}>{scheduleMsg}</p>
-          ) : (
-            <button
-              className="btn-primary"
-              style={{ marginTop: '1rem' }}
-              onClick={handleGenerate}
-              disabled={generating}
-            >
-              {generating ? 'Generating…' : 'Generate Schedule'}
-            </button>
-          )}
+          <button
+            className="btn-primary"
+            style={{ marginTop: '1rem' }}
+            onClick={handleGenerate}
+            disabled={generating}
+          >
+            {generating ? 'Generating…' : 'Generate Schedule'}
+          </button>
         </div>
       )}
 

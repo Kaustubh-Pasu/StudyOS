@@ -1,43 +1,69 @@
 # DECISIONS.md — StudyOS
 
-Load this file when unsure about an architectural choice or being asked to change the stack.
-
-These decisions are final. Do not suggest alternatives unless explicitly told to reconsider.
+Load this file when unsure about an architectural choice or being asked to
+change the stack. These decisions are deliberate; don't suggest alternatives
+unless explicitly asked to reconsider. The product spec is `brd.md`.
 
 ---
 
 ## Locked decisions
 
-**ORM is SQLAlchemy (async).**
-Do not suggest Prisma, Tortoise ORM, Peewee, or raw psycopg2 calls.
+**Backend is Node.js + Express.**
+One language across the stack (JS front and back), tiny surface area, and the
+Gemini JS SDK is first-class. Don't reach for FastAPI/Django/Nest.
 
-**Auth is Supabase with Google OAuth only.**
-Do not suggest NextAuth, Auth.js, Clerk, Firebase Auth, or custom JWT rolling.
+**AI is the Google Gemini API (`gemini-2.5-flash`).**
+All model calls live in `backend/src/services/gemini.js` — no other file imports
+`@google/generative-ai`. Add a new function there if you need a new AI feature.
+The model name is read from `GEMINI_MODEL` (default `gemini-2.5-flash`); never
+hardcode it elsewhere.
 
-**UI is shadcn/ui + Tailwind.**
-Do not install Chakra UI, MUI, Mantine, Radix directly, Ant Design, or any other component library.
+**Storage is local JSON files under `backend/data/`.**
+`courses/<id>.json`, `preferences.json`, `schedule.json`. This is a personal,
+single-user, local tool — a database would be overhead. All writes are atomic
+(write a `.tmp` file, then `rename` it into place) so a crash mid-write can't
+corrupt a data file. Paths go through `backend/src/lib/paths.js`; don't build
+`data/` paths by hand.
 
-**All Claude API calls live in `backend/services/claude.py`.**
-No other file imports `anthropic`. If a new AI feature is needed, add a function to `claude.py` and call it from the relevant service.
+**No auth.**
+StudyOS runs on your own machine for your own use. There are no accounts,
+sessions, or tokens. Don't add Supabase/Auth.js/JWT.
 
-**Redis is for caching only.**
-Do not use Redis as a task queue, pub/sub broker, or session store. Sessions are handled by Supabase. Background jobs run via a simple Railway cron — no Celery, no RQ, no BullMQ.
+**Frontend is Vite + React (plain JSX, no TypeScript).**
+Match the existing style. All HTTP goes through `frontend/src/lib/api.js`
+(`API_BASE`); components never hardcode the backend URL.
 
-**Migrations are raw SQL files.**
-Do not use Alembic, Flyway, or any migration framework. Files go in `backend/db/migrations/`, numbered sequentially.
+**The scheduler is deterministic, not LLM-generated.**
+`backend/src/services/scheduler.js` `generateSchedule()` is a pure function:
+given courses + preferences it lays concepts onto available days, front-loading
+by assessment proximity, then module order, then difficulty. The LLM is used for
+the *fuzzy* parts (parsing messy syllabi, scoring concept difficulty, and
+understanding chat intent) — but the day-by-day plan is deterministic so it's
+reliable, unit-testable, free to regenerate, and reproducible. Keep scheduling
+logic out of Gemini.
 
-**Frontend and backend are separate apps.**
-Do not merge them into a single Next.js app with API routes. The FastAPI backend is intentional — it demonstrates Python backend skills independently and mirrors real internship codebases.
+**Regeneration preserves completed work.**
+`generateSchedule` takes an optional `prevSchedule`; concepts already marked
+complete are not re-scheduled. Rescheduling always starts from *today* — it never
+lays tasks on past dates.
 
-**No ORMs on the frontend.**
-Data fetching is done via the `lib/api.ts` wrapper calling the FastAPI backend. Do not add tRPC, React Query (unless explicitly requested), SWR, or Apollo.
+**Deployment is Docker Compose.**
+A Node image for the backend and an nginx image serving the built frontend.
+The only required secret is `GEMINI_API_KEY`.
 
 ---
 
-## Why these choices were made
+## Why these choices
 
-- **FastAPI over Node** — Python gives native access to pypdf and the Anthropic SDK. Pydantic models make the API self-documenting and look good in code review.
-- **Supabase over custom auth** — Google SSO in one afternoon. Handles token refresh and integrates directly with PostgreSQL. Not worth building from scratch for an open source portfolio project; contributors just create a free Supabase project and plug in the keys.
-- **Railway over AWS/GCP** — appropriate complexity for a solo open source project. PostgreSQL + Redis + FastAPI on one platform, free tier is sufficient, and contributors can spin up their own instance in minutes. Still a real production deployment worth mentioning in an interview.
-- **Raw SQL migrations** — simpler to understand, easier to show in an interview, no framework abstraction to explain.
-- **shadcn/ui** — components are copied into the repo (not a black-box dependency), which means they can be customized and show up in the codebase. Looks intentional on a portfolio.
+- **Gemini over other providers** — generous free tier for a personal tool, and
+  strong at coercing dirty syllabus text into strict JSON (with a retry prompt as
+  a backstop). Swapping providers would only touch `services/gemini.js`.
+- **Local JSON over a database** — zero setup for someone cloning the repo, and
+  the data model (a handful of documents keyed by date/id) doesn't need
+  relational queries. Atomic writes cover the only real integrity risk.
+- **Deterministic scheduler over "ask the LLM for a schedule"** — a rules-based
+  engine gives consistent, explainable plans, costs nothing to re-run on every
+  edit, and can be covered by fast unit tests. LLM-authored schedules would be
+  non-reproducible and slow.
+- **No TypeScript** — keeps the portfolio approachable and the toolchain minimal;
+  the codebase is small enough that plain JSX stays readable.

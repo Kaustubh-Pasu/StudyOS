@@ -1,67 +1,72 @@
 # ERRORS.md — StudyOS
 
-Load this file when hitting a bug. Check here before debugging from scratch.
+Common failure modes and how the code handles (or how you fix) them. Check here
+before debugging from scratch. Add new entries as you build.
 
-Add new entries as you build — paste the error, the cause, and the fix.
-
----
-
-## Format for new entries
-
+Format:
 ```
 ### [short description]
-**Error:** paste the exact error message or stack trace
-**Cause:** what was actually wrong
-**Fix:** what you did to fix it
+**Symptom:** what you see
+**Cause:** what's actually wrong
+**Fix:** what to do (and where the code handles it)
 ```
 
 ---
 
 ## Known issues and fixes
 
-### pypdf returns empty text on scanned PDFs
-**Error:** `extract_text()` returns `""` or fewer than 100 characters  
-**Cause:** PDF is image-based (scanned), not text-based. pypdf cannot read pixel content.  
-**Fix:** Check length of extracted text before calling Claude. If under 100 chars, return `HTTP 400` with message: `"This PDF appears to be scanned. Please use a text-based PDF."`
+### Scanned / image-only PDF parses as empty
+**Symptom:** Upload a PDF and get `400 "Syllabus appears to be empty."`
+**Cause:** The PDF is image-based (scanned), so `pdf-parse` extracts no text —
+there is nothing to send to Gemini.
+**Fix:** Use a text-based PDF, or switch to the "Paste text" mode in the Add-a-
+Course screen. `backend/src/routes/upload.js` guards this by checking
+`syllabusText.trim()` before calling Gemini.
 
----
+### Gemini wraps its JSON answer in markdown fences
+**Symptom:** Parsing the model response would throw `JSON.parse` errors.
+**Cause:** The model sometimes returns ```` ```json … ``` ```` even when told to
+return raw JSON.
+**Fix:** Already handled in `backend/src/services/gemini.js` `extractJSON()`,
+which trims, strips code fences, and finally regex-extracts the outermost
+`{ … }`. If the first attempt still fails validation, `parseSyllabus` retries
+once with a stricter prompt.
 
-### Supabase JWT expires mid-session (401 on backend)
-**Error:** `401 Unauthorized` from FastAPI after the user has been logged in for a while  
-**Cause:** Supabase JWTs expire after 1 hour. The frontend Supabase client auto-refreshes, but if the new token isn't sent with the next request, the backend rejects it.  
-**Fix:** In `lib/api.ts`, always call `supabase.auth.getSession()` before each request to get the latest token. Do not cache the token in a variable.
+### `GET /schedule` returns 404
+**Symptom:** The schedule endpoint 404s and the UI shows no plan.
+**Cause:** No schedule has been generated yet (`schedule.json` doesn't exist).
+This is expected before setup is completed.
+**Fix:** Complete the setup chat and click **Generate Schedule** (calls
+`POST /schedule/generate`). `App.jsx` treats the 404 as "no schedule yet," not an
+error.
 
----
+### CORS error on API calls in development
+**Symptom:** Browser console: `Access to fetch … blocked by CORS policy`.
+**Cause:** The frontend origin isn't in the backend's allow-list. By default the
+backend allows `http://localhost:5173` (Vite dev) and `http://localhost:3000`
+(Docker/nginx).
+**Fix:** If you serve the frontend from a different origin, set `FRONTEND_URL` in
+the backend environment. See `ALLOWED_ORIGINS` in `backend/src/index.js`.
 
-### Railway backend slow on first request (~10s)
-**Error:** Initial page load hangs for 5–10 seconds  
-**Cause:** Railway free tier spins down inactive services. The first request after sleep wakes the container.  
-**Fix:** Add a skeleton loading state on the frontend for all data-fetching pages. Optionally, add a `/health` ping on app load to wake the backend early.
+### Gemini calls fail with an auth/API error
+**Symptom:** `POST /upload` or `POST /chat` returns 500; backend logs show a
+Google API auth error.
+**Cause:** `GEMINI_API_KEY` is missing or invalid.
+**Fix:** Put a valid key in `.env` (root, used by Docker Compose) or
+`backend/.env` (local dev). Copy `.env.example` as a starting point. Never commit
+`.env` — it's gitignored.
 
----
+### Port already in use
+**Symptom:** `EADDRINUSE` (backend 3001) or Vite can't bind 5173.
+**Cause:** Another process holds the port.
+**Fix:** Stop the other process, or set `PORT` for the backend / use Vite's
+`--port` flag for the frontend.
 
-### Claude returns JSON wrapped in markdown fences
-**Error:** `json.JSONDecodeError` when parsing Claude's response  
-**Cause:** Claude sometimes wraps JSON in ```json ... ``` even when told not to.  
-**Fix:** Strip fences before parsing: `text.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()`  Add this to the `call_claude_json` helper in `services/claude.py`.
-
----
-
-### CORS error on frontend API calls in development
-**Error:** `Access to fetch blocked by CORS policy`  
-**Cause:** FastAPI CORS middleware not configured for `localhost:3000`  
-**Fix:** In `backend/main.py`:
-```python
-from fastapi.middleware.cors import CORSMiddleware
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[os.getenv("FRONTEND_URL"), "http://localhost:3000"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-```
-
----
+### Data disappeared after `docker compose down`
+**Symptom:** Courses/schedule are gone after restarting the stack.
+**Cause:** `docker compose down -v` (or removing the `backend_data` volume) wipes
+the persisted JSON files.
+**Fix:** Use plain `docker compose down` to keep the volume. Data lives in the
+`backend_data` named volume (mounted at `/app/data`); back it up if it matters.
 
 <!-- Add new entries below this line as you build -->

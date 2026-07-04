@@ -1,3 +1,15 @@
+> **Historical — superseded.** This document describes the original
+> pre-implementation plan: a Next.js + FastAPI + Supabase + PostgreSQL +
+> Redis + Resend stack that was never built. It's kept for historical
+> reference only — do not use it to guide implementation or onboarding.
+>
+> For the actual product scope, see [`brd.md`](../brd.md). For the current
+> stack and conventions, see [`CLAUDE.md`](../CLAUDE.md) and
+> [`README.md`](../README.md). For the latest implementation status, see
+> [`docs/superpowers/specs/2026-07-02-finish-studyos-v2-design.md`](superpowers/specs/2026-07-02-finish-studyos-v2-design.md).
+
+---
+
 # StudyOS — build plan
 
 ## Project overview
