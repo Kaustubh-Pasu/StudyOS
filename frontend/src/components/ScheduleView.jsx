@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { API_BASE } from '../lib/api';
 import RescheduleModal from './RescheduleModal';
+import CalendarView from './CalendarView';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH_NAMES = [
@@ -40,6 +41,7 @@ export default function ScheduleView({ onAddCourse }) {
   const [error, setError] = useState(null);
   const [completing, setCompleting] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('day'); // 'day' | 'calendar'
 
   function fetchSchedule() {
     setLoading(true);
@@ -120,102 +122,135 @@ export default function ScheduleView({ onAddCourse }) {
     setViewDate(next ?? shiftDate(viewDate, 1));
   }
 
+  function handleCalendarSelect(dateStr) {
+    setViewDate(dateStr);
+    setViewMode('day');
+  }
+
   return (
     <>
       <div className="screen">
         <div className="schedule-header">
           <h1>My Schedule</h1>
-          <button
-            className="btn-reschedule"
-            onClick={() => setModalOpen(true)}
-            aria-label="Open reschedule assistant"
-          >
-            Reschedule
-          </button>
-        </div>
-
-        <div className="date-nav">
-          <button
-            className="date-nav-btn"
-            onClick={goToPrev}
-            aria-label="Previous day"
-            disabled={!hasPrev && viewDate <= todayStr}
-          >
-            ←
-          </button>
-          <span className="date-nav-label">
-            {isToday && <span className="today-badge">Today · </span>}
-            {formatDate(viewDate)}
-          </span>
-          <button
-            className="date-nav-btn"
-            onClick={goToNext}
-            aria-label="Next day"
-            disabled={
-              !hasNext &&
-              viewDate >= (scheduledDates[scheduledDates.length - 1] ?? viewDate)
-            }
-          >
-            →
-          </button>
-        </div>
-
-        {tasks.length === 0 ? (
-          <div className="empty-day">
-            <p>No study tasks scheduled for this day.</p>
-            {scheduledDates.length === 0 && (
-              <p style={{ marginTop: '0.5rem' }}>
-                <button className="btn-primary" onClick={onAddCourse}>
-                  Add a course
-                </button>
-              </p>
-            )}
+          <div className="schedule-header-actions">
+            <div className="toggle">
+              <button
+                className={viewMode === 'day' ? 'active' : ''}
+                onClick={() => setViewMode('day')}
+              >
+                Day
+              </button>
+              <button
+                className={viewMode === 'calendar' ? 'active' : ''}
+                onClick={() => setViewMode('calendar')}
+              >
+                Calendar
+              </button>
+            </div>
+            <button
+              className="btn-reschedule"
+              onClick={() => setModalOpen(true)}
+              aria-label="Open reschedule assistant"
+            >
+              Reschedule
+            </button>
           </div>
-        ) : (
+        </div>
+
+        {viewMode === 'calendar' && (
+          <CalendarView
+            schedule={schedule}
+            onSelectDate={handleCalendarSelect}
+            today={todayStr}
+          />
+        )}
+
+        {viewMode === 'day' && (
           <>
-            <div className="progress-row">
-              <span className="progress-text">
-                {completedCount} / {tasks.length} complete
+            <div className="date-nav">
+              <button
+                className="date-nav-btn"
+                onClick={goToPrev}
+                aria-label="Previous day"
+                disabled={!hasPrev && viewDate <= todayStr}
+              >
+                ←
+              </button>
+              <span className="date-nav-label">
+                {isToday && <span className="today-badge">Today · </span>}
+                {formatDate(viewDate)}
               </span>
-              {allDone && <span className="all-done-badge">All done!</span>}
+              <button
+                className="date-nav-btn"
+                onClick={goToNext}
+                aria-label="Next day"
+                disabled={
+                  !hasNext &&
+                  viewDate >= (scheduledDates[scheduledDates.length - 1] ?? viewDate)
+                }
+              >
+                →
+              </button>
             </div>
 
-            <div className="task-list">
-              {tasks.map((task) => (
-                <div
-                  key={task.id}
-                  className={`task-card${task.completed ? ' task-card--done' : ''}`}
-                >
-                  <div className="task-info">
-                    <span className="task-name">{task.conceptName}</span>
-                    <span className="task-meta">
-                      {task.courseName}
-                      <span
-                        className="difficulty-dots"
-                        title={`Difficulty ${task.difficulty}/5`}
-                        aria-label={`Difficulty ${task.difficulty} out of 5`}
-                      >
-                        {DIFFICULTY_LABELS[task.difficulty] ?? task.difficulty}
-                      </span>
-                    </span>
-                  </div>
-                  {task.completed ? (
-                    <span className="done-check" aria-label="Completed">
-                      ✓
-                    </span>
-                  ) : (
-                    <button
-                      className="btn-complete"
-                      onClick={() => markComplete(task.id)}
-                      disabled={completing === task.id}
-                      aria-label={`Mark "${task.conceptName}" complete`}
-                    >
-                      {completing === task.id ? '…' : 'Done'}
+            {tasks.length === 0 ? (
+              <div className="empty-day">
+                <p>No study tasks scheduled for this day.</p>
+                {scheduledDates.length === 0 && (
+                  <p style={{ marginTop: '0.5rem' }}>
+                    <button className="btn-primary" onClick={onAddCourse}>
+                      Add a course
                     </button>
-                  )}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <>
+                <div className="progress-row">
+                  <span className="progress-text">
+                    {completedCount} / {tasks.length} complete
+                  </span>
+                  {allDone && <span className="all-done-badge">All done!</span>}
                 </div>
-              ))}
-            </div>
+
+                <div className="task-list">
+                  {tasks.map((task) => (
+                    <div
+                      key={task.id}
+                      className={`task-card${task.completed ? ' task-card--done' : ''}`}
+                    >
+                      <div className="task-info">
+                        <span className="task-name">{task.conceptName}</span>
+                        <span className="task-meta">
+                          {task.courseName}
+                          <span
+                            className="difficulty-dots"
+                            title={`Difficulty ${task.difficulty}/5`}
+                            aria-label={`Difficulty ${task.difficulty} out of 5`}
+                          >
+                            {DIFFICULTY_LABELS[task.difficulty] ?? task.difficulty}
+                          </span>
+                        </span>
+                      </div>
+                      {task.completed ? (
+                        <span className="done-check" aria-label="Completed">
+                          ✓
+                        </span>
+                      ) : (
+                        <button
+                          className="btn-complete"
+                          onClick={() => markComplete(task.id)}
+                          disabled={completing === task.id}
+                          aria-label={`Mark "${task.conceptName}" complete`}
+                        >
+                          {completing === task.id ? '…' : 'Done'}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         )}
       </div>

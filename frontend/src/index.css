@@ -157,6 +157,23 @@ input[type='file'] {
   padding: 0.15rem 0;
 }
 
+.flagged-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.flagged-list li {
+  font-size: 0.875rem;
+  color: #92400e;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 7px;
+  padding: 0.45rem 0.75rem;
+}
+
 .concept-list {
   list-style: none;
   display: flex;
@@ -593,4 +610,233 @@ input[type='file'] {
 .btn-reschedule:hover {
   border-color: #888;
   color: #111;
+}
+
+/* ── Schedule header actions ─────────────────────────────── */
+.schedule-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* ── Calendar ────────────────────────────────────────────── */
+.calendar {
+  margin-top: 0.5rem;
+}
+
+.calendar-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.calendar-month-label {
+  font-size: 1rem;
+  font-weight: 600;
+  flex: 1;
+  text-align: center;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.calendar-day-label {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #999;
+  padding: 0.3rem 0;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.calendar-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  aspect-ratio: 1;
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.1s, border-color 0.1s;
+  padding: 0.2rem;
+}
+
+.calendar-cell:hover:not(:disabled) {
+  border-color: #aaa;
+  background: #f5f5f3;
+}
+
+.calendar-cell:disabled {
+  cursor: default;
+}
+
+.calendar-cell:focus-visible {
+  outline: 2px solid #555;
+  outline-offset: 2px;
+}
+
+.calendar-cell--empty {
+  border: none;
+  background: transparent;
+  cursor: default;
+}
+
+.calendar-cell--today {
+  border-color: #111;
+  background: #111;
+  color: #fff;
+}
+
+.calendar-cell--today:hover:not(:disabled) {
+  background: #222;
+}
+
+.calendar-cell--has-work {
+  border-color: #c7d6ff;
+  background: #f0f4ff;
+}
+
+.calendar-cell--has-work:hover:not(:disabled) {
+  background: #e3eaff;
+  border-color: #a0b4f5;
+}
+
+.calendar-cell--done {
+  border-color: #a7f3d0;
+  background: #f0fdf4;
+}
+
+.calendar-cell--done:hover:not(:disabled) {
+  background: #dcfce7;
+}
+
+.calendar-day-num {
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.calendar-task-count {
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: #3b5bdb;
+  color: #fff;
+  border-radius: 10px;
+  padding: 0 0.35rem;
+  min-width: 16px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.calendar-task-count--done {
+  background: #16a34a;
+}
+
+.calendar-cell--today .calendar-task-count {
+  background: rgba(255, 255, 255, 0.3);
+  color: #fff;
+}
+
+/* ── Courses view ────────────────────────────────────────── */
+.courses-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.courses-header h1 {
+  margin-bottom: 0;
+}
+
+.action-error {
+  margin-bottom: 1rem;
+}
+
+.empty-courses {
+  padding: 1.5rem 0;
+  color: #777;
+  font-size: 0.95rem;
+}
+
+.course-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.course-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border: 1px solid #e4e4e4;
+  border-radius: 9px;
+  padding: 0.85rem 1.1rem;
+  gap: 1rem;
+}
+
+.course-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.course-card-name {
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.course-card-meta {
+  font-size: 0.82rem;
+  color: #777;
+}
+
+.course-card-date {
+  font-size: 0.78rem;
+  color: #999;
+}
+
+.btn-delete {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #999;
+  background: none;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  padding: 0.4rem 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+
+.btn-delete:hover:not(:disabled) {
+  border-color: #c00;
+  color: #c00;
+  background: #fff5f5;
+}
+
+.btn-delete:focus-visible {
+  outline: 2px solid #555;
+  outline-offset: 2px;
+}
+
+.btn-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
