@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const pdfParse = require('pdf-parse');
 const { parseSyllabus, parseModuleSupplement } = require('../services/gemini');
+const { coursesDir, isValidCourseId } = require('../lib/paths');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -17,8 +18,7 @@ function generateCourseId(name) {
 }
 
 function courseFilePath(courseId) {
-  const base = process.env.DATA_DIR || path.join(process.cwd(), 'data');
-  const dir = path.join(base, 'courses');
+  const dir = coursesDir();
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, `${courseId}.json`);
 }
@@ -68,6 +68,10 @@ router.post('/', upload.single('syllabus'), async (req, res) => {
 router.patch('/confirm/:courseId', express.json(), (req, res) => {
   try {
     const { courseId } = req.params;
+    if (!isValidCourseId(courseId)) {
+      return res.status(400).json({ error: 'Invalid course id.' });
+    }
+
     const { modules } = req.body;
 
     if (!Array.isArray(modules)) {
@@ -98,6 +102,9 @@ router.post('/supplement', upload.single('syllabus'), async (req, res) => {
 
     if (!courseId) {
       return res.status(400).json({ error: 'courseId is required.' });
+    }
+    if (!isValidCourseId(courseId)) {
+      return res.status(400).json({ error: 'Invalid course id.' });
     }
 
     let moduleNames;

@@ -57,6 +57,17 @@ describe('POST /upload — flagging', () => {
   });
 });
 
+describe('PATCH /upload/confirm/:courseId', () => {
+  it('returns 400 for a path-traversal id instead of touching a file outside coursesDir()', async () => {
+    const res = await request(app)
+      .patch('/upload/confirm/..%2f..%2fpreferences')
+      .send({ modules: [] });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Invalid course id.');
+  });
+});
+
 describe('POST /upload/supplement', () => {
   const courseId = 'supplement-test';
   const flaggedModule = 'Empty Module';
