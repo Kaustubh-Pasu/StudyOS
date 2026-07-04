@@ -4,6 +4,7 @@ import ConceptReview from './components/ConceptReview';
 import SupplementUpload from './components/SupplementUpload';
 import SetupChat from './components/SetupChat';
 import ScheduleView from './components/ScheduleView';
+import CoursesView from './components/CoursesView';
 import Nav from './components/Nav';
 import { API_BASE } from './lib/api';
 
@@ -13,6 +14,7 @@ const VIEWS = Object.freeze({
   REVIEW: 'review',
   CHAT: 'chat',
   SCHEDULE: 'schedule',
+  COURSES: 'courses',
 });
 
 export default function App() {
@@ -22,18 +24,26 @@ export default function App() {
   const [scheduleReady, setScheduleReady] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`${API_BASE}/preferences`, { signal: controller.signal })
-      .then((res) => { if (res.ok) setSetupDone(true); })
+  // Re-checks whether preferences/schedule exist and syncs setupDone/scheduleReady.
+  // Reused on mount and after course deletions, which can remove the schedule
+  // (or clear it entirely once the last course is gone) server-side — so unlike
+  // a mount-only check, this must be able to flip flags back to false too.
+  function refresh(signal) {
+    fetch(`${API_BASE}/preferences`, { signal })
+      .then((res) => setSetupDone(res.ok))
       .catch((err) => {
         if (err.name !== 'AbortError') console.error('Failed to load preferences:', err);
       });
-    fetch(`${API_BASE}/schedule`, { signal: controller.signal })
-      .then((res) => { if (res.ok) setScheduleReady(true); })
+    fetch(`${API_BASE}/schedule`, { signal })
+      .then((res) => setScheduleReady(res.ok))
       .catch((err) => {
         if (err.name !== 'AbortError') console.error('Failed to load schedule:', err);
       });
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    refresh(controller.signal);
     return () => controller.abort();
   }, []);
 
@@ -70,6 +80,10 @@ export default function App() {
     setView(VIEWS.SCHEDULE);
   }
 
+  function handleViewCourses() {
+    setView(VIEWS.COURSES);
+  }
+
   return (
     <>
       <Nav
@@ -77,6 +91,7 @@ export default function App() {
         scheduleReady={scheduleReady}
         onRevisit={handleRevisit}
         onViewSchedule={handleViewSchedule}
+        onViewCourses={handleViewCourses}
       />
       <div className="app">
         {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
@@ -95,6 +110,9 @@ export default function App() {
         )}
         {view === VIEWS.SCHEDULE && (
           <ScheduleView onAddCourse={() => setView(VIEWS.CREATE)} />
+        )}
+        {view === VIEWS.COURSES && (
+          <CoursesView onAddCourse={() => setView(VIEWS.CREATE)} onChanged={refresh} />
         )}
       </div>
     </>
