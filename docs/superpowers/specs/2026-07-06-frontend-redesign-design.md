@@ -132,7 +132,7 @@ toggle sets the attribute; absence of the attribute falls back to the media quer
   --border-strong: #d7d7d0;   /* inputs, stronger dividers */
   --text:          #1a1a17;   /* primary */
   --text-2:        #5c5c54;   /* secondary */
-  --text-3:        #8a8a80;   /* tertiary / muted / placeholder */
+  --text-3:        #6e6e66;   /* tertiary / muted / placeholder (AA on surface+bg) */
 
   /* ── Accent (indigo) ── */
   --accent:        #4f46e5;
@@ -187,7 +187,7 @@ toggle sets the attribute; absence of the attribute falls back to the media quer
   --border-strong: #3c3b38;
   --text:          #ededea;
   --text-2:        #b0afa6;
-  --text-3:        #85847b;
+  --text-3:        #908f86;
 
   --accent:        #7b78f0;
   --accent-hover:  #8b88f5;
@@ -214,7 +214,7 @@ toggle sets the attribute; absence of the attribute falls back to the media quer
     /* mirror the dark block for OS-driven dark when no explicit choice */
     --bg:#191918; --surface:#212121; --surface-2:#262625; --surface-hover:#2c2c2a;
     --border:#302f2d; --border-strong:#3c3b38;
-    --text:#ededea; --text-2:#b0afa6; --text-3:#85847b;
+    --text:#ededea; --text-2:#b0afa6; --text-3:#908f86;
     --accent:#7b78f0; --accent-hover:#8b88f5; --accent-active:#9d9af8; --accent-fg:#17161f;
     --accent-tint:#23213a; --accent-tint-2:#2c2a48;
     --success:#34d17a; --success-tint:#16241c; --success-fg:#7ee2a8;
@@ -503,6 +503,16 @@ web `data-theme`. ~1 day of work, no web changes required by then.
 Each phase is one **team**: developer → (code-review ∥ QA) → fix loop → orchestrator
 review. QA runs `npm test` + `vite build` (frontend) and, for Phase 3, `npm test`
 (backend), plus a manual pass of the changed screens in both themes.
+
+> **Note (post-Phase-1 orchestrator ruling):** color tokenisation landed *globally*
+> in Phase 1 (every selector already consumes tokens), so Phases 4–5 are
+> **structure / layout / interaction** restyles — spacing, new components, states,
+> the segmented control, the circular complete button, calendar polish — **not**
+> recoloring, which is done. `--text-3` was darkened (§4) to meet AA. Two interactive
+> borderline pairs remain tracked for their restyle phase: `--danger` text on
+> `--danger-tint` (`.btn-delete:hover` → use `--danger-fg` in Phase 5) and dark
+> `--accent` used as *text* (links / calendar "today" badge → use a lighter accent
+> for text in dark mode, Phase 4).
 
 | Phase | Title | Scope | Depends on |
 |---|---|---|---|

@@ -1,3 +1,128 @@
+/* ============================================================
+   Design tokens
+   ------------------------------------------------------------
+   Light is the default. Dark applies via an explicit
+   [data-theme="dark"] attribute on <html> (set by the theme
+   toggle, added in a later phase) OR via the bare OS
+   prefers-color-scheme when no explicit choice has been made.
+
+   NOTE: the dark palette is intentionally defined in TWO places
+   below — the [data-theme="dark"] block and the
+   prefers-color-scheme media query — so both an explicit toggle
+   and the bare OS setting resolve to the same colors. Keep the
+   two blocks in sync whenever either one changes.
+   ============================================================ */
+:root {
+  /* ── Neutrals (warm) ── */
+  --bg:            #f7f7f5;   /* app background */
+  --surface:       #ffffff;   /* cards, sidebar, inputs */
+  --surface-2:     #fbfbfa;   /* subtle raised / striped fill */
+  --surface-hover: #f0f0ed;   /* row/nav hover */
+  --border:        #e7e7e2;   /* default hairline */
+  --border-strong: #d7d7d0;   /* inputs, stronger dividers */
+  --text:          #1a1a17;   /* primary */
+  --text-2:        #5c5c54;   /* secondary */
+  --text-3:        #6e6e66;   /* tertiary / muted / placeholder (AA on surface+bg) */
+
+  /* ── Accent (indigo) ── */
+  --accent:        #4f46e5;
+  --accent-hover:  #4338ca;
+  --accent-active: #3730a3;
+  --accent-fg:     #ffffff;   /* text on accent */
+  --accent-tint:   #eef2ff;   /* active nav bg, soft highlight */
+  --accent-tint-2: #e0e7ff;
+
+  /* ── Semantic ── */
+  --success:      #15803d;  --success-tint: #eaf7ee;  --success-fg: #14532d;
+  --warning:      #b45309;  --warning-tint: #fdf6e7;  --warning-fg: #92400e;
+  --danger:       #dc2626;  --danger-tint:  #fdeeee;  --danger-fg:  #991b1b;
+  --info:         #2563eb;  --info-tint:    #eef4ff;
+
+  /* ── Elevation ── */
+  --shadow-sm: 0 1px 2px rgba(24,24,20,.05);
+  --shadow-md: 0 2px 8px rgba(24,24,20,.07), 0 1px 2px rgba(24,24,20,.04);
+  --shadow-lg: 0 12px 40px rgba(24,24,20,.14);
+
+  /* ── Typography ── */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* ── Spacing (4px base) ── */
+  --space-1:4px;  --space-2:8px;  --space-3:12px; --space-4:16px;
+  --space-5:20px; --space-6:24px; --space-8:32px; --space-10:40px;
+  --space-12:48px; --space-16:64px;
+
+  /* ── Radii ── */
+  --radius-sm:6px; --radius-md:9px; --radius-lg:12px; --radius-xl:16px; --radius-full:999px;
+
+  /* ── Motion ── */
+  --dur-fast:120ms; --dur:180ms; --dur-slow:280ms;
+  --ease: cubic-bezier(.2,0,0,1);
+  --ease-out: cubic-bezier(.16,1,.3,1);
+
+  /* ── Focus ── */
+  --ring: 0 0 0 3px rgba(79,70,229,.35);
+
+  --sidebar-w: 240px;
+  color-scheme: light;
+}
+
+/* Dark: applied explicitly via [data-theme="dark"] on <html> (see lib/theme.js,
+   added in a later phase). Kept in sync with the prefers-color-scheme mirror below. */
+:root[data-theme="dark"] {
+  --bg:            #191918;
+  --surface:       #212121;
+  --surface-2:     #262625;
+  --surface-hover: #2c2c2a;
+  --border:        #302f2d;
+  --border-strong: #3c3b38;
+  --text:          #ededea;
+  --text-2:        #b0afa6;
+  --text-3:        #908f86;
+
+  --accent:        #7b78f0;
+  --accent-hover:  #8b88f5;
+  --accent-active: #9d9af8;
+  --accent-fg:     #17161f;
+  --accent-tint:   #23213a;
+  --accent-tint-2: #2c2a48;
+
+  --success:      #34d17a;  --success-tint: #16241c;  --success-fg: #7ee2a8;
+  --warning:      #e0a53b;  --warning-tint: #2a2213;  --warning-fg: #f0c674;
+  --danger:       #f4796b;  --danger-tint:  #2c1a18;  --danger-fg:  #f7a99f;
+  --info:         #6ea8ff;  --info-tint:    #172233;
+
+  --shadow-sm: 0 1px 2px rgba(0,0,0,.4);
+  --shadow-md: 0 2px 10px rgba(0,0,0,.45);
+  --shadow-lg: 0 16px 48px rgba(0,0,0,.55);
+
+  --ring: 0 0 0 3px rgba(123,120,240,.45);
+  color-scheme: dark;
+}
+
+/* Same dark palette as [data-theme="dark"] above, mirrored here so the bare OS
+   preference resolves to dark when the user hasn't made an explicit choice. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:#191918; --surface:#212121; --surface-2:#262625; --surface-hover:#2c2c2a;
+    --border:#302f2d; --border-strong:#3c3b38;
+    --text:#ededea; --text-2:#b0afa6; --text-3:#908f86;
+    --accent:#7b78f0; --accent-hover:#8b88f5; --accent-active:#9d9af8; --accent-fg:#17161f;
+    --accent-tint:#23213a; --accent-tint-2:#2c2a48;
+    --success:#34d17a; --success-tint:#16241c; --success-fg:#7ee2a8;
+    --warning:#e0a53b; --warning-tint:#2a2213; --warning-fg:#f0c674;
+    --danger:#f4796b; --danger-tint:#2c1a18; --danger-fg:#f7a99f;
+    --info:#6ea8ff; --info-tint:#172233;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow-md:0 2px 10px rgba(0,0,0,.45); --shadow-lg:0 16px 48px rgba(0,0,0,.55);
+    --ring:0 0 0 3px rgba(123,120,240,.45);
+    color-scheme: dark;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -5,10 +130,60 @@
 }
 
 body {
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: #f7f7f5;
-  color: #111;
+  font-family: var(--font-sans);
+  background: var(--bg);
+  color: var(--text);
   min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ── Focus ── */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[tabindex]:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+/* ── Scrollbar ── */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--border-strong);
+  border-radius: var(--radius-full);
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--text-3);
+}
+
+/* ── Links ── */
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
 }
 
 .app {
@@ -19,13 +194,14 @@ body {
 
 /* ── Screen headings ── */
 .screen > h1 {
-  font-size: 1.6rem;
+  font-size: 1.5rem;
   font-weight: 700;
+  line-height: 1.2;
   margin-bottom: 0.4rem;
 }
 
 .subtitle {
-  color: #555;
+  color: var(--text-2);
   margin-bottom: 1.75rem;
   font-size: 0.95rem;
 }
@@ -43,7 +219,7 @@ label {
   gap: 0.3rem;
   font-size: 0.9rem;
   font-weight: 600;
-  color: #333;
+  color: var(--text-2);
 }
 
 input[type='text'],
@@ -52,17 +228,18 @@ textarea {
   font-family: inherit;
   font-size: 0.95rem;
   padding: 0.55rem 0.75rem;
-  border: 1px solid #d0d0d0;
-  border-radius: 7px;
-  background: #fff;
-  transition: border-color 0.15s;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
 }
 
 input[type='text']:focus,
 input[type='password']:focus,
 textarea:focus {
   outline: none;
-  border-color: #555;
+  border-color: var(--accent);
 }
 
 textarea {
@@ -74,7 +251,7 @@ input[type='file'] {
   font-family: inherit;
   font-size: 0.9rem;
   padding: 0.4rem 0;
-  color: #333;
+  color: var(--text-2);
 }
 
 /* ── Toggle ── */
@@ -85,33 +262,33 @@ input[type='file'] {
 
 .toggle button {
   padding: 0.35rem 1rem;
-  border: 1px solid #ccc;
-  border-radius: 20px;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--surface);
   cursor: pointer;
   font-size: 0.875rem;
   font-family: inherit;
-  transition: background 0.12s, border-color 0.12s;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 
 .toggle button.active {
-  background: #111;
-  color: #fff;
-  border-color: #111;
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
 }
 
 /* ── Primary button ── */
 .btn-primary {
   padding: 0.65rem 1.4rem;
-  background: #111;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-fg);
   border: none;
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   font-size: 0.95rem;
   font-family: inherit;
   cursor: pointer;
   align-self: flex-start;
-  transition: opacity 0.12s;
+  transition: background-color var(--dur-fast) var(--ease);
 }
 
 .btn-primary:disabled {
@@ -120,11 +297,11 @@ input[type='file'] {
 }
 
 .btn-primary:hover:not(:disabled) {
-  opacity: 0.85;
+  background: var(--accent-hover);
 }
 
 .error {
-  color: #c00;
+  color: var(--danger);
   font-size: 0.875rem;
 }
 
@@ -136,15 +313,17 @@ input[type='file'] {
 }
 
 .module-card {
-  background: #fff;
-  border: 1px solid #e4e4e4;
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 1.1rem 1.1rem 1.25rem;
 }
 
 .module-card h2 {
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
   margin-bottom: 0.5rem;
 }
 
@@ -155,7 +334,7 @@ input[type='file'] {
 
 .assessment-dates li {
   font-size: 0.8rem;
-  color: #666;
+  color: var(--text-2);
   padding: 0.15rem 0;
 }
 
@@ -169,10 +348,10 @@ input[type='file'] {
 
 .flagged-list li {
   font-size: 0.875rem;
-  color: #92400e;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  border-radius: 7px;
+  color: var(--warning-fg);
+  background: var(--warning-tint);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
   padding: 0.45rem 0.75rem;
 }
 
@@ -197,7 +376,7 @@ input[type='file'] {
 
 .difficulty-badge {
   font-size: 0.75rem;
-  color: #777;
+  color: var(--text-3);
   white-space: nowrap;
   min-width: 60px;
 }
@@ -210,21 +389,21 @@ input[type='file'] {
 .concept-actions button {
   width: 26px;
   height: 26px;
-  border: 1px solid #ddd;
-  border-radius: 5px;
-  background: #fafafa;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
   cursor: pointer;
   font-size: 0.8rem;
   line-height: 1;
-  transition: background 0.1s;
+  transition: background var(--dur-fast) var(--ease);
 }
 
 .concept-actions button:hover:not(:disabled) {
-  background: #eee;
+  background: var(--surface-hover);
 }
 
 .concept-actions button:disabled {
-  opacity: 0.25;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -243,8 +422,8 @@ input[type='file'] {
 .nav {
   position: sticky;
   top: 0;
-  background: #fff;
-  border-bottom: 1px solid #e4e4e4;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   z-index: 10;
 }
 
@@ -265,23 +444,18 @@ input[type='file'] {
 
 .nav-link {
   background: none;
-  border: 1px solid #ccc;
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   padding: 0.3rem 0.75rem;
   font-size: 0.875rem;
   font-family: inherit;
   cursor: pointer;
-  color: #333;
-  transition: border-color 0.12s;
+  color: var(--text-2);
+  transition: border-color var(--dur-fast) var(--ease);
 }
 
 .nav-link:hover {
-  border-color: #555;
-}
-
-.nav-link:focus-visible {
-  outline: 2px solid #555;
-  outline-offset: 2px;
+  border-color: var(--text-2);
 }
 
 /* ── Chat ── */
@@ -298,21 +472,21 @@ input[type='file'] {
 .chat-bubble {
   max-width: 85%;
   padding: 0.6rem 0.85rem;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font-size: 0.925rem;
   line-height: 1.5;
 }
 
 .chat-bubble--user {
-  background: #111;
-  color: #fff;
+  background: var(--accent);
+  color: var(--accent-fg);
   align-self: flex-end;
   border-bottom-right-radius: 3px;
 }
 
 .chat-bubble--bot {
-  background: #f0f0ed;
-  color: #111;
+  background: var(--surface-2);
+  color: var(--text);
   align-self: flex-start;
   border-bottom-left-radius: 3px;
 }
@@ -338,16 +512,18 @@ input[type='file'] {
 
 /* ── Prefs summary ── */
 .prefs-summary {
-  background: #fff;
-  border: 1px solid #e4e4e4;
-  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 1.1rem;
   margin-top: 1rem;
 }
 
 .prefs-summary h2 {
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
   margin-bottom: 0.6rem;
 }
 
@@ -370,21 +546,21 @@ input[type='file'] {
 .date-nav-btn {
   width: 34px;
   height: 34px;
-  border: 1px solid #ccc;
-  border-radius: 7px;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   cursor: pointer;
   font-size: 1rem;
   line-height: 1;
-  transition: background 0.1s;
+  transition: background var(--dur-fast) var(--ease);
 }
 
 .date-nav-btn:hover:not(:disabled) {
-  background: #f0f0f0;
+  background: var(--surface-hover);
 }
 
 .date-nav-btn:disabled {
-  opacity: 0.3;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -394,7 +570,7 @@ input[type='file'] {
 }
 
 .today-badge {
-  color: #2a7;
+  color: var(--success);
   font-weight: 700;
 }
 
@@ -407,16 +583,16 @@ input[type='file'] {
 
 .progress-text {
   font-size: 0.85rem;
-  color: #666;
+  color: var(--text-2);
 }
 
 .all-done-badge {
   font-size: 0.82rem;
   font-weight: 600;
-  color: #2a7;
-  background: #e8f7ee;
+  color: var(--success-fg);
+  background: var(--success-tint);
   padding: 0.15rem 0.55rem;
-  border-radius: 20px;
+  border-radius: var(--radius-full);
 }
 
 .task-list {
@@ -429,12 +605,13 @@ input[type='file'] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #fff;
-  border: 1px solid #e4e4e4;
-  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 0.75rem 1rem;
   gap: 0.75rem;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur) var(--ease);
 }
 
 .task-card--done {
@@ -462,47 +639,47 @@ input[type='file'] {
   align-items: center;
   gap: 0.5rem;
   font-size: 0.8rem;
-  color: #777;
+  color: var(--text-3);
 }
 
 .difficulty-dots {
   letter-spacing: -1px;
-  color: #bbb;
+  color: var(--text-3);
   font-size: 0.7rem;
 }
 
 .btn-complete {
   flex-shrink: 0;
   padding: 0.35rem 0.85rem;
-  border: 1px solid #111;
-  border-radius: 6px;
-  background: #fff;
+  border: 1px solid var(--text);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   font-size: 0.85rem;
   font-family: inherit;
   cursor: pointer;
-  transition: background 0.1s;
+  transition: background var(--dur-fast) var(--ease);
 }
 
 .btn-complete:hover:not(:disabled) {
-  background: #111;
-  color: #fff;
+  background: var(--text);
+  color: var(--surface);
 }
 
 .btn-complete:disabled {
-  opacity: 0.4;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .done-check {
   flex-shrink: 0;
-  color: #2a7;
+  color: var(--success);
   font-size: 1.1rem;
   font-weight: 700;
 }
 
 .empty-day {
   padding: 1.5rem 0;
-  color: #777;
+  color: var(--text-3);
   font-size: 0.95rem;
 }
 
@@ -510,7 +687,9 @@ input[type='file'] {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -519,14 +698,14 @@ input[type='file'] {
 }
 
 .modal {
-  background: #fff;
-  border-radius: 12px;
+  background: var(--surface);
+  border-radius: var(--radius-xl);
   width: 100%;
   max-width: 500px;
   max-height: 80vh;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
@@ -535,13 +714,14 @@ input[type='file'] {
   justify-content: space-between;
   align-items: center;
   padding: 1rem 1.25rem;
-  border-bottom: 1px solid #e8e8e8;
+  border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .modal-header h2 {
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.3;
   margin: 0;
 }
 
@@ -550,13 +730,13 @@ input[type='file'] {
   border: none;
   font-size: 1.4rem;
   cursor: pointer;
-  color: #777;
+  color: var(--text-3);
   padding: 0 0.25rem;
   line-height: 1;
 }
 
 .modal-close:hover {
-  color: #111;
+  color: var(--text);
 }
 
 .modal-chat-thread {
@@ -568,18 +748,18 @@ input[type='file'] {
 
 .modal-chat-form {
   padding: 0.75rem 1.25rem 1rem;
-  border-top: 1px solid #e8e8e8;
+  border-top: 1px solid var(--border);
   flex-shrink: 0;
 }
 
 .diff-summary {
   margin: 0.75rem 1.25rem 1rem;
   padding: 0.75rem 1rem;
-  background: #f0fdf4;
-  border: 1px solid #a7f3d0;
-  border-radius: 8px;
+  background: var(--success-tint);
+  border: 1px solid var(--success);
+  border-radius: var(--radius-md);
   font-size: 0.9rem;
-  color: #065f46;
+  color: var(--success-fg);
   flex-shrink: 0;
 }
 
@@ -599,19 +779,19 @@ input[type='file'] {
   font-family: inherit;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #555;
+  color: var(--text-2);
   background: none;
-  border: 1px solid #d0d0d0;
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   padding: 0.3rem 0.75rem;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
   white-space: nowrap;
 }
 
 .btn-reschedule:hover {
-  border-color: #888;
-  color: #111;
+  border-color: var(--text-3);
+  color: var(--text);
 }
 
 /* ── Schedule header actions ─────────────────────────────── */
@@ -650,7 +830,7 @@ input[type='file'] {
   text-align: center;
   font-size: 0.72rem;
   font-weight: 600;
-  color: #999;
+  color: var(--text-3);
   padding: 0.3rem 0;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -664,27 +844,23 @@ input[type='file'] {
   justify-content: center;
   gap: 2px;
   aspect-ratio: 1;
-  border: 1px solid #e8e8e8;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
   cursor: pointer;
   font-family: inherit;
-  transition: background 0.1s, border-color 0.1s;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
   padding: 0.2rem;
 }
 
 .calendar-cell:hover:not(:disabled) {
-  border-color: #aaa;
-  background: #f5f5f3;
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  box-shadow: var(--shadow-sm);
 }
 
 .calendar-cell:disabled {
   cursor: default;
-}
-
-.calendar-cell:focus-visible {
-  outline: 2px solid #555;
-  outline-offset: 2px;
 }
 
 .calendar-cell--empty {
@@ -694,32 +870,33 @@ input[type='file'] {
 }
 
 .calendar-cell--today {
-  border-color: #111;
-  background: #111;
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 
 .calendar-cell--today:hover:not(:disabled) {
-  background: #222;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
 
 .calendar-cell--has-work {
-  border-color: #c7d6ff;
-  background: #f0f4ff;
+  border-color: var(--accent-tint-2);
+  background: var(--accent-tint);
 }
 
 .calendar-cell--has-work:hover:not(:disabled) {
-  background: #e3eaff;
-  border-color: #a0b4f5;
+  background: var(--accent-tint-2);
+  border-color: var(--accent);
 }
 
 .calendar-cell--done {
-  border-color: #a7f3d0;
-  background: #f0fdf4;
+  border-color: var(--success);
+  background: var(--success-tint);
 }
 
 .calendar-cell--done:hover:not(:disabled) {
-  background: #dcfce7;
+  box-shadow: var(--shadow-sm);
 }
 
 .calendar-day-num {
@@ -731,9 +908,9 @@ input[type='file'] {
 .calendar-task-count {
   font-size: 0.65rem;
   font-weight: 700;
-  background: #3b5bdb;
-  color: #fff;
-  border-radius: 10px;
+  background: var(--accent-tint);
+  color: var(--text);
+  border-radius: var(--radius-full);
   padding: 0 0.35rem;
   min-width: 16px;
   text-align: center;
@@ -741,12 +918,12 @@ input[type='file'] {
 }
 
 .calendar-task-count--done {
-  background: #16a34a;
+  background: var(--success-tint);
 }
 
 .calendar-cell--today .calendar-task-count {
-  background: rgba(255, 255, 255, 0.3);
-  color: #fff;
+  background: var(--surface);
+  color: var(--accent);
 }
 
 /* ── Courses view ────────────────────────────────────────── */
@@ -768,7 +945,7 @@ input[type='file'] {
 
 .empty-courses {
   padding: 1.5rem 0;
-  color: #777;
+  color: var(--text-3);
   font-size: 0.95rem;
 }
 
@@ -782,9 +959,10 @@ input[type='file'] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #fff;
-  border: 1px solid #e4e4e4;
-  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
   padding: 0.85rem 1.1rem;
   gap: 1rem;
 }
@@ -804,12 +982,12 @@ input[type='file'] {
 
 .course-card-meta {
   font-size: 0.82rem;
-  color: #777;
+  color: var(--text-3);
 }
 
 .course-card-date {
   font-size: 0.78rem;
-  color: #999;
+  color: var(--text-3);
 }
 
 .btn-delete {
@@ -817,35 +995,30 @@ input[type='file'] {
   font-family: inherit;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #999;
+  color: var(--text-3);
   background: none;
-  border: 1px solid #d0d0d0;
-  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   padding: 0.4rem 0.85rem;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), background var(--dur) var(--ease);
   white-space: nowrap;
 }
 
 .btn-delete:hover:not(:disabled) {
-  border-color: #c00;
-  color: #c00;
-  background: #fff5f5;
-}
-
-.btn-delete:focus-visible {
-  outline: 2px solid #555;
-  outline-offset: 2px;
+  border-color: var(--danger);
+  color: var(--danger);
+  background: var(--danger-tint);
 }
 
 .btn-delete:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 /* ── Settings ─────────────────────────────────────────────── */
 .success {
-  color: #2a7;
+  color: var(--success);
   font-size: 0.875rem;
 }
 
@@ -856,14 +1029,14 @@ input[type='file'] {
   flex-wrap: wrap;
   gap: 1rem;
   padding: 0.75rem 1.25rem;
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
+  background: var(--warning-tint);
+  border-bottom: 1px solid var(--warning);
   text-align: center;
 }
 
 .settings-banner p {
   font-size: 0.9rem;
-  color: #92400e;
+  color: var(--warning-fg);
 }
 
 .settings-banner .btn-primary {

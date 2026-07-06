@@ -3,7 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#191918" media="(prefers-color-scheme: dark)" />
     <title>StudyOS</title>
+    <script>
+      // Pre-paint theme bootstrap: read the persisted choice (if any) and set
+      // data-theme before first render, so there's no flash of the wrong theme.
+      // "system" (or no value) removes the attribute so the prefers-color-scheme
+      // media query in index.css governs instead.
+      (function () {
+        try {
+          var theme = localStorage.getItem('studyos-theme');
+          if (theme === 'light' || theme === 'dark') {
+            document.documentElement.dataset.theme = theme;
+          } else {
+            delete document.documentElement.dataset.theme;
+          }
+        } catch (e) {
+          // localStorage unavailable (e.g. private browsing) — fall back to the OS preference.
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
