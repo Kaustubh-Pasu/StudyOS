@@ -47,6 +47,7 @@ data lives in plain JSON files next to the backend code.
 | Auth | None — personal, local, single-user tool |
 | Tests | Jest + Supertest (backend), Vitest (frontend) |
 | Deploy | Docker Compose (Node backend image + nginx-served frontend image) |
+| Desktop | Self-contained macOS app via Electron 31 + electron-builder (`desktop/`) |
 
 ---
 
@@ -89,6 +90,34 @@ something other than `http://localhost:3001`, set `VITE_API_BASE` in
 
 ---
 
+## Desktop app (macOS)
+
+StudyOS also ships as a self-contained macOS app — double-click to launch,
+with no terminal and no separate server to start. The Electron shell in
+`desktop/` forks the existing Express backend as a child process, points its
+data directory at `~/Library/Application Support/StudyOS/`, and has that
+backend serve the built React frontend. The whole app therefore runs on a
+single local origin: no CORS, and nothing exposed to the network (the
+bundled backend binds `127.0.0.1` only).
+
+Because a shipped app has no `.env`, you enter your Gemini API key once in
+the app's **Settings** screen; it's saved in that data directory and read
+per request.
+
+```bash
+cd desktop
+npm install
+npm start          # dev run against the repo's backend/ and frontend/dist
+npm run dist       # build a distributable .app + .dmg into desktop/dist/
+```
+
+`npm run dist` first stages a production-only copy of the backend and a
+same-origin frontend build (`scripts/prepare-resources.mjs`), then packages
+them with electron-builder. The build is unsigned (no Apple Developer ID), so
+the first launch needs a right-click → **Open** to get past Gatekeeper.
+
+---
+
 ## Required environment variables
 
 | Variable | Required | Description |
@@ -97,6 +126,8 @@ something other than `http://localhost:3001`, set `VITE_API_BASE` in
 | `GEMINI_MODEL` | No | Overrides the default model (`gemini-2.5-flash`). |
 | `DATA_DIR` | No | Overrides where JSON data is stored (defaults to `backend/data`; set to `/app/data` in Docker). |
 | `PORT` | No | Backend port (defaults to `3001`). |
+| `HOST` | No | Interface the backend binds to (defaults to all interfaces; the desktop app sets `127.0.0.1` for loopback-only). |
+| `FRONTEND_DIST` | No | If set, the backend also serves this built frontend directory (used by the desktop app for same-origin serving). |
 | `FRONTEND_URL` | No | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
 | `VITE_API_BASE` | No | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
 
@@ -138,7 +169,7 @@ studyos/
 ├── backend/
 │   ├── src/
 │   │   ├── index.js              # Express app + route mounting
-│   │   ├── routes/                # upload, chat, preferences, schedule, courses
+│   │   ├── routes/                # upload, chat, preferences, schedule, courses, settings
 │   │   ├── services/
 │   │   │   ├── gemini.js          # all Gemini calls live here
 │   │   │   └── scheduler.js       # pure scheduling logic
@@ -150,11 +181,16 @@ studyos/
 │   │   ├── App.jsx                 # view-state routing
 │   │   ├── components/             # CourseCreation, SupplementUpload, ConceptReview,
 │   │   │                           # SetupChat, ScheduleView, CalendarView,
-│   │   │                           # RescheduleModal, CoursesView, Nav
+│   │   │                           # RescheduleModal, CoursesView, Nav, Settings
 │   │   └── lib/
 │   │       ├── api.js              # API_BASE — the only place a base URL is defined
 │   │       └── calendar.js         # calendar grid/date helpers
 │   └── Dockerfile
+├── desktop/                        # Electron shell → self-contained macOS app
+│   ├── main.js                     # forks the backend, waits for /health, opens the window
+│   ├── preload.js
+│   ├── scripts/prepare-resources.mjs  # stages prod backend + same-origin frontend build
+│   └── electron-builder.yml
 ├── docs/                           # API.md, DATABASE.md, AI_PROMPTS.md, FRONTEND.md, ...
 ├── docker-compose.yml
 ├── brd.md                          # product requirements

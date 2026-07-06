@@ -4,6 +4,7 @@ export default function Nav({
   onRevisit = () => {},
   onViewSchedule = () => {},
   onViewCourses = () => {},
+  onViewSettings = () => {},
 }) {
   return (
     <nav className="nav" aria-label="Primary">
@@ -23,6 +24,9 @@ export default function Nav({
               Revisit Setup
             </button>
           )}
+          <button className="nav-link" onClick={onViewSettings}>
+            Settings
+          </button>
         </div>
       </div>
     </nav>

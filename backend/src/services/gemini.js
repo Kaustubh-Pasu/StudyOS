@@ -1,6 +1,42 @@
+const fs = require('fs');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { settingsFilePath } = require('../lib/paths');
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// Settings are re-read from disk on every call (not cached at module load) so
+// a key saved via the Settings UI takes effect immediately, with no restart.
+function readSettings() {
+  try {
+    return JSON.parse(fs.readFileSync(settingsFilePath(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+function resolveApiKey() {
+  const settings = readSettings();
+  const key =
+    (settings.geminiApiKey && settings.geminiApiKey.trim()) ||
+    (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
+  if (!key) {
+    const err = new Error('Gemini API key not set. Add it in Settings.');
+    err.status = 400;
+    throw err;
+  }
+  return key;
+}
+
+function resolveModelName() {
+  const settings = readSettings();
+  return settings.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+}
+
+// Builds a fresh client + model per call so key/model resolution always
+// reflects the current settings.json (or env vars), never a stale value
+// captured at module load.
+function getModel(extra = {}) {
+  const client = new GoogleGenerativeAI(resolveApiKey());
+  return client.getGenerativeModel({ model: resolveModelName(), ...extra });
+}
 
 const SCHEMA = `{
   "modules": [
@@ -93,9 +129,7 @@ function validate(data) {
 }
 
 async function parseSyllabus(syllabusText) {
-  const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-  });
+  const model = getModel();
 
   const first = await model.generateContent(firstPrompt(syllabusText));
   try {
@@ -152,9 +186,7 @@ function validateSupplement(data) {
 }
 
 async function parseModuleSupplement(moduleNames, supplementText) {
-  const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-  });
+  const model = getModel();
 
   const first = await model.generateContent(supplementPrompt(moduleNames, supplementText));
   try {
@@ -244,10 +276,7 @@ async function chatSetup(messages, course, existingPrefs) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error('chatSetup requires at least one message');
   }
-  const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-    systemInstruction: chatSetupSystemPrompt(course, existingPrefs),
-  });
+  const model = getModel({ systemInstruction: chatSetupSystemPrompt(course, existingPrefs) });
 
   const history = messages.slice(0, -1).map((m) => ({
     role: m.role,
@@ -326,10 +355,7 @@ async function chatReschedule(messages, preferences, scheduleSummary) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error('chatReschedule requires at least one message');
   }
-  const model = genAI.getGenerativeModel({
-    model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-    systemInstruction: chatRescheduleSystemPrompt(preferences, scheduleSummary),
-  });
+  const model = getModel({ systemInstruction: chatRescheduleSystemPrompt(preferences, scheduleSummary) });
 
   const history = messages.slice(0, -1).map((m) => ({
     role: m.role,

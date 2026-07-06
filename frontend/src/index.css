@@ -47,6 +47,7 @@ label {
 }
 
 input[type='text'],
+input[type='password'],
 textarea {
   font-family: inherit;
   font-size: 0.95rem;
@@ -58,6 +59,7 @@ textarea {
 }
 
 input[type='text']:focus,
+input[type='password']:focus,
 textarea:focus {
   outline: none;
   border-color: #555;
@@ -839,4 +841,32 @@ input[type='file'] {
 .btn-delete:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* ── Settings ─────────────────────────────────────────────── */
+.success {
+  color: #2a7;
+  font-size: 0.875rem;
+}
+
+.settings-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.75rem 1.25rem;
+  background: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+  text-align: center;
+}
+
+.settings-banner p {
+  font-size: 0.9rem;
+  color: #92400e;
+}
+
+.settings-banner .btn-primary {
+  padding: 0.4rem 0.9rem;
+  font-size: 0.875rem;
 }

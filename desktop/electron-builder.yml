@@ -1,0 +1,32 @@
+# electron-builder configuration for the StudyOS desktop app.
+#
+# Run via `npm run dist` (which first runs prepare-resources.mjs to stage
+# desktop/resources/backend and desktop/resources/frontend-dist — this
+# config just tells electron-builder where those staged folders go inside
+# the packaged app).
+#
+# Note for distribution: this build is unsigned (no Apple Developer ID
+# configured). On first launch, macOS Gatekeeper will block the app; the
+# user must right-click the app in Finder and choose "Open" once to bypass
+# it. No code signing / notarization is in scope for v1.
+
+appId: com.studyos.desktop
+productName: StudyOS
+
+directories:
+  output: dist
+
+files:
+  - main.js
+  - preload.js
+  - package.json
+
+extraResources:
+  - from: resources/backend
+    to: backend
+  - from: resources/frontend-dist
+    to: frontend-dist
+
+mac:
+  target: dmg
+  category: public.app-category.education
