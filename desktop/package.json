@@ -1,0 +1,16 @@
+{
+  "name": "studyos-desktop",
+  "version": "1.0.0",
+  "description": "StudyOS desktop app for macOS — Electron shell around the existing Node/Express backend and Vite/React frontend",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "prepare-resources": "node scripts/prepare-resources.mjs",
+    "dist": "npm run prepare-resources && electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  }
+}
