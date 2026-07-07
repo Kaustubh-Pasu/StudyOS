@@ -41,9 +41,29 @@ function readAllCourses() {
     .filter((course) => course !== null);
 }
 
+// Today as a local YYYY-MM-DD string. Matches how the frontend derives "today"
+// (local date parts); avoids the off-by-one that `toISOString()` (UTC) causes
+// for users west of UTC during the last hours of their local day.
+function localToday() {
+  const d = new Date();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${m}-${day}`;
+}
+
+// The soonest assessment on or after `todayStr` across a course's modules, or
+// null if the course has no upcoming dated assessments.
+function nextAssessment(course, todayStr) {
+  return (course.modules || [])
+    .flatMap((m) => m.assessmentDates || [])
+    .filter((a) => a && a.date && a.date >= todayStr)
+    .sort((a, b) => a.date.localeCompare(b.date))[0] || null;
+}
+
 // GET /courses — one summary per course file
 router.get('/', (req, res) => {
   try {
+    const todayStr = localToday();
     const summaries = readAllCourses().map((course) => {
       const modules = course.modules || [];
       const conceptCount = modules.reduce((sum, m) => sum + (m.concepts?.length || 0), 0);
@@ -57,6 +77,7 @@ router.get('/', (req, res) => {
         moduleCount: modules.length,
         conceptCount,
         assessmentCount,
+        nextAssessment: nextAssessment(course, todayStr),
         createdAt: course.createdAt,
         confirmedAt: course.confirmedAt,
       };
@@ -65,6 +86,24 @@ router.get('/', (req, res) => {
   } catch (err) {
     console.error('GET /courses error:', err);
     res.status(500).json({ error: 'Failed to read courses.' });
+  }
+});
+
+// GET /courses/:id — the full course JSON (modules, concepts, assessment dates)
+router.get('/:id', (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidCourseId(id)) {
+      return res.status(400).json({ error: 'Invalid course id.' });
+    }
+    const filePath = courseFilePath(id);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ error: 'Course not found.' });
+    }
+    res.json(readJSON(filePath));
+  } catch (err) {
+    console.error('GET /courses/:id error:', err);
+    res.status(500).json({ error: 'Failed to read course.' });
   }
 });
 

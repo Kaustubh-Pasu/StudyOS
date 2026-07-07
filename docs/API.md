@@ -212,12 +212,26 @@ Summaries of every saved course, for the course-management view.
     "moduleCount": 6,
     "conceptCount": 34,
     "assessmentCount": 4,
+    "nextAssessment": { "type": "quiz", "date": "2026-07-10", "description": "" },
     "createdAt": "2026-07-02T18:00:00.000Z",
     "confirmedAt": "2026-07-02T18:05:00.000Z"
   }
 ]
 ```
-Returns `[]` if `backend/data/courses/` doesn't exist yet (no courses added).
+`nextAssessment` is the soonest assessment across all of the course's modules
+whose `date` is today or later, or `null` if there is none. Returns `[]` if
+`backend/data/courses/` doesn't exist yet (no courses added).
+
+### `GET /courses/:id`
+The full saved course JSON — `modules` (with `concepts` and
+`assessmentDates`), for screens that need more than the `GET /courses`
+summary (e.g. the dashboard's upcoming-assessment computation).
+
+**Response `200`:** the course object, same shape as one `courses/<id>.json`
+file (see `docs/DATABASE.md`).
+
+**Errors:** `400` if `id` contains `/`, `\`, or `..` (path traversal guard,
+same as `DELETE /courses/:id`). `404` if the course doesn't exist.
 
 ### `DELETE /courses/:id`
 Deletes a course and keeps everything else consistent:

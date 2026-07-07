@@ -1459,3 +1459,162 @@ input[type='file'] {
     padding: calc(var(--space-8) + 44px) var(--space-4) var(--space-12);
   }
 }
+
+/* ============================================================
+   Dashboard stat tiles, progress ring, upcoming, per-course
+   progress (Phase 3)
+   ============================================================ */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--space-4);
+}
+
+.stat-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+}
+
+/* Soonest assessment is within 3 days — flag it without relying on color alone
+   (the sublabel text already names the course + how soon). */
+.stat-tile--urgent {
+  border-left: 3px solid var(--warning);
+}
+
+.stat-tile__label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.stat-tile__value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stat-tile__sub {
+  color: var(--text-2);
+  font-size: 0.82rem;
+}
+
+.stat-tile__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ── Progress ring ────────────────────────────────────────── */
+.progress-ring {
+  position: relative;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-ring__track {
+  stroke: var(--border);
+}
+
+.progress-ring__value {
+  stroke: var(--accent);
+  transition: stroke-dashoffset var(--dur-slow) var(--ease-out);
+}
+
+.progress-ring__value--done {
+  stroke: var(--success);
+}
+
+.progress-ring__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* ── Upcoming (assessments + next study days) ────────────── */
+.assessment-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+
+.assessment-row:last-child {
+  border-bottom: none;
+}
+
+/* ── Badge / pill ─────────────────────────────────────────── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.badge--warn {
+  background: var(--warning-tint);
+  color: var(--warning-fg);
+}
+
+.badge--danger {
+  background: var(--danger-tint);
+  color: var(--danger-fg);
+}
+
+/* ── Per-course progress ──────────────────────────────────── */
+.course-progress {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4);
+}
+
+.course-progress__card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4);
+}
+
+.course-progress__name {
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.course-progress__meta {
+  font-size: 0.8rem;
+  color: var(--text-3);
+}
+
+@media (max-width: 559px) {
+  .stat-grid,
+  .course-progress {
+    grid-template-columns: 1fr;
+  }
+}

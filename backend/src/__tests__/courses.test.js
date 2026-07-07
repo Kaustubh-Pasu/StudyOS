@@ -140,6 +140,81 @@ describe('GET /courses', () => {
     expect(res.body).toHaveLength(1);
     expect(res.body[0].id).toBe('cs101');
   });
+
+  it('includes nextAssessment: the soonest future dated assessment across a course\'s modules', async () => {
+    writeCourse(COURSE_A);
+    writeCourse(COURSE_B);
+
+    const res = await request(app).get('/courses');
+    expect(res.status).toBe(200);
+
+    const cs101 = res.body.find((c) => c.id === 'cs101');
+    expect(cs101.nextAssessment).toEqual({ type: 'exam', date: '2099-12-01', description: 'Midterm' });
+
+    // engl101 has two future quizzes — the earlier one wins.
+    const engl101 = res.body.find((c) => c.id === 'engl101');
+    expect(engl101.nextAssessment).toEqual({ type: 'quiz', date: '2099-11-01', description: '' });
+  });
+
+  it('returns null nextAssessment for a course with no upcoming dated assessments', async () => {
+    writeCourse({
+      id: 'hist200',
+      name: 'History 200',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      modules: [
+        {
+          name: 'Ancient history',
+          concepts: [{ name: 'Rome', difficulty: 2 }],
+          assessmentDates: [{ type: 'quiz', date: '2020-01-01', description: 'long past' }],
+        },
+        {
+          name: 'Medieval history',
+          concepts: [{ name: 'Feudalism', difficulty: 3 }],
+          assessmentDates: [],
+        },
+      ],
+    });
+
+    const res = await request(app).get('/courses');
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(1);
+    expect(res.body[0].nextAssessment).toBeNull();
+  });
+});
+
+// ── GET /courses/:id ─────────────────────────────────────────────────────────
+
+describe('GET /courses/:id', () => {
+  it('returns the full course JSON, including modules', async () => {
+    writeCourse(COURSE_A);
+
+    const res = await request(app).get('/courses/cs101');
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe('cs101');
+    expect(res.body.name).toBe('CS 101');
+    expect(res.body.modules).toHaveLength(2);
+    expect(res.body.modules[0].name).toBe('Arrays');
+    expect(res.body.modules[0].concepts).toHaveLength(2);
+  });
+
+  it('returns 404 when the course does not exist', async () => {
+    const res = await request(app).get('/courses/nonexistent');
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 400 for a path-traversal id using an encoded slash', async () => {
+    const res = await request(app).get('/courses/..%2Ffoo');
+    expect(res.status).toBe(400);
+  });
+
+  it('returns 400 for an id containing ".." even though every character is individually allowed', async () => {
+    // Same rationale as the equivalent DELETE test: a literal ".." segment is
+    // normalized away before the request reaches the handler, but "...." is not
+    // a recognized dot-segment and survives to prove the explicit `..`-substring
+    // check rejects it.
+    const res = await request(app).get('/courses/....');
+    expect(res.status).toBe(400);
+  });
 });
 
 // ── DELETE /courses/:id ──────────────────────────────────────────────────────
