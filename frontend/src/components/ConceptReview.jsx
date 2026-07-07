@@ -59,7 +59,7 @@ export default function ConceptReview({ courseData, onConfirm }) {
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen--narrow">
       <h1>{courseData.name}</h1>
       <p className="subtitle">
         Review your parsed concepts. Rename, remove, or reorder before confirming.

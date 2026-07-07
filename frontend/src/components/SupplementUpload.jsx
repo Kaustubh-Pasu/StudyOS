@@ -49,7 +49,7 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen--narrow">
       <h1>{current.name}</h1>
       <p className="subtitle">
         The following modules had no concepts extracted from the syllabus:

@@ -98,7 +98,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
   }
 
   return (
-    <div className="screen">
+    <div className="screen screen--narrow">
       <h1>Study Setup</h1>
       {courseData && (
         <p className="subtitle">
