@@ -957,38 +957,56 @@ input[type='file'] {
   margin-bottom: 1rem;
 }
 
-.empty-courses {
-  padding: 1.5rem 0;
-  color: var(--text-3);
-  font-size: 0.95rem;
-}
-
-.course-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: var(--space-4);
 }
 
 .course-card {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: var(--space-3);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  padding: 0.85rem 1.1rem;
-  gap: 1rem;
+  padding: var(--space-5);
+  transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 
-.course-card-info {
+.course-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+.course-card-head {
   display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 0;
 }
 
+.course-card-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.course-card-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.course-card-progress-label {
+  font-size: 0.78rem;
+  color: var(--text-3);
+}
+
 .course-card-name {
+  flex: 1;
+  min-width: 0;
   font-size: 1rem;
   font-weight: 700;
   overflow-wrap: anywhere;
@@ -1684,4 +1702,55 @@ input[type='file'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* ============================================================
+   Courses / Settings / wizard (Phase 5)
+   ============================================================ */
+
+/* Narrow reading column for forms + chat (Settings, setup wizard). */
+.screen--narrow {
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+/* Generic surface card. */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-5) var(--space-6);
+}
+
+.settings-card + .settings-card {
+  margin-top: var(--space-4);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.settings-row-text {
+  min-width: 0;
+}
+
+.settings-row-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+
+.settings-row-desc {
+  font-size: 0.875rem;
+  color: var(--text-2);
+}
+
+.label-hint {
+  font-weight: 400;
+  color: var(--text-3);
 }

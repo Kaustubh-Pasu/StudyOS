@@ -3,9 +3,15 @@ import { useState, useEffect, useCallback } from 'react';
 const KEY = 'studyos-theme'; // 'system' | 'light' | 'dark'
 const ORDER = ['system', 'light', 'dark'];
 
+// Guarded so it's safe in non-browser/test environments (jsdom has no matchMedia).
+function prefersDark() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
 function resolvedBg(theme) {
-  const dark = theme === 'dark' || (theme === 'system' &&
-    window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const dark = theme === 'dark' || (theme === 'system' && prefersDark());
   return dark ? '#191918' : '#f7f7f5';
 }
 
@@ -37,7 +43,8 @@ export function useTheme() {
 
   // When following the OS, re-sync the meta color if the OS flips.
   useEffect(() => {
-    if (theme !== 'system') return;
+    if (theme !== 'system') return undefined;
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return undefined;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const handler = () => apply('system');
     mq.addEventListener('change', handler);

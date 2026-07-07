@@ -1,22 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
+import { courseDotColor } from '../lib/courseColor';
 
 const NAV = [
   { key: 'dashboard', label: 'Today', icon: 'home' },
   { key: 'schedule', label: 'Schedule', icon: 'calendar' },
   { key: 'courses', label: 'Courses', icon: 'layers' },
 ];
-
-// Deterministic accent dot per course, hashed from its id so a course keeps the
-// same color across renders.
-const DOT_COLORS = [
-  'var(--accent)', 'var(--success)', 'var(--warning)', 'var(--info)', '#d946ef', '#0ea5e9',
-];
-function dotColor(id) {
-  let h = 0;
-  for (let i = 0; i < id.length; i += 1) h = (h * 31 + id.charCodeAt(i)) >>> 0;
-  return DOT_COLORS[h % DOT_COLORS.length];
-}
 
 const ICON_PATHS = {
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.6V20h13V9.6" /></>,
@@ -147,7 +137,7 @@ export default function Sidebar({
               aria-label={c.name}
               title={c.name}
             >
-              <span className="course-chip__dot" style={{ background: dotColor(c.id) }} />
+              <span className="course-chip__dot" style={{ background: courseDotColor(c.id) }} />
               <span className="course-chip__name">{c.name}</span>
             </button>
           ))}
