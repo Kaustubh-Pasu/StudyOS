@@ -89,7 +89,15 @@ export default function ScheduleView({ onAddCourse }) {
   if (loading) {
     return (
       <div className="screen">
-        <p className="subtitle">Loading schedule…</p>
+        <div className="schedule-header">
+          <h1>My Schedule</h1>
+        </div>
+        <div className="skeleton-stack" aria-hidden="true">
+          <div className="skeleton" style={{ height: '2.25rem', width: '260px' }} />
+          <div className="skeleton" style={{ height: '3.5rem' }} />
+          <div className="skeleton" style={{ height: '3.5rem' }} />
+          <div className="skeleton" style={{ height: '3.5rem' }} />
+        </div>
       </div>
     );
   }
@@ -107,6 +115,7 @@ export default function ScheduleView({ onAddCourse }) {
   const isToday = viewDate === todayStr;
   const completedCount = tasks.filter((t) => t.completed).length;
   const allDone = tasks.length > 0 && completedCount === tasks.length;
+  const pct = tasks.length ? Math.round((completedCount / tasks.length) * 100) : 0;
 
   const scheduledDates = Object.keys(schedule || {}).sort();
   const hasPrev = scheduledDates.some((d) => d < viewDate);
@@ -148,7 +157,7 @@ export default function ScheduleView({ onAddCourse }) {
               </button>
             </div>
             <button
-              className="btn-reschedule"
+              className="btn-secondary"
               onClick={() => setModalOpen(true)}
               aria-label="Open reschedule assistant"
             >
@@ -174,7 +183,7 @@ export default function ScheduleView({ onAddCourse }) {
                 aria-label="Previous day"
                 disabled={!hasPrev && viewDate <= todayStr}
               >
-                ←
+                ‹
               </button>
               <span className="date-nav-label">
                 {isToday && <span className="today-badge">Today · </span>}
@@ -189,21 +198,29 @@ export default function ScheduleView({ onAddCourse }) {
                   viewDate >= (scheduledDates[scheduledDates.length - 1] ?? viewDate)
                 }
               >
-                →
+                ›
               </button>
             </div>
 
             {tasks.length === 0 ? (
-              <div className="empty-day">
-                <p>No study tasks scheduled for this day.</p>
-                {scheduledDates.length === 0 && (
-                  <p style={{ marginTop: '0.5rem' }}>
-                    <button className="btn-primary" onClick={onAddCourse}>
-                      Add a course
-                    </button>
+              scheduledDates.length === 0 ? (
+                <div className="empty-state">
+                  <div className="empty-state__icon" aria-hidden="true">📚</div>
+                  <p className="empty-state__title">No study plan yet</p>
+                  <p className="empty-state__body">
+                    Add a course and generate a schedule to see your daily plan here.
                   </p>
-                )}
-              </div>
+                  <button className="btn-primary" onClick={onAddCourse}>
+                    Add a course
+                  </button>
+                </div>
+              ) : (
+                <div className="empty-state empty-state--inline">
+                  <div className="empty-state__icon" aria-hidden="true">🗓️</div>
+                  <p className="empty-state__title">Nothing scheduled</p>
+                  <p className="empty-state__body">No study tasks for this day.</p>
+                </div>
+              )
             ) : (
               <>
                 <div className="progress-row">
@@ -211,6 +228,21 @@ export default function ScheduleView({ onAddCourse }) {
                     {completedCount} / {tasks.length} complete
                   </span>
                   {allDone && <span className="all-done-badge">All done!</span>}
+                </div>
+
+                <div
+                  className="progress-bar"
+                  role="progressbar"
+                  aria-valuenow={pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-label="Day's progress"
+                  style={{ marginBottom: '1rem' }}
+                >
+                  <div
+                    className={`progress-bar__fill${allDone ? ' progress-bar__fill--done' : ''}`}
+                    style={{ width: `${pct}%` }}
+                  />
                 </div>
 
                 <div className="task-list">

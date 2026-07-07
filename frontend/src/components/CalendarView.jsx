@@ -28,13 +28,13 @@ export default function CalendarView({ schedule, onSelectDate, today }) {
     <div className="calendar">
       <div className="calendar-nav">
         <button className="date-nav-btn" onClick={prevMonth} aria-label="Previous month">
-          ←
+          ‹
         </button>
         <span className="calendar-month-label">
           {MONTH_NAMES[month]} {year}
         </span>
         <button className="date-nav-btn" onClick={nextMonth} aria-label="Next month">
-          →
+          ›
         </button>
       </div>
 
