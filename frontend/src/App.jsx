@@ -6,10 +6,13 @@ import SetupChat from './components/SetupChat';
 import ScheduleView from './components/ScheduleView';
 import CoursesView from './components/CoursesView';
 import Settings from './components/Settings';
-import Nav from './components/Nav';
+import Dashboard from './components/Dashboard';
+import Sidebar from './components/Sidebar';
+import { useTheme } from './lib/theme';
 import { API_BASE } from './lib/api';
 
 const VIEWS = Object.freeze({
+  DASHBOARD: 'dashboard',
   CREATE: 'create',
   SUPPLEMENT: 'supplement',
   REVIEW: 'review',
@@ -20,27 +23,22 @@ const VIEWS = Object.freeze({
 });
 
 export default function App() {
-  const [view, setView] = useState(VIEWS.CREATE);
+  const [view, setView] = useState(null); // null while the initial landing is decided
   const [courseData, setCourseData] = useState(null);
   const [setupDone, setSetupDone] = useState(false);
-  const [scheduleReady, setScheduleReady] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
   const [hasGeminiKey, setHasGeminiKey] = useState(true);
+  const { theme, cycle } = useTheme();
 
-  // Re-checks whether preferences/schedule exist and syncs setupDone/scheduleReady.
-  // Reused on mount and after course deletions, which can remove the schedule
-  // (or clear it entirely once the last course is gone) server-side — so unlike
-  // a mount-only check, this must be able to flip flags back to false too.
+  // Re-checks whether saved preferences (setup) and a Gemini key exist, syncing
+  // the flags that gate the sidebar's "Revisit setup" link and the missing-key
+  // banner. Reused on mount and after course deletions (deleting the last course
+  // clears preferences server-side) — so it must flip flags back to false too.
   function refresh(signal) {
     fetch(`${API_BASE}/preferences`, { signal })
       .then((res) => setSetupDone(res.ok))
       .catch((err) => {
         if (err.name !== 'AbortError') console.error('Failed to load preferences:', err);
-      });
-    fetch(`${API_BASE}/schedule`, { signal })
-      .then((res) => setScheduleReady(res.ok))
-      .catch((err) => {
-        if (err.name !== 'AbortError') console.error('Failed to load schedule:', err);
       });
     fetch(`${API_BASE}/settings`, { signal })
       .then((res) => {
@@ -56,6 +54,24 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController();
     refresh(controller.signal);
+
+    // Decide where to land on first load: the dashboard if a schedule exists,
+    // else the course list if any course exists, else the create flow.
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/schedule`, { signal: controller.signal });
+        if (res.ok) {
+          setView(VIEWS.DASHBOARD);
+          return;
+        }
+        const cRes = await fetch(`${API_BASE}/courses`, { signal: controller.signal });
+        const list = cRes.ok ? await cRes.json() : [];
+        setView(Array.isArray(list) && list.length > 0 ? VIEWS.COURSES : VIEWS.CREATE);
+      } catch (err) {
+        if (err.name !== 'AbortError') setView(VIEWS.CREATE);
+      }
+    })();
+
     return () => controller.abort();
   }, []);
 
@@ -76,28 +92,21 @@ export default function App() {
 
   function handleSetupComplete() {
     setSetupDone(true);
-    setScheduleReady(true);
     setRevisiting(false);
     setCourseData(null);
-    setView(VIEWS.SCHEDULE);
+    setView(VIEWS.DASHBOARD);
   }
 
-  // courseData is null when revisiting from Nav; SetupChat handles both cases.
+  // courseData is null when revisiting from the sidebar; SetupChat handles both.
   function handleRevisit() {
     setRevisiting(true);
     setView(VIEWS.CHAT);
   }
 
-  function handleViewSchedule() {
-    setView(VIEWS.SCHEDULE);
-  }
-
-  function handleViewCourses() {
-    setView(VIEWS.COURSES);
-  }
-
-  function handleViewSettings() {
-    setView(VIEWS.SETTINGS);
+  // Sidebar destinations map 1:1 to top-level views.
+  function handleNavigate(target) {
+    setRevisiting(false);
+    setView(target);
   }
 
   function handleSettingsSaved() {
@@ -105,46 +114,58 @@ export default function App() {
   }
 
   return (
-    <>
-      <Nav
+    <div className="app-shell">
+      <Sidebar
+        view={view}
         setupDone={setupDone}
-        scheduleReady={scheduleReady}
+        onNavigate={handleNavigate}
+        onAddCourse={() => setView(VIEWS.CREATE)}
         onRevisit={handleRevisit}
-        onViewSchedule={handleViewSchedule}
-        onViewCourses={handleViewCourses}
-        onViewSettings={handleViewSettings}
+        theme={theme}
+        onCycleTheme={cycle}
       />
-      {!hasGeminiKey && view !== VIEWS.SETTINGS && (
-        <div className="settings-banner">
-          <p>Add your Gemini API key in Settings to enable syllabus parsing and chat.</p>
-          <button className="btn-primary" onClick={handleViewSettings}>
-            Open Settings
-          </button>
+      <main className="app-main">
+        {!hasGeminiKey && view !== VIEWS.SETTINGS && (
+          <div className="settings-banner">
+            <p>Add your Gemini API key in Settings to enable syllabus parsing and chat.</p>
+            <button className="btn-primary" onClick={() => setView(VIEWS.SETTINGS)}>
+              Open Settings
+            </button>
+          </div>
+        )}
+        <div className="app-container">
+          {view === null && (
+            <div className="dashboard__loading" aria-hidden="true">
+              <div className="skeleton" style={{ height: '3.5rem' }} />
+              <div className="skeleton" style={{ height: '3.5rem' }} />
+            </div>
+          )}
+          {view === VIEWS.DASHBOARD && (
+            <Dashboard onAddCourse={() => setView(VIEWS.CREATE)} />
+          )}
+          {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
+          {view === VIEWS.SUPPLEMENT && courseData && (
+            <SupplementUpload courseData={courseData} onSuccess={handleSupplementSuccess} />
+          )}
+          {view === VIEWS.REVIEW && courseData && (
+            <ConceptReview courseData={courseData} onConfirm={handleConfirm} />
+          )}
+          {view === VIEWS.CHAT && (
+            <SetupChat
+              courseData={courseData}
+              revisiting={revisiting}
+              onComplete={handleSetupComplete}
+            />
+          )}
+          {view === VIEWS.SCHEDULE && (
+            <ScheduleView onAddCourse={() => setView(VIEWS.CREATE)} />
+          )}
+          {view === VIEWS.COURSES && (
+            <CoursesView onAddCourse={() => setView(VIEWS.CREATE)} onChanged={refresh} />
+          )}
+          {view === VIEWS.SETTINGS && <Settings onSaved={handleSettingsSaved} />}
         </div>
-      )}
-      <div className="app">
-        {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
-        {view === VIEWS.SUPPLEMENT && courseData && (
-          <SupplementUpload courseData={courseData} onSuccess={handleSupplementSuccess} />
-        )}
-        {view === VIEWS.REVIEW && courseData && (
-          <ConceptReview courseData={courseData} onConfirm={handleConfirm} />
-        )}
-        {view === VIEWS.CHAT && (
-          <SetupChat
-            courseData={courseData}
-            revisiting={revisiting}
-            onComplete={handleSetupComplete}
-          />
-        )}
-        {view === VIEWS.SCHEDULE && (
-          <ScheduleView onAddCourse={() => setView(VIEWS.CREATE)} />
-        )}
-        {view === VIEWS.COURSES && (
-          <CoursesView onAddCourse={() => setView(VIEWS.CREATE)} onChanged={refresh} />
-        )}
-        {view === VIEWS.SETTINGS && <Settings onSaved={handleSettingsSaved} />}
-      </div>
-    </>
+      </main>
+    </div>
   );
 }

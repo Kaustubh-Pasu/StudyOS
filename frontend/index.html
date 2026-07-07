@@ -4,25 +4,29 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#191918" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" id="theme-color" content="#f7f7f5" />
     <title>StudyOS</title>
     <script>
-      // Pre-paint theme bootstrap: read the persisted choice (if any) and set
-      // data-theme before first render, so there's no flash of the wrong theme.
-      // "system" (or no value) removes the attribute so the prefers-color-scheme
-      // media query in index.css governs instead.
+      // Pre-paint theme bootstrap: read the persisted choice (if any), set
+      // data-theme before first render (no flash of the wrong theme), and point
+      // the single theme-color meta at the resolved background. "system" (or no
+      // value) removes the attribute so the prefers-color-scheme media query in
+      // index.css governs instead. theme.js keeps this same #theme-color meta in
+      // sync afterward.
       (function () {
+        var theme = 'system';
         try {
-          var theme = localStorage.getItem('studyos-theme');
-          if (theme === 'light' || theme === 'dark') {
-            document.documentElement.dataset.theme = theme;
-          } else {
-            delete document.documentElement.dataset.theme;
-          }
+          theme = localStorage.getItem('studyos-theme') || 'system';
         } catch (e) {
           // localStorage unavailable (e.g. private browsing) — fall back to the OS preference.
         }
+        var root = document.documentElement;
+        if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+        else delete root.dataset.theme;
+        var dark = theme === 'dark'
+          || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var meta = document.getElementById('theme-color');
+        if (meta) meta.setAttribute('content', dark ? '#191918' : '#f7f7f5');
       })();
     </script>
   </head>

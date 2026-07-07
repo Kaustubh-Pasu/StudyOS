@@ -141,6 +141,7 @@ toggle sets the attribute; absence of the attribute falls back to the media quer
   --accent-fg:     #ffffff;   /* text on accent */
   --accent-tint:   #eef2ff;   /* active nav bg, soft highlight */
   --accent-tint-2: #e0e7ff;
+  --accent-text:   #4f46e5;   /* accent used AS text — AA on surface & --accent-tint */
 
   /* ── Semantic ── */
   --success:      #15803d;  --success-tint: #eaf7ee;  --success-fg: #14532d;
@@ -195,6 +196,7 @@ toggle sets the attribute; absence of the attribute falls back to the media quer
   --accent-fg:     #17161f;
   --accent-tint:   #23213a;
   --accent-tint-2: #2c2a48;
+  --accent-text:   #9d9af8;   /* lighter accent for text on dark — AA on --accent-tint */
 
   --success:      #34d17a;  --success-tint: #16241c;  --success-fg: #7ee2a8;
   --warning:      #e0a53b;  --warning-tint: #2a2213;  --warning-fg: #f0c674;
@@ -216,7 +218,7 @@ toggle sets the attribute; absence of the attribute falls back to the media quer
     --border:#302f2d; --border-strong:#3c3b38;
     --text:#ededea; --text-2:#b0afa6; --text-3:#908f86;
     --accent:#7b78f0; --accent-hover:#8b88f5; --accent-active:#9d9af8; --accent-fg:#17161f;
-    --accent-tint:#23213a; --accent-tint-2:#2c2a48;
+    --accent-tint:#23213a; --accent-tint-2:#2c2a48; --accent-text:#9d9af8;
     --success:#34d17a; --success-tint:#16241c; --success-fg:#7ee2a8;
     --warning:#e0a53b; --warning-tint:#2a2213; --warning-fg:#f0c674;
     --danger:#f4796b; --danger-tint:#2c1a18; --danger-fg:#f7a99f;
