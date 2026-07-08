@@ -1039,7 +1039,7 @@ input[type='file'] {
 
 .btn-delete:hover:not(:disabled) {
   border-color: var(--danger);
-  color: var(--danger);
+  color: var(--danger-fg);
   background: var(--danger-tint);
 }
 

@@ -28,7 +28,7 @@ export default function App() {
   const [setupDone, setSetupDone] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
   const [hasGeminiKey, setHasGeminiKey] = useState(true);
-  const { theme, cycle } = useTheme();
+  const { theme, cycle, setTheme } = useTheme();
 
   // Re-checks whether saved preferences (setup) and a Gemini key exist, syncing
   // the flags that gate the sidebar's "Revisit setup" link and the missing-key
@@ -163,7 +163,9 @@ export default function App() {
           {view === VIEWS.COURSES && (
             <CoursesView onAddCourse={() => setView(VIEWS.CREATE)} onChanged={refresh} />
           )}
-          {view === VIEWS.SETTINGS && <Settings onSaved={handleSettingsSaved} />}
+          {view === VIEWS.SETTINGS && (
+            <Settings onSaved={handleSettingsSaved} theme={theme} setTheme={setTheme} />
+          )}
         </div>
       </main>
     </div>

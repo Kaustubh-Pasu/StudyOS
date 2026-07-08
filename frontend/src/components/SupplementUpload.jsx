@@ -67,10 +67,11 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
       </p>
 
       <form onSubmit={handleSubmit}>
-        <div className="toggle" style={{ marginBottom: '0.6rem' }}>
+        <div className="toggle" role="group" aria-label="Material input method" style={{ marginBottom: '0.6rem' }}>
           <button
             type="button"
             className={mode === 'pdf' ? 'active' : ''}
+            aria-pressed={mode === 'pdf'}
             onClick={() => setMode('pdf')}
           >
             Upload PDF
@@ -78,6 +79,7 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
           <button
             type="button"
             className={mode === 'text' ? 'active' : ''}
+            aria-pressed={mode === 'text'}
             onClick={() => setMode('text')}
           >
             Paste text

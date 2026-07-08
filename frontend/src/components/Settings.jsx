@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { API_BASE } from '../lib/api';
-import { useTheme } from '../lib/theme';
 
 const THEME_OPTIONS = [
   { key: 'system', label: 'System' },
@@ -8,8 +7,9 @@ const THEME_OPTIONS = [
   { key: 'dark', label: 'Dark' },
 ];
 
-export default function Settings({ onSaved = () => {} }) {
-  const { theme, setTheme } = useTheme();
+// theme/setTheme come from App (which owns the single useTheme instance) so the
+// Settings control and the sidebar toggle share one source of truth.
+export default function Settings({ onSaved = () => {}, theme, setTheme = () => {} }) {
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);

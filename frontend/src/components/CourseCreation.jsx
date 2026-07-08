@@ -56,11 +56,11 @@ export default function CourseCreation({ onSuccess }) {
           <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#333', marginBottom: '0.4rem' }}>
             Syllabus
           </div>
-          <div className="toggle" style={{ marginBottom: '0.6rem' }}>
-            <button type="button" className={mode === 'pdf' ? 'active' : ''} onClick={() => setMode('pdf')}>
+          <div className="toggle" role="group" aria-label="Syllabus input method" style={{ marginBottom: '0.6rem' }}>
+            <button type="button" className={mode === 'pdf' ? 'active' : ''} aria-pressed={mode === 'pdf'} onClick={() => setMode('pdf')}>
               Upload PDF
             </button>
-            <button type="button" className={mode === 'text' ? 'active' : ''} onClick={() => setMode('text')}>
+            <button type="button" className={mode === 'text' ? 'active' : ''} aria-pressed={mode === 'text'} onClick={() => setMode('text')}>
               Paste text
             </button>
           </div>

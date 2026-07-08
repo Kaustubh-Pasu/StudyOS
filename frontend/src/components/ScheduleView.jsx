@@ -142,15 +142,17 @@ export default function ScheduleView({ onAddCourse }) {
         <div className="schedule-header">
           <h1>My Schedule</h1>
           <div className="schedule-header-actions">
-            <div className="toggle">
+            <div className="toggle" role="group" aria-label="Schedule view">
               <button
                 className={viewMode === 'day' ? 'active' : ''}
+                aria-pressed={viewMode === 'day'}
                 onClick={() => setViewMode('day')}
               >
                 Day
               </button>
               <button
                 className={viewMode === 'calendar' ? 'active' : ''}
+                aria-pressed={viewMode === 'calendar'}
                 onClick={() => setViewMode('calendar')}
               >
                 Calendar
