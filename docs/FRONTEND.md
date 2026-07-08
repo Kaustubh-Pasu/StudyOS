@@ -1,23 +1,65 @@
 # FRONTEND.md — StudyOS
 
 Load this file when writing React components, pages, or anything inside
-`frontend/`.
+`frontend/`. The full design system + layout rationale lives in
+`docs/superpowers/specs/2026-07-06-frontend-redesign-design.md`.
 
 ---
 
 ## Rules
 
-- No TypeScript. Plain JSX — match the surrounding style exactly (function
-  components, no class components, no default-export wrapping).
-- No component library, no Tailwind, no CSS modules. Everything is one
-  file: `frontend/src/index.css`, using plain class names and the existing
-  visual language (see "Styling" below).
+- No TypeScript. Plain JSX — match the surrounding style (function
+  components, named helpers, no class components).
+- No component library, no Tailwind, no CSS modules, no CSS-in-JS. Everything
+  is one stylesheet: `frontend/src/index.css`. Theming is done with **CSS
+  custom properties (design tokens)** declared at the top of that file — not a
+  framework.
 - Every backend call uses `API_BASE` imported from `frontend/src/lib/api.js`.
-  Never hardcode `http://localhost:3001` (or any other origin) in a
-  component.
-- State lives in the component that owns the flow (`App.jsx` for view
-  routing, each screen component for its own form/chat state) — there's no
-  global store, no Context, no Redux.
+  Never hardcode an origin in a component.
+- State lives in the component that owns the flow (`App.jsx` for view routing,
+  each screen for its own form/chat state). There's no global store. The one
+  shared cross-cutting concern is the theme, via the `useTheme()` hook.
+- Use tokens, never hardcoded colors. New UI reuses the existing component
+  classes (`.card`, `.btn-*`, `.empty-state`, `.progress-bar`, `.badge`,
+  `.skeleton`, `.toggle`, `.stat-tile`, `.task-card` …) before inventing new ones.
+
+---
+
+## Design tokens & theming
+
+`index.css` opens with four token contexts:
+- `:root { … }` — the **light** palette + all scales.
+- `:root[data-theme="dark"] { … }` — the **dark** palette (explicit toggle target).
+- `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { … } }`
+  — the same dark values, so the bare OS setting resolves to dark when the user
+  hasn't chosen. **Keep these two dark blocks in sync.**
+- `@media (prefers-reduced-motion: reduce)` — disables transitions/animations.
+
+Token groups: neutral ramp (`--bg`, `--surface`, `--surface-2`, `--surface-hover`,
+`--border`, `--border-strong`, `--text`, `--text-2`, `--text-3`); the indigo accent
+(`--accent`, `--accent-hover/active/fg/tint/tint-2`, and **`--accent-text`** — a
+contrast-safe token for the accent used *as text*, lighter in dark); semantic
+`--success/warning/danger/info` (+ `-tint`/`-fg`); `--shadow-sm/md/lg`; spacing
+(`--space-1…16`), radii (`--radius-sm…full`), motion (`--dur*`, `--ease*`), `--ring`,
+and `--sidebar-w`.
+
+`lib/theme.js` exposes `useTheme()` → `{ theme, setTheme, cycle }`:
+- `theme` is `'system' | 'light' | 'dark'`, persisted to
+  `localStorage('studyos-theme')`; it sets/removes `data-theme` on `<html>` and
+  keeps the single `#theme-color` meta in sync. `window.matchMedia` is guarded so
+  the hook is safe under jsdom (tests).
+- A tiny pre-paint script in `index.html` applies the saved theme before first
+  paint (no flash). The sidebar footer toggle (`cycle`) and the Settings
+  "Appearance" control (`setTheme`) both drive the same state.
+
+---
+
+## App shell
+
+`App.jsx` renders an `.app-shell` CSS grid: `<Sidebar>` + `<main class="app-main">`
+containing an `.app-container` (max-width ~1000px) that holds exactly one screen.
+Responsive: full 240px sidebar → **60px icon rail** (≤879px) → **off-canvas drawer**
+with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px).
 
 ---
 
@@ -25,100 +67,60 @@ Load this file when writing React components, pages, or anything inside
 
 | Component | File | Role |
 |---|---|---|
-| `App` | `src/App.jsx` | Owns the top-level view state machine (see below) and renders `Nav` + the active screen. |
-| `Nav` | `src/components/Nav.jsx` | Sticky top bar. "My Schedule" (when a schedule exists), "Courses" (always), "Revisit Setup" (once setup has completed). |
-| `CourseCreation` | `src/components/CourseCreation.jsx` | "Add a course" screen — course name + PDF upload or pasted text, posts to `POST /upload`. |
-| `SupplementUpload` | `src/components/SupplementUpload.jsx` | Shown when `POST /upload` returns flagged (zero-concept) modules; uploads supplemental material to `POST /upload/supplement`, loops until nothing's flagged. |
-| `ConceptReview` | `src/components/ConceptReview.jsx` | Rename / reorder / remove parsed concepts, then `PATCH /upload/confirm/:courseId`. |
-| `SetupChat` | `src/components/SetupChat.jsx` | The setup conversation (`POST /chat`, default mode). Shows a preferences summary + "Generate Schedule" button once Gemini returns non-null `preferences`. |
-| `ScheduleView` | `src/components/ScheduleView.jsx` | The main schedule screen — Day/Calendar toggle, task list, mark-complete, opens `RescheduleModal`; its empty state (no schedule yet) also offers an "Add a course" entry point. |
-| `CalendarView` | `src/components/CalendarView.jsx` | Month grid rendering of `schedule.json` (via `lib/calendar.js`); clicking a day hands the date back to `ScheduleView`. |
-| `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode: "reschedule"`); shows a diff summary once the schedule is regenerated. |
-| `CoursesView` | `src/components/CoursesView.jsx` | Course-management screen — lists every course (`GET /courses`) with counts, deletes with confirm (`DELETE /courses/:id`), and a prominent "Add a course" entry point. |
+| `App` | `src/App.jsx` | Top-level view state machine (`VIEWS`), landing logic, renders `Sidebar` + the active screen. |
+| `Sidebar` | `src/components/Sidebar.jsx` | Left nav: brand (drag region), Today/Schedule/Courses, the live course list, footer (Revisit setup, Settings, theme toggle). Responsive rail/drawer. |
+| `Dashboard` | `src/components/Dashboard.jsx` | The **Today** home: greeting, stat tiles (progress ring, streak, courses, next assessment), today's plan, upcoming assessments + agenda, per-course progress. |
+| `ProgressRing` | `src/components/ProgressRing.jsx` | Reusable SVG donut (value 0–100, `done` recolors to success). |
+| `ScheduleView` | `src/components/ScheduleView.jsx` | Day list + Calendar toggle, task complete, opens `RescheduleModal`. |
+| `CalendarView` | `src/components/CalendarView.jsx` | Month grid (via `lib/calendar.js`); today = solid accent, has-work = accent tint, done = success tint. |
+| `CoursesView` | `src/components/CoursesView.jsx` | Course **card grid** with per-course progress (reuses `lib/dashboard`), delete, empty/skeleton states. |
+| `Settings` | `src/components/Settings.jsx` | Appearance (theme) + Gemini API key/model, in a narrow column of cards. |
+| `CourseCreation` / `SupplementUpload` / `ConceptReview` / `SetupChat` | `src/components/…` | The setup wizard (create → supplement → review → chat), in `.screen--narrow`. |
+| `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary. |
+
+`Nav.jsx` was removed — the sidebar replaces it.
 
 ---
 
 ## View-state flow (`App.jsx`)
 
-`App` holds one `view` state variable, a `VIEWS` enum
-(`CREATE | SUPPLEMENT | REVIEW | CHAT | SCHEDULE | COURSES`), and renders
-exactly one screen component at a time based on it — there's no router.
+`App` holds one `view` (a `VIEWS` enum:
+`DASHBOARD | CREATE | SUPPLEMENT | REVIEW | CHAT | SCHEDULE | COURSES | SETTINGS`)
+and renders one screen. On first load it lands on **DASHBOARD** if a schedule
+exists, else **COURSES** if any course exists, else **CREATE** (first run) — decided
+by an AbortController-guarded mount effect (`view` is `null` briefly, showing a
+skeleton). The sidebar navigates via `onNavigate(view)`.
 
-The main path is linear: `CourseCreation` → (if any module parsed with zero
-concepts) `SupplementUpload` → `ConceptReview` → `SetupChat` →
-`ScheduleView`. `SupplementUpload` is skipped entirely when nothing was
-flagged. `Nav`'s "Revisit Setup" (once setup has completed) jumps directly
-back into `SetupChat` with `revisiting = true`. `Nav`'s "Courses" link is
-always available and routes to `CoursesView` regardless of setup state.
-There are two "Add a course" entry points — `CoursesView`'s header button
-and `ScheduleView`'s empty state (shown before any schedule exists) — and
-both route back to `CREATE`. Adding a
-second course re-enters the same create → review → setup → generate flow;
-generating again regenerates the combined schedule across every course
-(completion-preserving — see `docs/DATABASE.md`).
-
-Supporting state: `courseData` (the in-flight course object passed between
-`CourseCreation`/`SupplementUpload`/`ConceptReview`/`SetupChat` — `null`
-when `SetupChat` is opened via "Revisit Setup" instead of after a fresh
-upload), `setupDone`/`scheduleReady` (booleans checked on mount via
-`GET /preferences` and `GET /schedule`, and set directly by the handlers
-below — gate what `Nav` shows), and `revisiting` (tells `SetupChat` whether
-it's a fresh setup or a revisit, which changes its seed message).
-
-Key handlers: `handleUploadSuccess`/`handleSupplementSuccess` route to
-`SUPPLEMENT` or `REVIEW` depending on `flaggedModules`; `handleConfirm`
-moves to `CHAT`; `handleSetupComplete` marks `setupDone`/`scheduleReady`,
-clears `courseData`, and moves to `SCHEDULE`; `handleRevisit` sets
-`revisiting = true` and moves to `CHAT` with no `courseData`; deleting a
-course from `CoursesView` re-checks `setupDone`/`scheduleReady` since
-removing the last course can invalidate both.
+The wizard path is linear: `CourseCreation` → (if a module parsed with zero
+concepts) `SupplementUpload` → `ConceptReview` → `SetupChat` → generate → `DASHBOARD`.
+`refresh()` re-checks `GET /preferences` + `GET /settings` on mount and after course
+deletions to gate the sidebar's "Revisit setup" and the missing-key banner.
 
 ---
 
-## `lib/api.js`
+## `lib/`
 
-Exports a single constant:
-```js
-export const API_BASE = import.meta.env.VITE_API_BASE ?? 'http://localhost:3001';
-```
-Every component builds requests as `` fetch(`${API_BASE}/upload`, …) ``,
-etc. There's no typed wrapper/client object — just this one shared base
-URL, kept in one place so it's the only thing that changes between local
-dev, Docker, and any future deployment.
-
----
-
-## `lib/calendar.js`
-
-Pure helper functions consumed by `CalendarView` (unit-tested in
-`lib/calendar.test.js`):
-- `buildCalendarCells(year, month)` — 7-column grid for a month, `null` for
-  leading/trailing padding cells.
-- `getCellState(dateStr, schedule, today)` — derives `{ hasWork, allDone,
-  isToday, taskCount }` for one cell from the schedule data.
-- `isCellSelectable(state)` — a cell is clickable if it has scheduled work,
-  or if it's today (today always routes to the Day view, even with nothing
-  scheduled, so the empty-day state is reachable from the calendar).
-- `formatDisplayDate(dateStr)` — short human-readable date for
-  `aria-label`s.
+- `api.js` — exports `API_BASE` (`import.meta.env.VITE_API_BASE ?? 'http://localhost:3001'`).
+  In the Docker/desktop builds `VITE_API_BASE` is empty, so calls are same-origin.
+- `calendar.js` — pure month-grid + cell-state helpers for `CalendarView` (unit-tested).
+- `theme.js` — the `useTheme()` hook (above).
+- `dashboard.js` — **pure** dashboard helpers (`toDateStr`, `daysUntil`,
+  `computeStreak`, `perCourseProgress`, `dayLabel`, `shortDate`), unit-tested in
+  `dashboard.test.js`; reused by `CoursesView` for per-course progress.
+- `courseColor.js` — `courseDotColor(id)`, the shared course-dot color used by both
+  `Sidebar` and `CoursesView` so a course keeps one color everywhere.
 
 ---
 
-## Styling
+## Styling conventions
 
-Everything styles off `frontend/src/index.css` — one global stylesheet, no
-scoping. Conventions to match:
-- Flat, component-ish class names (`.task-card`, `.chat-bubble`,
-  `.calendar-cell`), with BEM-ish modifiers via a second class
-  (`.task-card--done`, `.chat-bubble--user`).
-- Cards: white background, `1px solid #e4e4e4`, border-radius 9–10px.
-- Buttons: `.btn-primary` (solid black) for the primary action per screen,
-  plain bordered buttons otherwise; `.toggle` for two-way switches
-  (PDF/paste, Day/Calendar).
-- Inline `style={{ ... }}` is used sparingly for one-off spacing tweaks
-  (e.g. a top margin on a conditionally-rendered element) rather than
-  adding a new class for something used once — follow that judgment call,
-  don't invent a CSS-in-JS pattern.
-- Color is mostly grayscale (`#111` / `#555` / `#777` / `#e4e4e4`) with a
-  few semantic accents: green (`#2a7` / `#16a34a`) for done/success, red
-  (`#c00`) for errors, blue (`#3b5bdb`) for the calendar's task-count badge.
+- Token-driven, BEM-ish class names (`.block`, `.block--modifier`, second class for
+  the modifier). Cards: `--surface` + `1px --border` + `--radius-lg` + `--shadow-sm`.
+- Buttons: `.btn-primary` (solid accent), `.btn-secondary` (bordered surface),
+  `.btn-ghost`/`.btn-delete` (quiet). Two-way switches use the segmented `.toggle`.
+- Reusable patterns: `.stat-tile`, `.progress-ring`/`.progress-bar`, `.task-card`,
+  `.badge` (tint bg + `-fg`/`--accent-text`), `.empty-state`, `.skeleton`,
+  `.nav-item`, `.course-card`. Every interactive element gets a `:focus-visible`
+  ring (`var(--ring)`); icon-only buttons carry `aria-label`s.
+- Inline `style={{…}}` is only for one-off dynamic values (a computed width, a dot
+  color) — not for static styling.
