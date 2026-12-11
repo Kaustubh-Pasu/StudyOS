@@ -1,6 +1,7 @@
 // Adapter for every server that speaks the OpenAI chat completions format:
 // OpenAI, Mistral, LM Studio and custom OpenAI-compatible servers.
 const { getProvider } = require('./catalog');
+const { toChatMessages } = require('./messages');
 const {
   request,
   readLines,
@@ -12,14 +13,6 @@ const {
 
 function authHeaders(config) {
   return config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {};
-}
-
-function toChatMessages(system, messages) {
-  const chat = messages.map(({ role, content }) => ({
-    role: role === 'model' ? 'assistant' : role,
-    content,
-  }));
-  return system ? [{ role: 'system', content: system }, ...chat] : chat;
 }
 
 // Some Mistral models send a list of parts, with their reasoning kept separate.
