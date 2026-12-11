@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { API_BASE } from '../lib/api';
+import { localToday } from '../lib/today';
 import RescheduleModal from './RescheduleModal';
 import CalendarView from './CalendarView';
 
@@ -66,7 +67,7 @@ export default function ScheduleView({ onAddCourse }) {
       const res = await fetch(`${API_BASE}/schedule/complete`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: viewDate, taskId }),
+        body: JSON.stringify({ date: viewDate, taskId, today: localToday() }),
       });
       if (!res.ok) throw new Error('Failed to mark complete.');
       setSchedule((prev) => ({

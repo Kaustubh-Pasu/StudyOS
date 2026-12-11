@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
 import { courseDotColor } from '../lib/courseColor';
+import { localToday } from '../lib/today';
 
 const NAV = [
   { key: 'dashboard', label: 'Today', icon: 'home' },
@@ -50,7 +51,7 @@ export default function Sidebar({
   // Refetch when the active view changes so the list reflects adds/deletes.
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_BASE}/courses`, { signal: controller.signal })
+    fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});

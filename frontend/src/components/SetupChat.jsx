@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
+import { localToday } from '../lib/today';
 
 export default function SetupChat({ courseData, revisiting, onComplete }) {
   const [messages, setMessages] = useState([]);
@@ -48,6 +49,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
         body: JSON.stringify({
           messages: msgs.map(({ role, content }) => ({ role, content })),
           course: courseData ? { id: courseData.courseId, name: courseData.name } : null,
+          today: localToday(),
         }),
       });
       const data = await res.json();
@@ -84,7 +86,11 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     setGenerating(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/schedule/generate`, { method: 'POST' });
+      const res = await fetch(`${API_BASE}/schedule/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ today: localToday() }),
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Schedule generation failed.');

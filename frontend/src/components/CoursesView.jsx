@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { API_BASE } from '../lib/api';
+import { localToday } from '../lib/today';
 import { perCourseProgress } from '../lib/dashboard';
 import { courseDotColor } from '../lib/courseColor';
 
@@ -26,7 +27,7 @@ export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
     setLoading(true);
     setError(null);
     Promise.all([
-      fetch(`${API_BASE}/courses`, { signal }).then((r) => {
+      fetch(`${API_BASE}/courses?today=${localToday()}`, { signal }).then((r) => {
         if (!r.ok) throw new Error('Failed to load courses.');
         return r.json();
       }),
@@ -56,14 +57,14 @@ export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
 
   async function handleDelete(course) {
     const confirmed = window.confirm(
-      `Delete "${course.name}"? This also removes its tasks from your schedule.`,
+      `Delete "${course.name}"? This also deletes its tasks and your progress in it.`,
     );
     if (!confirmed) return;
 
     setActionError(null);
     setDeletingId(course.id);
     try {
-      const res = await fetch(`${API_BASE}/courses/${encodeURIComponent(course.id)}`, {
+      const res = await fetch(`${API_BASE}/courses/${encodeURIComponent(course.id)}?today=${localToday()}`, {
         method: 'DELETE',
       });
       if (!res.ok) throw new Error('Failed to delete course.');
