@@ -31,7 +31,7 @@ services:
       args:
         VITE_API_BASE: http://localhost:3001
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80" # same reason as the backend port
     depends_on:
       - backend
 
