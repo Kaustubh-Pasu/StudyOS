@@ -106,7 +106,7 @@ course is being set up — that course's `studyMode`.
 The system prompt (`chatSetupSystemPrompt`) is rebuilt every call from two
 independent signals: `course` (the specific course being set up, or `null`
 when revisiting via Nav) and `existingPrefs` (whatever's already in
-`preferences.json`, if anything). That gives the model the right opening move
+the saved preferences, if anything). That gives the model the right opening move
 in each case — greet and ask about availability for a first-time setup,
 jump straight to "what would you like to change" when preferences already
 exist (whether that's a revisit or a second course being added), and name
@@ -136,6 +136,12 @@ from real weekday names; `dailyHours` is a finite number in `(0, 24]`;
 `courseModes` values are `"on-pace"` or `"ahead"`. `preferences` must stay
 `null` until every required input is confirmed.
 
+"Ahead" is described to the model as aiming to finish each module a week before
+its assessment, which is what the scheduler does (7 days early). The syllabus
+holds assessment dates, not class dates, so StudyOS can't know when class covers
+a module. Ahead moves that course's work earlier relative to other courses; with
+one course the plan doesn't change.
+
 **Retry prompt:** re-sends the user's last message with an appended
 reminder of the exact two allowed JSON shapes.
 
@@ -149,10 +155,11 @@ reminder of the exact two allowed JSON shapes.
 few days, want different hours, switching a course to "ahead") and turn
 that into one structured action.
 
-**Input:** the message history, current `preferences.json`, and a
-lightweight schedule summary (`buildScheduleSummary` — total task count,
-date range, next 7 days' task counts) instead of the full schedule, to keep
-the prompt small.
+**Input:** the message history, the saved preferences, and a
+lightweight schedule summary (`buildScheduleSummary` — total task count
+including finished tasks, date range, task counts for the next 7 planned days
+from the student's `today`) instead of the full schedule, to keep the prompt
+small.
 
 **Output contract:**
 ```json
@@ -165,8 +172,11 @@ the prompt small.
   `validateChatResponse` rules as setup mode.
 - `action: "none"` while the bot is still gathering details.
 
-The route layer (not the prompt) decides what "regenerate from today, never
-into the past" means — see `docs/API.md` and the completion-preservation
-note in `docs/DATABASE.md`.
+The route layer (not the prompt) decides what a reschedule does: it rebuilds the
+plan from the student's `today`, never into the past, and never touches finished
+work — see `docs/API.md` and `docs/DATABASE.md`. The model must still give a
+`rescheduleFromDate` for a `reschedule` action, but the planner doesn't use it:
+every unfinished concept is planned again from today, so missed days move
+forward. The response also carries the rebuild's `diff` and plan `warnings`.
 
 **Retry prompt:** same shortened "return only raw JSON" pattern.

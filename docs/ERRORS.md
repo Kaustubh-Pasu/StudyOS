@@ -34,8 +34,8 @@ once with a stricter prompt.
 
 ### `GET /schedule` returns 404
 **Symptom:** The schedule endpoint 404s and the UI shows no plan.
-**Cause:** No schedule has been generated yet (`schedule.json` doesn't exist).
-This is expected before setup is completed.
+**Cause:** Nothing is planned or finished yet. This is expected before setup is
+completed.
 **Fix:** Complete the setup chat and click **Generate Schedule** (calls
 `POST /schedule/generate`). `App.jsx` treats the 404 as "no schedule yet," not an
 error.
@@ -72,8 +72,46 @@ and shown to the user. The wording lives in `services/providers/http.js`.
 ### Data disappeared after `docker compose down`
 **Symptom:** Courses/schedule are gone after restarting the stack.
 **Cause:** `docker compose down -v` (or removing the `backend_data` volume) wipes
-the persisted JSON files.
+the database, `studyos.db`.
 **Fix:** Use plain `docker compose down` to keep the volume. Data lives in the
-`backend_data` named volume (mounted at `/app/data`); back it up if it matters.
+`backend_data` named volume (mounted at `/app/data`); back it up if it matters
+(the README has the command).
+
+### `StudyOS cannot start: Could not read …` or `Could not parse …`
+**Symptom:** The backend exits at startup naming `preferences.json`,
+`schedule.json` or a file under `courses/`.
+**Cause:** On first start StudyOS imports the JSON files older versions left in
+the data folder. One of them is damaged or has unusable values. The import is
+all or nothing, so no database was created and nothing was lost.
+**Fix:** Repair or remove the named file and start again. The import never
+changes the old files. See "Importing the old JSON files" in `docs/DATABASE.md`.
+
+### `This database was created by a newer version of StudyOS`
+**Symptom:** The backend exits at startup with that message.
+**Cause:** `studyos.db`'s schema version (`PRAGMA user_version`) is higher than
+this copy of StudyOS knows, for example after switching back to an older checkout.
+**Fix:** Update StudyOS. The database isn't modified.
+
+### `No such built-in module: node:sqlite`
+**Symptom:** The backend or its tests fail to load `node:sqlite`.
+**Cause:** StudyOS needs Node 24 or newer. The desktop app's Electron 31 is
+older too, so desktop builds fail the same way until Electron is upgraded.
+**Fix:** Install Node 24+ (`node -v`), or use Docker.
+
+### The plan starts on the wrong day
+**Symptom:** After an evening reschedule, the plan starts tomorrow, or a day early.
+**Cause:** The request had no `today`, so the server used its own local date (UTC
+in Docker).
+**Fix:** The browser sends its date on every request that needs it; see "Today's
+date" in `docs/API.md`. Check API clients you've written yourself.
+
+### The dashboard says work won't fit before an assessment
+**Symptom:** A banner such as "12 concepts won't fit before your CS 101 exam".
+**Cause:** The unfinished concepts for that module need more time than the daily
+hours leave before the date, or days were missed.
+**Fix:** Follow the banner's advice: reschedule, raise the daily hours to the
+number shown, or, when it says adding hours alone won't help, add study days or
+focus on the most important concepts. See `GET /schedule/warnings` in
+`docs/API.md`.
 
 <!-- Add new entries below this line as you build -->

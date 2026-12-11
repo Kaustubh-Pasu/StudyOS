@@ -69,7 +69,8 @@ with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px
 |---|---|---|
 | `App` | `src/App.jsx` | Top-level view state machine (`VIEWS`), landing logic, renders `Sidebar` + the active screen. |
 | `Sidebar` | `src/components/Sidebar.jsx` | Left nav: brand (drag region), Today/Schedule/Courses, the live course list, footer (Revisit setup, Settings, theme toggle). Responsive rail/drawer. |
-| `Dashboard` | `src/components/Dashboard.jsx` | The **Today** home: greeting, stat tiles (progress ring, streak, courses, next assessment), today's plan, upcoming assessments + agenda, per-course progress. |
+| `Dashboard` | `src/components/Dashboard.jsx` | The **Today** home: greeting, the plan warning (below), stat tiles (progress ring, streak, courses, next assessment), today's plan, upcoming assessments + agenda, per-course progress. Loads `GET /schedule/warnings` and ignores all but the latest request. |
+| `PlanWarning` | `src/components/PlanWarning.jsx` | Banner for assessments whose work won't fit, with a **Reschedule** button when given `onReschedule`. Renders nothing when there is nothing to warn about. Text comes from `lib/warnings.js`. |
 | `ProgressRing` | `src/components/ProgressRing.jsx` | Reusable SVG donut (value 0–100, `done` recolors to success). |
 | `ScheduleView` | `src/components/ScheduleView.jsx` | Day list + Calendar toggle, task complete, opens `RescheduleModal`. |
 | `CalendarView` | `src/components/CalendarView.jsx` | Month grid (via `lib/calendar.js`); today = solid accent, has-work = accent tint, done = success tint. |
@@ -77,7 +78,7 @@ with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px
 | `Settings` | `src/components/Settings.jsx` | Appearance (theme) card plus `AiProviderSettings`, in a narrow column. |
 | `AiProviderSettings` | `src/components/AiProviderSettings.jsx` | Provider, server URL, API key and model. Shows only the fields the provider uses; **Load models** (`POST /settings/models`) also tests the connection. |
 | `CourseCreation` / `SupplementUpload` / `ConceptReview` / `SetupChat` | `src/components/…` | The setup wizard (create → supplement → review → chat), in `.screen--narrow`. |
-| `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary. |
+| `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary, followed by the `warnings` the response carries (via `PlanWarning`). |
 
 `Nav.jsx` was removed — the sidebar replaces it.
 
@@ -108,6 +109,11 @@ deletions to gate the sidebar's "Revisit setup" and the "Choose an AI provider" 
 - `dashboard.js` — **pure** dashboard helpers (`toDateStr`, `daysUntil`,
   `computeStreak`, `perCourseProgress`, `dayLabel`, `shortDate`), unit-tested in
   `dashboard.test.js`; reused by `CoursesView` for per-course progress.
+- `today.js` — `localToday()`, the browser's local date as `YYYY-MM-DD`. Every
+  request that depends on the date sends it as `today` (see "Today's date" in
+  `docs/API.md`); never compute it from the server.
+- `warnings.js` — **pure** `warningLines(warnings)`: turns the API's
+  `{ assessments, fix }` into the banner's lines and advice. Unit-tested.
 - `courseColor.js` — `courseDotColor(id)`, the shared course-dot color used by both
   `Sidebar` and `CoursesView` so a course keeps one color everywhere.
 

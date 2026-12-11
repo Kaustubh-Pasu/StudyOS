@@ -8,8 +8,9 @@ unless explicitly asked to reconsider. The product spec is `brd.md`.
 
 ## Locked decisions
 
-**Backend is Node.js + Express.**
+**Backend is Node.js 24 + Express.**
 One language across the stack (JS front and back) and a tiny surface area. Don't reach for FastAPI/Django/Nest.
+Node 24 is required (`engines`, both Dockerfiles, CI) because storage uses its built-in `node:sqlite`.
 
 **The user chooses the AI provider.**
 Prompts, validation and retries live in `backend/src/services/ai.js`. It calls
@@ -19,12 +20,14 @@ Anthropic, Gemini and Ollama have their own. Providers are described as data in
 `providers/catalog.js`. Only Gemini has a default model (`gemini-2.5-flash`);
 for the rest the user picks from the provider's live list.
 
-**Storage is local JSON files under `backend/data/`.**
-`courses/<id>.json`, `preferences.json`, `schedule.json`. This is a personal,
-single-user, local tool — a database would be overhead. All writes are atomic
-(write a `.tmp` file, then `rename` it into place) so a crash mid-write can't
-corrupt a data file. Paths go through `backend/src/lib/paths.js`; don't build
-`data/` paths by hand.
+**Storage is SQLite, in `backend/data/studyos.db`.**
+Courses, modules, concepts, assessments, preferences, the plan and finished work
+live in one file, opened through Node 24's built-in `node:sqlite`. Only
+`backend/src/db/index.js` requires it; everything else uses the `db/` modules.
+The schema version is `PRAGMA user_version`, upgraded by an ordered `MIGRATIONS`
+list. AI provider settings stay in `settings.json` (written atomically with a
+`.tmp` file and a rename). Paths go through `backend/src/lib/paths.js`; don't
+build `data/` paths by hand. See `docs/DATABASE.md`.
 
 **No auth.**
 StudyOS runs on your own machine for your own use. There are no accounts,
@@ -35,22 +38,54 @@ Match the existing style. All HTTP goes through `frontend/src/lib/api.js`
 (`API_BASE`); components never hardcode the backend URL.
 
 **The scheduler is deterministic, not LLM-generated.**
-`backend/src/services/scheduler.js` `generateSchedule()` is a pure function:
-given courses + preferences it lays concepts onto available days, front-loading
-by assessment proximity, then module order, then difficulty. The LLM is used for
-the *fuzzy* parts (parsing messy syllabi, scoring concept difficulty, and
-understanding chat intent) — but the day-by-day plan is deterministic so it's
-reliable, unit-testable, free to regenerate, and reproducible. Keep scheduling
-logic out of the AI model.
+`backend/src/services/scheduler.js` is pure (no I/O, no clock, no randomness).
+`buildPlan()` goes day by day from today over the available days. For each day
+it orders the unfinished concepts by their module's next assessment after that
+day, then module order, then difficulty (concepts with no upcoming assessment
+last), and fills the day until the hours are used. `services/planner.js` loads
+the data, runs it and saves the result. The LLM is used for the *fuzzy* parts
+(parsing messy syllabi, scoring concept difficulty, and understanding chat
+intent) — but the day-by-day plan is deterministic so it's reliable,
+unit-testable, free to regenerate, and reproducible. Keep scheduling logic out of
+the AI model.
 
-**Regeneration preserves completed work.**
-`generateSchedule` takes an optional `prevSchedule`; concepts already marked
-complete are not re-scheduled. Rescheduling always starts from *today* — it never
-lays tasks on past dates.
+**Rescheduling never loses finished work, and never drops unfinished work.**
+The plan and finished work are separate tables. A rebuild replaces the plan and
+never writes to finished work. It starts from the student's *today* and places
+every unfinished concept (there is no cutoff); missed days simply move forward.
+Work finished today counts against today's hours. A concept longer than the daily
+hours gets a day to itself, the one case where a day exceeds the limit.
+
+**The student's hours are kept, and impossible plans are reported.**
+If the work before an assessment won't fit in the daily hours, the plan doesn't
+quietly exceed them. `GET /schedule/warnings` names the assessments affected and a
+fix found by running the scheduler: reschedule, a number of hours (half-hour
+steps, up to 12), or "add study days or focus on the most important concepts".
+
+**"Ahead" means finishing 7 days before each assessment.**
+StudyOS stores assessment dates, not class dates, so it can't know when class
+covers a module. For an "ahead" course the planner aims 7 days before each
+assessment. This moves that course's work earlier relative to other courses; with
+a single course the plan is unchanged, because work is already placed as early as
+possible. If aiming early would make more concepts miss an assessment, the plan is
+built without it.
+
+**"Today" is the browser's date.**
+The browser sends its local date as `today`; a malformed one is a 400 and a missing
+one falls back to the server's local date. The server's clock can't be trusted
+here because Docker runs in UTC.
 
 **Deployment is Docker Compose.**
-A Node image for the backend and an nginx image serving the built frontend.
-No secret is required: the AI provider can be chosen in Settings.
+A Node 24 image for the backend and an nginx image serving the built frontend.
+Both ports are published on `127.0.0.1` only, since there is no login. No secret
+is required: the AI provider can be chosen in Settings. GitHub Actions runs the
+backend and frontend tests, the frontend build and a Docker build on every pull
+request and push to `main`.
+
+**The desktop app waits for a newer Electron.**
+`desktop/` ships Electron 31, whose Node lacks `node:sqlite`, so desktop builds
+won't work until Electron is upgraded. Its code stays. Use Docker or the local
+dev servers meanwhile.
 
 ---
 
@@ -59,16 +94,33 @@ No secret is required: the AI provider can be chosen in Settings.
 - **Small adapters over a multi-provider library** — the app only sends text and
   reads JSON back, so a library such as the Vercel AI SDK would add many packages
   for little gain. An official SDK per provider would mean near-identical files.
-- **No `openai` package** — current versions need Node 22 and the project runs on
-  Node 20. The API is one streamed request. `undici` is used for it because
+- **No `openai` package** — the API is one streamed request. `undici` is used for it because
   Node's built-in `fetch` gives up after 5 minutes, too soon for slow local models.
 - **Ollama's own API, not its OpenAI-style one** — only the native API can set the
   context size, and without it long syllabi are cut off with no warning.
 - **The backend listens on this computer only** — there is no login, so anyone on
   the same network could otherwise read data or change the AI provider.
-- **Local JSON over a database** — zero setup for someone cloning the repo, and
-  the data model (a handful of documents keyed by date/id) doesn't need
-  relational queries. Atomic writes cover the only real integrity risk.
+- **SQLite over JSON files** — the JSON files kept finished work only inside the
+  schedule, so rebuilding the schedule could erase it, and one failed write could
+  leave courses, preferences and schedule out of step. In SQLite the plan and
+  finished work are separate tables, and a rebuild, a course delete or a
+  preference change is one transaction that either happens in full or not at all.
+  It is still a single local file with nothing to install or run.
+- **`node:sqlite` on Node 24, not `better-sqlite3` on Node 20** — nothing extra
+  to install or compile. Node 20 is out of support and `better-sqlite3`'s current
+  version needs Node 22+. The trade-off is that Node still labels `node:sqlite` a
+  release candidate; it was checked under Jest 29 and in `node:24-alpine`.
+- **Finished work in its own table, not a flag in the plan or the course** — a
+  rebuild that only replaces `plan` can't write to `completions` even by mistake.
+  A flag on the concept inside the course would be lost whenever the course's
+  concept list is saved.
+- **Keep the student's hours and warn, rather than exceed them** — a plan with
+  8-hour days looks normal but isn't one a student can follow. The warning is
+  explicit and tells the student what to change.
+- **A one-time import, with the old files kept** — an existing install is
+  upgraded on first start without anyone doing anything, and the originals stay
+  as a fallback. If an old file can't be read, startup stops and names it,
+  because skipping it could lose a course unnoticed.
 - **Deterministic scheduler over "ask the LLM for a schedule"** — a rules-based
   engine gives consistent, explainable plans, costs nothing to re-run on every
   edit, and can be covered by fast unit tests. LLM-authored schedules would be

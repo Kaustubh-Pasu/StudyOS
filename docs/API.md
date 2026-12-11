@@ -7,6 +7,21 @@ All routes are mounted at the root by `backend/src/index.js` — there is no
 personal, local, single-user tool). All responses are JSON. All error
 responses have the shape `{ "error": "message" }`.
 
+### Today's date
+
+Routes whose result depends on the date accept `today`, the student's local date
+as `YYYY-MM-DD`. The browser sends it (`frontend/src/lib/today.js`) so the plan
+starts on the student's day even when the server runs in another timezone, as in
+Docker. It goes in the JSON body for `POST` and `PATCH` and in the query string
+for `GET` and `DELETE`.
+
+- If `today` is missing, the server's local date is used.
+- If it isn't a real calendar date (`2026-02-30`, `07/06/2026`), the route returns
+  `400` with `today must be a real date written as YYYY-MM-DD.`
+
+It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`,
+`GET /schedule/warnings`, `POST /chat`, `GET /courses` and `DELETE /courses/:id`.
+
 ---
 
 ## Upload — `backend/src/routes/upload.js`
@@ -29,46 +44,54 @@ Parse a syllabus and create a new course.
   "id": "cs-101-abc123",
   "name": "CS 101",
   "createdAt": "2026-07-02T18:00:00.000Z",
+  "mode": null,
   "modules": [
     {
+      "id": "6f0c…-uuid",
       "name": "Arrays",
-      "concepts": [{ "name": "Dynamic arrays", "difficulty": 2 }],
+      "concepts": [{ "id": "a41b…-uuid", "name": "Dynamic arrays", "difficulty": 2 }],
       "assessmentDates": [{ "type": "quiz", "date": "2026-07-10", "description": "" }]
     }
   ],
   "flaggedModules": ["Arrays"]
 }
 ```
+Every module and concept has a permanent `id`. A concept's `id` is also its task
+`id` in the schedule.
 `flaggedModules` lists the names of any modules that came back with zero
 concepts — the frontend uses this to decide whether to route to the
 supplement-upload flow.
 
 **Errors:** `400` if neither a file nor `syllabusText` is provided, or the
 text is empty. Provider errors use the statuses under
-[AI provider errors](#ai-provider-errors); `500` if the file write fails.
+[AI provider errors](#ai-provider-errors); `500` if saving the course fails.
 
 ---
 
 ### `PATCH /upload/confirm/:courseId`
-Save the user's edited module/concept list (after review) back to the course
-file, and stamp `confirmedAt`.
+Save the user's edited module/concept list (after review) to the course, and
+stamp `confirmedAt`.
 
 **Request body:**
 ```json
 { "modules": [ /* same shape as above */ ] }
 ```
+Modules and concepts are matched by `id`. Send back the `id`s you received:
+renaming, reordering or moving a concept then keeps its progress, while a concept
+left out of the list is deleted along with its progress. An item without an `id`
+(or with one that doesn't belong to this course) is added as new.
 
 **Response `200`:** `{ "ok": true }`
 
-**Errors:** `400` if `modules` is not an array. `404` if the course doesn't
-exist. `500` on write failure.
+**Errors:** `400` if `courseId` is invalid or `modules` is not an array. `404` if
+the course doesn't exist. `500` on write failure.
 
 ---
 
 ### `POST /upload/supplement`
 Re-parse supplemental material (a textbook excerpt, notes) scoped to a set
 of flagged modules, and merge any newly-found concepts back into the course.
-Only replaces modules that currently have zero concepts.
+Only fills modules that currently have zero concepts.
 
 **Request:** `multipart/form-data`
 
@@ -125,9 +148,8 @@ Once the model has collected all required inputs, `preferences` is non-null:
   }
 }
 ```
-When `preferences` is returned, the backend merges it into the existing
-`preferences.json` (course modes are merged key-by-key, not replaced) and
-writes it atomically.
+When `preferences` is returned, the backend saves it (course modes are merged
+key-by-key, not replaced) in one transaction.
 
 **Reschedule mode response `200`:**
 ```json
@@ -136,27 +158,33 @@ writes it atomically.
   "action": "reschedule",
   "preferenceUpdates": null,
   "rescheduleFromDate": "2026-07-05",
-  "diff": { "oldTotal": 42, "newTotal": 40, "newRange": { "start": "2026-07-02", "end": "2026-09-01" } }
+  "diff": { "oldTotal": 42, "newTotal": 40, "newRange": { "start": "2026-07-06", "end": "2026-09-01" } },
+  "warnings": { "assessments": [], "fix": null }
 }
 ```
 `action` is one of:
 - `"none"` — still gathering information; nothing changed.
-- `"reschedule"` — the user described missed days; the schedule is
-  regenerated from `rescheduleFromDate` (or today, if not given).
+- `"reschedule"` — the user described missed days; every unfinished concept is
+  planned again from `today`. The model must still return `rescheduleFromDate`,
+  but the planner doesn't use it: unfinished work from past days simply moves
+  forward, and finished work is never touched.
 - `"update_preferences"` — availability/hours/mode changed;
-  `preferenceUpdates` (the full merged preferences object) is persisted and
-  the schedule is regenerated from today.
+  `preferenceUpdates` (the full merged preferences object) is saved and the
+  plan is rebuilt from `today`.
 
-`diff` is only present when the schedule was actually regenerated.
+`diff` and `warnings` are only present when the plan was actually rebuilt.
+`diff.oldTotal` counts the planned (unfinished) tasks before the rebuild and
+`newTotal` after it. `warnings` has the shape returned by
+[`GET /schedule/warnings`](#get-schedulewarningstoday). The preference change and
+the rebuild are one transaction: if the plan can't be built, the preferences are
+not saved either. The plan is read again after the model answers, so a task
+finished while the model was thinking is kept.
 
-**Errors:** `400` if `messages` is missing/empty/malformed, or (reschedule
-mode only) if no `preferences.json` exists yet. Provider errors
-use the statuses under [AI provider errors](#ai-provider-errors). `500` —
-generic `{ "error": "Chat failed." }` for anything unexpected; check the server
-logs.
-
-> Concurrent `POST /chat` calls can race on the read-modify-write of the
-> schedule/preferences files. Acceptable for a local single-user app.
+**Errors:** `400` if `messages` is missing/empty/malformed, if `today` is
+invalid, or (reschedule mode) if no preferences exist yet, no courses exist, or
+no study day is selected. Provider errors use the statuses under
+[AI provider errors](#ai-provider-errors). `500` — generic
+`{ "error": "Chat failed." }` for anything unexpected; check the server logs.
 
 ---
 
@@ -167,6 +195,8 @@ logs.
 ```json
 { "availableDays": ["Monday", "Wednesday", "Friday"], "dailyHours": 2, "courseModes": { "cs-101-abc123": "on-pace" } }
 ```
+`courseModes` is read from each course's study mode.
+
 **Errors:** `404` — `{ "error": "No preferences found." }` — before setup
 has ever completed.
 
@@ -174,35 +204,109 @@ has ever completed.
 
 ## Schedule — `backend/src/routes/schedule.js`
 
-### `GET /schedule`
-**Response `200`:** the full `schedule.json` (see `docs/DATABASE.md`).
+The schedule is made of two stores: the **plan** (work still to do) and
+**finished work**. See `docs/DATABASE.md`. A rebuild replaces the plan and never
+touches finished work.
 
-**Errors:** `404` — `{ "error": "No schedule found. Generate one first." }`
+### `GET /schedule`
+Planned and finished tasks by date.
+
+**Response `200`:**
+```json
+{
+  "2026-07-06": [
+    {
+      "id": "3f1c…-uuid",
+      "conceptName": "Dynamic arrays",
+      "courseName": "CS 101",
+      "courseId": "cs-101-abc123",
+      "difficulty": 2,
+      "completed": false
+    }
+  ]
+}
+```
+Dates ascend and tasks follow their order in the day. `id` is the concept's
+permanent ID, so it is the same after every rebuild. A finished task
+(`completed: true`) stays on the date it was planned for, which keeps the
+calendar, course progress and streak calculation intact after a reschedule.
+
+**Errors:** `404` — `{ "error": "No schedule found. Generate one first." }` when
+nothing is planned or finished.
+
+### `GET /schedule/warnings?today=`
+Which upcoming assessments the saved plan can't cover, and what would fix it.
+
+**Response `200`:**
+```json
+{
+  "assessments": [
+    { "courseId": "cs-101-abc123", "courseName": "CS 101", "type": "exam",
+      "date": "2026-07-10", "description": "", "conceptCount": 12 }
+  ],
+  "fix": { "action": "increase_hours", "dailyHours": 3.5 }
+}
+```
+- `assessments` lists, by date, each assessment after `today` for which some of
+  its module's unfinished concepts are not planned between `today` and the day
+  before it. `conceptCount` is how many. This also catches missed days. A module
+  without its own dated assessment gets no warning.
+- `fix` is `null` when nothing is affected. Otherwise `fix.action` is found by
+  running the scheduler, not estimated:
+  - `reschedule` — rebuilding at the current hours fits everything.
+  - `increase_hours` — `dailyHours` (a multiple of 0.5, up to 12) is the smallest
+    amount that fits everything.
+  - `reduce_work` — even 12 h/day isn't enough. Add study days or focus on the
+    most important concepts.
+- With no preferences or no courses the response is `{ "assessments": [], "fix": null }`.
+
+**Errors:** `400` if `today` is invalid.
 
 ### `POST /schedule/generate`
-Builds a fresh schedule from every course in `backend/data/courses/` and the
-saved preferences, and writes it to `schedule.json`.
+Rebuilds the plan from every course and the saved preferences: all unfinished
+work is placed on available days starting `today`. Finished work is left alone.
 
-**Response `200`:** `{ "ok": true, "taskCount": 42, "daysCount": 21 }`
+**Request body:** `{ "today": "2026-07-06" }` (optional, see
+[Today's date](#todays-date)).
 
-**Errors:** `400` if no `preferences.json` or no courses exist yet. `500` on
-write failure.
+**Response `200`:**
+```json
+{
+  "ok": true,
+  "taskCount": 42,
+  "daysCount": 21,
+  "warnings": { "assessments": [], "fix": null }
+}
+```
+`taskCount` and `daysCount` describe the new plan (unfinished work only).
+`warnings` has the shape returned by `GET /schedule/warnings`. Every unfinished
+concept is placed; nothing is dropped. A concept longer than the daily hours still
+gets a day to itself. If building the plan fails, the old plan stays.
+
+**Errors:** `400` if no preferences exist, no courses exist, no available day is
+a real weekday name, or `today` is invalid. `500` on any other failure.
 
 ### `PATCH /schedule/complete`
-Marks one task complete.
+Marks one task finished.
 
-**Request body:** `{ "date": "2026-07-06", "taskId": "uuid" }`
+**Request body:** `{ "date": "2026-07-06", "taskId": "uuid", "today": "2026-07-06" }`
+
+`taskId` is the concept ID from `GET /schedule`; the task is found by it, not by
+`date`, because a rebuild may have moved it since the browser loaded the page.
+`date` is required but only the presence is checked. `today` becomes the
+finished date, and finished work counts against that day's hours when the plan is
+rebuilt. Finishing an already finished task succeeds and changes nothing.
 
 **Response `200`:** `{ "ok": true }`
 
-**Errors:** `400` if `date`/`taskId` missing. `404` if there's no schedule,
-no tasks on that date, or no matching `taskId`.
+**Errors:** `400` if `date`/`taskId` missing or `today` is invalid. `404` —
+`{ "error": "Task not found." }` — if the concept is neither planned nor finished.
 
 ---
 
 ## Courses — `backend/src/routes/courses.js`
 
-### `GET /courses`
+### `GET /courses?today=`
 Summaries of every saved course, for the course-management view.
 
 **Response `200`:**
@@ -221,32 +325,49 @@ Summaries of every saved course, for the course-management view.
 ]
 ```
 `nextAssessment` is the soonest assessment across all of the course's modules
-whose `date` is today or later, or `null` if there is none. Returns `[]` if
-`backend/data/courses/` doesn't exist yet (no courses added).
+whose `date` is `today` or later, or `null` if there is none. Returns `[]` when
+no course has been added. `400` if `today` is invalid.
 
 ### `GET /courses/:id`
-The full saved course JSON — `modules` (with `concepts` and
-`assessmentDates`), for screens that need more than the `GET /courses`
-summary (e.g. the dashboard's upcoming-assessment computation).
+The full saved course — `modules` (with `concepts` and `assessmentDates`), for
+screens that need more than the `GET /courses` summary (e.g. the dashboard's
+upcoming-assessment computation).
 
-**Response `200`:** the course object, same shape as one `courses/<id>.json`
-file (see `docs/DATABASE.md`).
+**Response `200`:**
+```json
+{
+  "id": "cs-101-abc123",
+  "name": "CS 101",
+  "createdAt": "2026-07-02T18:00:00.000Z",
+  "confirmedAt": "2026-07-02T18:05:00.000Z",
+  "mode": "on-pace",
+  "modules": [
+    {
+      "id": "6f0c…-uuid",
+      "name": "Arrays",
+      "concepts": [{ "id": "a41b…-uuid", "name": "Dynamic arrays", "difficulty": 2 }],
+      "assessmentDates": [{ "type": "quiz", "date": "2026-07-10", "description": "" }]
+    }
+  ]
+}
+```
+`confirmedAt` is only present once the course has been confirmed. `mode` is
+`"on-pace"`, `"ahead"` or `null`.
 
-**Errors:** `400` if `id` contains `/`, `\`, or `..` (path traversal guard,
-same as `DELETE /courses/:id`). `404` if the course doesn't exist.
+**Errors:** `400` if `id` isn't a valid course id (letters, digits, `.`, `_`, `-`
+only; same check as `DELETE /courses/:id`). `404` if the course doesn't exist.
 
-### `DELETE /courses/:id`
-Deletes a course and keeps everything else consistent:
-- Removes `courses/<id>.json`.
-- Drops the course's entry from `preferences.courseModes` (if preferences
-  exist).
-- Regenerates `schedule.json` from the remaining courses (preserving
-  already-completed tasks — see `docs/DATABASE.md`), or deletes
-  `schedule.json` if no courses remain.
+### `DELETE /courses/:id?today=`
+Deletes a course and keeps everything else consistent. One transaction:
+- Deletes the course with its modules, concepts, plan and **finished work**.
+  Its study mode goes with it.
+- Rebuilds the plan from the remaining courses starting `today`, keeping their
+  finished work (see `docs/DATABASE.md`). If the rest can't be planned (no
+  preferences, no study day) the delete still stands and the plan is left as it was.
 
 **Response `200`:** `{ "ok": true }`
 
-**Errors:** `400` if `id` contains `/`, `\`, or `..` (path traversal guard).
+**Errors:** `400` if `id` isn't a valid course id or `today` is invalid.
 `404` if the course doesn't exist.
 
 ---

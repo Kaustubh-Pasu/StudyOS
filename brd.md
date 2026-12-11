@@ -43,7 +43,7 @@ A personal web application that ingests a course syllabus, extracts every module
 ### 3. Setup Conversation & Schedule Generation
 - After syllabus upload, the user enters a one-time setup conversation with the chatbot
 - The chatbot collects: daily study time available, days of the week available, and per-course study mode (On Pace vs. Ahead)
-- These preferences are stored locally in JSON
+- These preferences are stored locally in the app's SQLite database
 - The system uses the collected preferences and concept weights to generate a daily study schedule
 - Setup can be revisited at any time through the same chatbot interface
 
@@ -55,8 +55,8 @@ A personal web application that ingests a course syllabus, extracts every module
 
 ### 5. Daily Schedule View
 - Outputs a daily task list per course: what concept to study, from which course
-- Per-course toggle: **On Pace** (match class schedule) vs. **Ahead** (complete module before class covers it)
-- User marks concepts complete; progress is written to local JSON
+- Per-course toggle: **On Pace** (match class schedule) vs. **Ahead** (aim to finish each module 7 days before its assessment, since StudyOS knows assessment dates but not class dates)
+- User marks concepts complete; progress is stored locally, separately from the plan, so rescheduling never erases it
 
 ---
 
@@ -79,7 +79,7 @@ A personal web application that ingests a course syllabus, extracts every module
 | Frontend | React |
 | Backend | Node.js |
 | LLM | User's choice: Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio or OpenAI-compatible |
-| Storage | Local JSON files |
+| Storage | Local SQLite database |
 | Auth | None (personal tool) |
 
 ---
