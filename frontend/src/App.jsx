@@ -27,12 +27,12 @@ export default function App() {
   const [courseData, setCourseData] = useState(null);
   const [setupDone, setSetupDone] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
-  const [hasGeminiKey, setHasGeminiKey] = useState(true);
+  const [aiReady, setAiReady] = useState(true);
   const { theme, cycle, setTheme } = useTheme();
 
-  // Re-checks whether saved preferences (setup) and a Gemini key exist, syncing
-  // the flags that gate the sidebar's "Revisit setup" link and the missing-key
-  // banner. Reused on mount and after course deletions (deleting the last course
+  // Re-checks whether saved preferences (setup) exist and an AI provider is
+  // ready, syncing the flags that gate the sidebar's "Revisit setup" link and the
+  // AI provider banner. Reused on mount and after course deletions (deleting the last course
   // clears preferences server-side) — so it must flip flags back to false too.
   function refresh(signal) {
     fetch(`${API_BASE}/preferences`, { signal })
@@ -45,7 +45,7 @@ export default function App() {
         if (!res.ok) throw new Error('Failed to load settings.');
         return res.json();
       })
-      .then((data) => setHasGeminiKey(Boolean(data.hasGeminiKey)))
+      .then((data) => setAiReady(Boolean(data.ready)))
       .catch((err) => {
         if (err.name !== 'AbortError') console.error('Failed to load settings:', err);
       });
@@ -110,7 +110,7 @@ export default function App() {
   }
 
   function handleSettingsSaved() {
-    setHasGeminiKey(true);
+    setAiReady(true);
   }
 
   return (
@@ -125,9 +125,9 @@ export default function App() {
         onCycleTheme={cycle}
       />
       <main className="app-main">
-        {!hasGeminiKey && view !== VIEWS.SETTINGS && (
+        {!aiReady && view !== VIEWS.SETTINGS && (
           <div className="settings-banner">
-            <p>Add your Gemini API key in Settings to enable syllabus parsing and chat.</p>
+            <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
             <button className="btn-primary" onClick={() => setView(VIEWS.SETTINGS)}>
               Open Settings
             </button>
