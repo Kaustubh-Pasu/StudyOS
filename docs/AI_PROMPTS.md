@@ -7,28 +7,29 @@ rescheduler.
 
 ## Rules
 
-- All Gemini calls live in `backend/src/services/gemini.js`. No other file
-  imports `@google/generative-ai`.
-- Model is `gemini-2.5-flash` by default, overridable via the
-  `GEMINI_MODEL` env var — never hardcode a model name outside the four
-  `getGenerativeModel` call sites (one each in `parseSyllabus`,
-  `parseModuleSupplement`, `chatSetup`, and `chatReschedule`, below).
-- Every prompt instructs Gemini to return **only** raw JSON — no markdown
+- Prompts and validation live in `backend/src/services/ai.js`. They must work
+  with every provider, so don't add provider-specific wording or options there.
+- `ai.js` sends `{ system, messages }` to `generateText()` in
+  `services/providers`, which uses the provider chosen in Settings. Differences
+  between providers belong in their adapter.
+- Every prompt instructs the model to return **only** raw JSON — no markdown
   fences, no prose. Responses are still defensively parsed (see "Extracting
   JSON" below) because models don't always comply.
 - Every entry point (`parseSyllabus`, `parseModuleSupplement`, `chatSetup`,
   `chatReschedule`) validates the parsed JSON against a hand-written shape
   check. If parsing or validation fails, it retries **once** with a
-  shorter, stricter prompt. If the retry also fails, the error propagates
-  up to the route handler, which returns a `500`.
+  shorter, stricter prompt. If the retry also fails, the user is told to try
+  again or choose a more capable model (`502`). Provider errors, such as a
+  rejected key, are not retried.
 
 ---
 
 ## Extracting JSON from a response
 
-`extractJSON()` tries, in order: parse the trimmed text as-is; strip
+`extractJSON()` tries, in order: parse the trimmed text as-is; drop any
+reasoning that ends in `</think>`; strip
 ` ```json ` / ` ``` ` fences and parse; regex out the outermost `{...}`
-object and parse. It throws if none of those succeed. Every Gemini call
+object and parse. It throws if none of those succeed. Every AI call
 routes its response through this before validating.
 
 ---
@@ -40,7 +41,7 @@ routes its response through this before validating.
 **Input:** raw syllabus text (pasted, or extracted from a PDF via
 `pdf-parse`).
 
-**Output contract** (`SCHEMA` in `gemini.js`):
+**Output contract** (`SCHEMA` in `ai.js`):
 ```json
 {
   "modules": [
@@ -53,13 +54,13 @@ routes its response through this before validating.
 }
 ```
 
-**Prompt rules given to Gemini:**
+**Prompt rules given to the model:**
 - `difficulty` must be an integer 1–5.
 - Dates must be `YYYY-MM-DD` or `null` if not found.
 - Include every module and concept it can identify.
 - `assessmentDates` may be an empty array.
 
-`validate()` then checks every module has a `name` and a `concepts` array,
+`validateSyllabus()` then checks every module has a `name` and a `concepts` array,
 and clamps any out-of-range/non-integer `difficulty` into `[1, 5]` (default
 `3`) rather than rejecting the whole response over one bad field.
 
@@ -79,7 +80,7 @@ numbers).
 material text (textbook excerpt, notes).
 
 **Output contract:** same `SCHEMA` shape as syllabus parsing, but scoped —
-the prompt instructs Gemini to return *only* the named target modules (by
+the prompt instructs the model to return *only* the named target modules (by
 exact name), with `assessmentDates` always empty (assessment dates come
 from the original syllabus, not supplemental material). `validateSupplement`
 is slightly looser than the main validator: a missing `concepts` array is
@@ -105,7 +106,7 @@ course is being set up — that course's `studyMode`.
 The system prompt (`chatSetupSystemPrompt`) is rebuilt every call from two
 independent signals: `course` (the specific course being set up, or `null`
 when revisiting via Nav) and `existingPrefs` (whatever's already in
-`preferences.json`, if anything). That gives Gemini the right opening move
+`preferences.json`, if anything). That gives the model the right opening move
 in each case — greet and ask about availability for a first-time setup,
 jump straight to "what would you like to change" when preferences already
 exist (whether that's a revisit or a second course being added), and name

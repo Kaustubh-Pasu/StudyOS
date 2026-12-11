@@ -32,11 +32,11 @@ A personal web application that ingests a course syllabus, extracts every module
 
 ### 1. Syllabus Upload & Parsing
 - User uploads a PDF or pastes syllabus text per course
-- Gemini parses the syllabus and returns structured JSON: modules, concepts per module, quiz/exam dates, and due dates
+- The chosen AI model parses the syllabus and returns structured JSON: modules, concepts per module, quiz/exam dates, and due dates
 - If the syllabus lacks clearly defined concepts (e.g. only lists textbook chapters), the chatbot prompts the user to upload the relevant textbook or outside material, which is then used as the source for concept extraction
 
 ### 2. Concept Weighting
-- After parsing, Gemini is prompted to return a structured JSON object assigning each concept a difficulty score and an assessment proximity score
+- After parsing, the model is prompted to return a structured JSON object assigning each concept a difficulty score and an assessment proximity score
 - Output is deterministically parseable — no freeform text in the weight response
 - User can manually override weights in the UI
 
@@ -48,7 +48,7 @@ A personal web application that ingests a course syllabus, extracts every module
 - Setup can be revisited at any time through the same chatbot interface
 
 ### 4. Chatbot
-- Single chatbot interface powered by Gemini, used for both setup and ongoing schedule management
+- Single chatbot interface powered by the chosen AI model, used for both setup and ongoing schedule management
 - During setup: collects availability and preferences, then triggers schedule generation
 - After setup: user can report missed days or request changes; chatbot regenerates the schedule accordingly
 - Bot prioritizes concepts near upcoming assessments when compressing a missed period
@@ -78,7 +78,7 @@ A personal web application that ingests a course syllabus, extracts every module
 |---|---|
 | Frontend | React |
 | Backend | Node.js |
-| LLM | Gemini API |
+| LLM | User's choice: Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio or OpenAI-compatible |
 | Storage | Local JSON files |
 | Auth | None (personal tool) |
 

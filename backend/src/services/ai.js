@@ -1,42 +1,7 @@
-const fs = require('fs');
-const { GoogleGenerativeAI } = require('@google/generative-ai');
-const { settingsFilePath } = require('../lib/paths');
-
-// Settings are re-read from disk on every call (not cached at module load) so
-// a key saved via the Settings UI takes effect immediately, with no restart.
-function readSettings() {
-  try {
-    return JSON.parse(fs.readFileSync(settingsFilePath(), 'utf8'));
-  } catch {
-    return {};
-  }
-}
-
-function resolveApiKey() {
-  const settings = readSettings();
-  const key =
-    (settings.geminiApiKey && settings.geminiApiKey.trim()) ||
-    (process.env.GEMINI_API_KEY && process.env.GEMINI_API_KEY.trim());
-  if (!key) {
-    const err = new Error('Gemini API key not set. Add it in Settings.');
-    err.status = 400;
-    throw err;
-  }
-  return key;
-}
-
-function resolveModelName() {
-  const settings = readSettings();
-  return settings.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-}
-
-// Builds a fresh client + model per call so key/model resolution always
-// reflects the current settings.json (or env vars), never a stale value
-// captured at module load.
-function getModel(extra = {}) {
-  const client = new GoogleGenerativeAI(resolveApiKey());
-  return client.getGenerativeModel({ model: resolveModelName(), ...extra });
-}
+// Every AI feature in StudyOS: the prompts, and the checks on what comes back.
+// Which model answers is decided by services/providers.
+const { generateText } = require('./providers');
+const { ProviderError } = require('./providers/errors');
 
 const SCHEMA = `{
   "modules": [
@@ -85,15 +50,21 @@ Parse this syllabus:
 ${text}`;
 }
 
-function extractJSON(text) {
-  const trimmed = text.trim();
+// Some local models write their reasoning before the answer, and not all of
+// them include the opening <think> tag.
+function stripReasoning(text) {
+  return text.replace(/^[\s\S]*<\/think>/, '').trim();
+}
 
+function extractJSON(text) {
   try {
-    return JSON.parse(trimmed);
+    return JSON.parse(text.trim());
   } catch {}
 
+  const answer = stripReasoning(text);
+
   // Strip markdown fences
-  const stripped = trimmed
+  const stripped = answer
     .replace(/^```(?:json)?\s*/im, '')
     .replace(/```\s*$/m, '')
     .trim();
@@ -102,13 +73,41 @@ function extractJSON(text) {
   } catch {}
 
   // Find the outermost JSON object
-  const match = trimmed.match(/\{[\s\S]*\}/);
+  const match = answer.match(/\{[\s\S]*\}/);
   if (match) return JSON.parse(match[0]);
 
-  throw new Error('Could not extract valid JSON from Gemini response');
+  throw new Error('Could not extract valid JSON from the AI response');
 }
 
-function validate(data) {
+// Asks for JSON and checks it, asking once more with stricter wording if the
+// answer is unusable. Provider errors (bad key, server down) are not retried.
+async function askForJSON({ system, messages, retryMessages, validate }) {
+  for (const attempt of [messages, retryMessages]) {
+    const text = await generateText({ system, messages: attempt });
+    try {
+      const data = extractJSON(text);
+      validate(data);
+      return data;
+    } catch (err) {
+      console.warn('Unusable AI answer:', err.message);
+    }
+  }
+  throw new ProviderError(
+    "The AI model didn't answer in the expected format. Try again, or choose a more capable model in Settings."
+  );
+}
+
+function userMessage(content) {
+  return { role: 'user', content };
+}
+
+// Repeats the conversation with extra instructions on the last message.
+function withReminder(messages, reminder) {
+  const last = messages[messages.length - 1];
+  return [...messages.slice(0, -1), { ...last, content: `${last.content}\n\n${reminder}` }];
+}
+
+function validateSyllabus(data) {
   if (!data || !Array.isArray(data.modules)) {
     throw new Error('Response missing modules array');
   }
@@ -129,21 +128,11 @@ function validate(data) {
 }
 
 async function parseSyllabus(syllabusText) {
-  const model = getModel();
-
-  const first = await model.generateContent(firstPrompt(syllabusText));
-  try {
-    const data = extractJSON(first.response.text());
-    validate(data);
-    return data;
-  } catch (err) {
-    console.warn('First parse attempt failed:', err.message, '— retrying');
-  }
-
-  const retry = await model.generateContent(retryPrompt(syllabusText));
-  const data = extractJSON(retry.response.text());
-  validate(data);
-  return data;
+  return askForJSON({
+    messages: [userMessage(firstPrompt(syllabusText))],
+    retryMessages: [userMessage(retryPrompt(syllabusText))],
+    validate: validateSyllabus,
+  });
 }
 
 function supplementPrompt(moduleNames, text) {
@@ -185,31 +174,23 @@ function validateSupplement(data) {
   }
 }
 
-async function parseModuleSupplement(moduleNames, supplementText) {
-  const model = getModel();
-
-  const first = await model.generateContent(supplementPrompt(moduleNames, supplementText));
-  try {
-    const data = extractJSON(first.response.text());
-    validateSupplement(data);
-    return data;
-  } catch (err) {
-    console.warn('First supplement parse failed:', err.message, '— retrying');
-  }
-
-  const retryText = `RETURN ONLY RAW JSON. No markdown. No \`\`\`json. No explanation.
+function supplementRetryPrompt(moduleNames, text) {
+  return `RETURN ONLY RAW JSON. No markdown. No \`\`\`json. No explanation.
 
 Required schema: {"modules":[{"name":"string","concepts":[{"name":"string","difficulty":1}],"assessmentDates":[]}]}
 
 Target modules: ${moduleNames.join(', ')}
 
 Material:
-${supplementText}`;
+${text}`;
+}
 
-  const retry = await model.generateContent(retryText);
-  const data = extractJSON(retry.response.text());
-  validateSupplement(data);
-  return data;
+async function parseModuleSupplement(moduleNames, supplementText) {
+  return askForJSON({
+    messages: [userMessage(supplementPrompt(moduleNames, supplementText))],
+    retryMessages: [userMessage(supplementRetryPrompt(moduleNames, supplementText))],
+    validate: validateSupplement,
+  });
 }
 
 function chatSetupSystemPrompt(course, existingPrefs) {
@@ -272,32 +253,18 @@ function validateChatResponse(data) {
   }
 }
 
+const CHAT_SETUP_REMINDER = `IMPORTANT: Respond ONLY with raw JSON matching exactly one of these shapes:\n{"message":"your reply","preferences":null}\n{"message":"summary","preferences":{"availableDays":[...],"dailyHours":2,"courseModes":{"id":"on-pace"}}}`;
+
 async function chatSetup(messages, course, existingPrefs) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error('chatSetup requires at least one message');
   }
-  const model = getModel({ systemInstruction: chatSetupSystemPrompt(course, existingPrefs) });
-
-  const history = messages.slice(0, -1).map((m) => ({
-    role: m.role,
-    parts: [{ text: m.content }],
-  }));
-  const lastContent = messages[messages.length - 1].content;
-
-  const first = await model.startChat({ history }).sendMessage(lastContent);
-  try {
-    const data = extractJSON(first.response.text());
-    validateChatResponse(data);
-    return data;
-  } catch (err) {
-    console.warn('First chat parse failed:', err.message, '— retrying');
-  }
-
-  const retryContent = `${lastContent}\n\nIMPORTANT: Respond ONLY with raw JSON matching exactly one of these shapes:\n{"message":"your reply","preferences":null}\n{"message":"summary","preferences":{"availableDays":[...],"dailyHours":2,"courseModes":{"id":"on-pace"}}}`;
-  const retry = await model.startChat({ history }).sendMessage(retryContent);
-  const data = extractJSON(retry.response.text());
-  validateChatResponse(data);
-  return data;
+  return askForJSON({
+    system: chatSetupSystemPrompt(course, existingPrefs),
+    messages,
+    retryMessages: withReminder(messages, CHAT_SETUP_REMINDER),
+    validate: validateChatResponse,
+  });
 }
 
 const VALID_ACTIONS = new Set(['none', 'reschedule', 'update_preferences']);
@@ -351,32 +318,18 @@ Rules:
 - Keep action "none" while still gathering info`;
 }
 
+const CHAT_RESCHEDULE_REMINDER = `IMPORTANT: Respond ONLY with raw JSON:\n{"message":"reply","action":"none","preferenceUpdates":null,"rescheduleFromDate":null}`;
+
 async function chatReschedule(messages, preferences, scheduleSummary) {
   if (!Array.isArray(messages) || messages.length === 0) {
     throw new Error('chatReschedule requires at least one message');
   }
-  const model = getModel({ systemInstruction: chatRescheduleSystemPrompt(preferences, scheduleSummary) });
-
-  const history = messages.slice(0, -1).map((m) => ({
-    role: m.role,
-    parts: [{ text: m.content }],
-  }));
-  const lastContent = messages[messages.length - 1].content;
-
-  const first = await model.startChat({ history }).sendMessage(lastContent);
-  try {
-    const data = extractJSON(first.response.text());
-    validateRescheduleResponse(data);
-    return data;
-  } catch (err) {
-    console.warn('First reschedule chat parse failed:', err.message, '— retrying');
-  }
-
-  const retryContent = `${lastContent}\n\nIMPORTANT: Respond ONLY with raw JSON:\n{"message":"reply","action":"none","preferenceUpdates":null,"rescheduleFromDate":null}`;
-  const retry = await model.startChat({ history }).sendMessage(retryContent);
-  const data = extractJSON(retry.response.text());
-  validateRescheduleResponse(data);
-  return data;
+  return askForJSON({
+    system: chatRescheduleSystemPrompt(preferences, scheduleSummary),
+    messages,
+    retryMessages: withReminder(messages, CHAT_RESCHEDULE_REMINDER),
+    validate: validateRescheduleResponse,
+  });
 }
 
 module.exports = { parseSyllabus, parseModuleSupplement, chatSetup, chatReschedule };

@@ -44,7 +44,8 @@ concepts — the frontend uses this to decide whether to route to the
 supplement-upload flow.
 
 **Errors:** `400` if neither a file nor `syllabusText` is provided, or the
-text is empty. `500` if Gemini parsing or the file write fails.
+text is empty. Provider errors use the statuses under
+[AI provider errors](#ai-provider-errors); `500` if the file write fails.
 
 ---
 
@@ -113,7 +114,7 @@ rescheduler, disambiguated by `mode`.
 ```json
 { "message": "Which days are you free to study?", "preferences": null }
 ```
-Once Gemini has collected all required inputs, `preferences` is non-null:
+Once the model has collected all required inputs, `preferences` is non-null:
 ```json
 {
   "message": "You're set — Mon/Wed/Fri, 2 hrs/day, on-pace for CS 101.",
@@ -149,9 +150,10 @@ writes it atomically.
 `diff` is only present when the schedule was actually regenerated.
 
 **Errors:** `400` if `messages` is missing/empty/malformed, or (reschedule
-mode only) if no `preferences.json` exists yet. `500` — generic
-`{ "error": "Chat failed." }` (Gemini/validation errors are not leaked to
-the client; check server logs).
+mode only) if no `preferences.json` exists yet. Provider errors
+use the statuses under [AI provider errors](#ai-provider-errors). `500` —
+generic `{ "error": "Chat failed." }` for anything unexpected; check the server
+logs.
 
 > Concurrent `POST /chat` calls can race on the read-modify-write of the
 > schedule/preferences files. Acceptable for a local single-user app.
@@ -246,3 +248,63 @@ Deletes a course and keeps everything else consistent:
 
 **Errors:** `400` if `id` contains `/`, `\`, or `..` (path traversal guard).
 `404` if the course doesn't exist.
+
+---
+
+## Settings — `backend/src/routes/settings.js`
+
+API keys are never returned; `hasKey` says whether one is available.
+
+### `GET /settings`
+**Response `200`:**
+```json
+{
+  "provider": "ollama",
+  "ready": true,
+  "providers": [
+    {
+      "id": "ollama",
+      "label": "Local (Ollama)",
+      "keyMode": "none",
+      "hasKey": false,
+      "urlEditable": true,
+      "baseUrl": "http://localhost:11434",
+      "model": "some-model"
+    }
+  ]
+}
+```
+`providers` lists all seven. `keyMode` is `required`, `optional` or `none`.
+`ready` means the active provider has the key, URL and model it needs; it doesn't
+contact the provider.
+
+### `PUT /settings`
+Saves one provider's values and makes it the active provider.
+
+**Request:** `{ "provider": "ollama", "apiKey": "…", "baseUrl": "…", "model": "…" }`.
+Omitted fields and a blank `apiKey` keep their saved values. Changing `baseUrl`
+to another host removes the saved key.
+
+**Response:** same as `GET /settings`. `400` if the provider is unknown, a
+required value is missing or the URL is invalid; nothing is saved.
+
+### `POST /settings/models`
+Lists a provider's models using unsaved form values, so it also works as a
+connection test. Saves nothing.
+
+**Request:** `{ "provider": "ollama", "apiKey": "…", "baseUrl": "…" }`.
+
+**Response `200`:** `{ "models": ["a", "b"] }`
+
+---
+
+## AI provider errors
+
+`/upload`, `/upload/supplement`, `/chat` and `/settings/models` return these with
+a message that is safe to show:
+
+| Status | Meaning |
+|---|---|
+| `400` | Settings problem (key, URL or model), or the text is too long |
+| `429` | The provider's rate limit was reached |
+| `502` | The provider can't be reached, failed, or gave an unusable answer |

@@ -8,7 +8,7 @@ from `docs/` only when relevant to the current task.
 ## What this project is
 
 StudyOS is a personal, local-only study planner. You upload a course
-syllabus (PDF or pasted text), Gemini extracts modules and concepts, and the
+syllabus (PDF or pasted text), an AI model extracts modules and concepts, and the
 app generates a day-by-day study schedule for the semester — weighted by
 concept difficulty and proximity to quizzes/exams. You track daily progress,
 view the plan as a list or calendar, and reschedule through a chatbot when
@@ -25,7 +25,7 @@ well-structured — it will be read by others on GitHub.**
 |---|---|
 | Frontend | Vite 5 + React 18 (plain JS/JSX), single-file CSS (`frontend/src/index.css`) |
 | Backend | Node.js 20 + Express 4 |
-| AI | Google Gemini (`@google/generative-ai`, model `gemini-2.5-flash`) |
+| AI | User's choice: Gemini (default), OpenAI, Anthropic, Mistral, Ollama, LM Studio, OpenAI-compatible |
 | Storage | Local JSON files under `backend/data/` — no database |
 | Auth | None — personal, local, single-user tool |
 | Tests | Jest + Supertest (backend), Vitest (frontend) |
@@ -64,9 +64,10 @@ studyos/
         ├── index.js
         ├── routes/
         ├── services/
-        │   ├── gemini.js    # all Gemini calls live here
+        │   ├── ai.js        # prompts + validation for every AI feature
+        │   ├── providers/   # catalog.js (provider data) + one adapter per API style
         │   └── scheduler.js
-        ├── lib/paths.js
+        ├── lib/             # paths.js, settings.js
         └── __tests__/
 ```
 
@@ -77,8 +78,10 @@ studyos/
 - No TypeScript. Plain JSX, matching the surrounding style exactly.
 - All frontend HTTP calls use `API_BASE` from `frontend/src/lib/api.js`.
   Never hardcode the backend URL in a component.
-- All Gemini calls live in `backend/src/services/gemini.js`. No other file
-  imports `@google/generative-ai`.
+- AI features go through `backend/src/services/ai.js`, which calls
+  `services/providers`. Only `providers/gemini.js` and `providers/anthropic.js`
+  import a provider SDK. No provider-specific code in routes or `ai.js`.
+- API keys never appear in responses, errors or logs.
 - Backend data-file paths go through `backend/src/lib/paths.js` (`dataDir`,
   `prefsFilePath`, `schedulePath`, `coursesDir`). Don't build `data/` paths
   by hand elsewhere.
@@ -100,8 +103,8 @@ cd backend && npm install && npm run dev
 cd frontend && npm install && npm run dev
 ```
 
-Or via Docker: `cp .env.example .env`, set `GEMINI_API_KEY`, then
-`docker compose up --build` (see `README.md`).
+Or via Docker: `cp .env.example .env`, then
+`docker compose up --build`, then choose an AI provider in Settings (see `README.md`).
 
 ---
 
