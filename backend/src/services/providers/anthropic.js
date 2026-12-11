@@ -1,7 +1,6 @@
 // Adapter for Anthropic's Claude models. The only file that imports the SDK.
 const Anthropic = require('@anthropic-ai/sdk');
-const { ProviderError } = require('./errors');
-const { providerHttpError, cutOff } = require('./http');
+const { providerHttpError, offline, declined, cutOff } = require('./http');
 const { toAssistantRoles } = require('./messages');
 
 const MAX_OUTPUT_TOKENS = 32000;
@@ -13,9 +12,7 @@ function createClient({ apiKey, baseUrl }) {
 }
 
 function toProviderError(config, err) {
-  if (err instanceof Anthropic.APIConnectionError) {
-    return new ProviderError(`Can't reach ${config.label}. Check your internet connection.`);
-  }
+  if (err instanceof Anthropic.APIConnectionError) return offline(config);
   if (err instanceof Anthropic.APIError) {
     return providerHttpError(config, err.status, err.apiMessage);
   }
@@ -39,9 +36,7 @@ async function requestMessage(config, system, messages) {
 
 async function generate({ config, system, messages }) {
   const message = await requestMessage(config, system, messages);
-  if (message.stop_reason === 'refusal') {
-    throw new ProviderError(`${config.label}'s model declined this request. Try another model.`);
-  }
+  if (message.stop_reason === 'refusal') throw declined(config);
   if (message.stop_reason === 'max_tokens') throw cutOff(config);
   return message.content.map((block) => (block.type === 'text' ? block.text : '')).join('');
 }

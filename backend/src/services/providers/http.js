@@ -6,6 +6,14 @@ function unreachable(config) {
   return new ProviderError(`Can't reach ${config.label} at ${config.baseUrl}. Is it running?`);
 }
 
+function offline(config) {
+  return new ProviderError(`Can't reach ${config.label}. Check your internet connection.`);
+}
+
+function declined(config) {
+  return new ProviderError(`${config.label}'s model declined this request. Try another model.`);
+}
+
 function cutOff(config) {
   return new ProviderError(
     `${config.label}'s answer was cut off. Try a shorter text or another model.`
@@ -22,7 +30,8 @@ function safeDetail(config, detail) {
 // `status` is undefined for errors reported after a response started.
 function providerHttpError(config, status, detail) {
   const { label, model } = config;
-  if (status === 401 || status === 403) {
+  // Gemini reports a bad key as a plain 400.
+  if (status === 401 || status === 403 || /^API key not valid/.test(detail)) {
     return new ProviderError(`${label} rejected the API key. Check it in Settings.`, 400);
   }
   if (status === 404 && !model) {
@@ -121,5 +130,7 @@ module.exports = {
   requestModelList,
   providerHttpError,
   notAnAnswer,
+  offline,
+  declined,
   cutOff,
 };

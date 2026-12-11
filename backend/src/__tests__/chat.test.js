@@ -5,10 +5,11 @@ const path = require('path');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studyos-chat-test-'));
 process.env.DATA_DIR = tmpDir;
 
-jest.mock('../services/gemini');
+jest.mock('../services/ai');
 
-const { chatSetup, chatReschedule } = require('../services/gemini');
+const { chatSetup, chatReschedule } = require('../services/ai');
 const request = require('supertest');
+const { ProviderError } = require('../services/providers/errors');
 const express = require('express');
 const chatRouter = require('../routes/chat');
 const prefsRouter = require('../routes/preferences');
@@ -425,5 +426,30 @@ describe('POST /chat with mode=reschedule', () => {
     for (const dateStr of Object.keys(newSchedule)) {
       expect(dateStr >= todayStr).toBe(true);
     }
+  });
+});
+
+describe('POST /chat — AI failures', () => {
+  const body = { messages: [{ role: 'user', content: 'Hello' }] };
+
+  beforeEach(() => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('passes a provider error on to the user', async () => {
+    chatSetup.mockRejectedValueOnce(new ProviderError("Can't reach LM Studio.", 502));
+    const res = await request(app).post('/chat').send(body);
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual({ error: "Can't reach LM Studio." });
+  });
+
+  it('hides unexpected errors', async () => {
+    chatSetup.mockRejectedValueOnce(new Error('internal detail'));
+    const res = await request(app).post('/chat').send(body);
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'Chat failed.' });
   });
 });

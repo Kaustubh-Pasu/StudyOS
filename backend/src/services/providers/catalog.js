@@ -14,7 +14,7 @@ const PROVIDERS = [
     adapter: 'gemini',
     keyMode: 'required',
     urlEditable: false,
-    baseUrl: '',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.5-flash',
     env: { apiKey: 'GEMINI_API_KEY', model: 'GEMINI_MODEL' },
   },
