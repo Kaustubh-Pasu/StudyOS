@@ -128,6 +128,11 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
   const serverChanged =
     provider?.urlEditable && originOf(form.baseUrl) !== originOf(provider.baseUrl);
   const keepsSavedKey = Boolean(provider?.hasKey && !serverChanged);
+  const errorMessage = error && (
+    <p className="error" role="alert">
+      {error}
+    </p>
+  );
 
   return (
     <div className="card settings-card">
@@ -232,15 +237,12 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
           >
             {busy === 'save' ? 'Saving…' : 'Save'}
           </button>
+          {errorMessage}
+          {saved && <p className="success">Settings saved.</p>}
         </form>
       )}
 
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {saved && <p className="success">Settings saved.</p>}
+      {!provider && errorMessage}
     </div>
   );
 }
