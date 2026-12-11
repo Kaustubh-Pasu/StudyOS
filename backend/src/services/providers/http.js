@@ -1,0 +1,131 @@
+const { ProviderError } = require('./errors');
+
+const MAX_DETAIL_LENGTH = 200;
+
+function unreachable(config) {
+  return new ProviderError(`Can't reach ${config.label} at ${config.baseUrl}. Is it running?`);
+}
+
+function cutOff(config) {
+  return new ProviderError(
+    `${config.label}'s answer was cut off. Try a shorter text or another model.`
+  );
+}
+
+// Provider messages sometimes echo the key back, so it is removed first.
+function safeDetail(config, detail) {
+  if (typeof detail !== 'string') return '';
+  const redacted = config.apiKey ? detail.replaceAll(config.apiKey, '[key]') : detail;
+  return redacted.trim().slice(0, MAX_DETAIL_LENGTH);
+}
+
+function providerHttpError(config, status, detail) {
+  const { label, model } = config;
+  if (status === 401 || status === 403) {
+    return new ProviderError(`${label} rejected the API key. Check it in Settings.`, 400);
+  }
+  if (status === 404 && !model) {
+    return new ProviderError(
+      `${label} has no API at ${config.baseUrl}. Check the server URL in Settings.`,
+      400
+    );
+  }
+  if (status === 404) {
+    return new ProviderError(
+      `${label} couldn't find the model "${model}". Check the model and server URL in Settings.`,
+      400
+    );
+  }
+  if (status === 429) {
+    return new ProviderError(`${label}'s rate limit was reached. Try again shortly.`, 429);
+  }
+  const reason = status < 500 ? safeDetail(config, detail) : '';
+  return new ProviderError(
+    `${label} returned an error (${status})${reason ? `: ${reason}` : '.'}`
+  );
+}
+
+function errorDetail(body) {
+  return typeof body?.error === 'string' ? body.error : body?.error?.message;
+}
+
+// An error reported inside a response that started successfully.
+function streamError(config, body) {
+  const reason = safeDetail(config, errorDetail(body));
+  return new ProviderError(`${config.label} returned an error${reason ? `: ${reason}` : '.'}`);
+}
+
+async function request(config, path, { method = 'GET', headers = {}, body } = {}) {
+  let response;
+  try {
+    response = await fetch(config.baseUrl + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json', ...headers } : headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw unreachable(config);
+  }
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    throw providerHttpError(config, response.status, errorDetail(errorBody));
+  }
+  return response;
+}
+
+// Yields complete lines, however the network happened to split the bytes.
+async function* readLines(config, response) {
+  const decoder = new TextDecoder();
+  let buffered = '';
+  try {
+    for await (const chunk of response.body) {
+      buffered += decoder.decode(chunk, { stream: true });
+      const lines = buffered.split('\n');
+      buffered = lines.pop();
+      for (const line of lines) yield line.trim();
+    }
+  } catch {
+    throw unreachable(config);
+  }
+  buffered += decoder.decode();
+  if (buffered.trim()) yield buffered.trim();
+}
+
+function notAnAnswer(config, expected) {
+  return new ProviderError(
+    `${config.label} didn't return ${expected}. Check the server URL in Settings.`
+  );
+}
+
+// Parses one JSON message out of a streamed chat answer.
+function parseChatEvent(config, json) {
+  let event;
+  try {
+    event = JSON.parse(json);
+  } catch {
+    throw notAnAnswer(config, 'a chat answer');
+  }
+  if (event.error) throw streamError(config, event);
+  return event;
+}
+
+// `pickNames` turns the provider's response body into an array of model names.
+async function requestModelList(config, path, headers, pickNames) {
+  // Without a model, a 404 is reported as a wrong URL rather than a wrong model.
+  const response = await request({ ...config, model: '' }, path, { headers });
+  try {
+    return pickNames(await response.json());
+  } catch {
+    throw notAnAnswer(config, 'a model list');
+  }
+}
+
+module.exports = {
+  request,
+  readLines,
+  parseChatEvent,
+  requestModelList,
+  providerHttpError,
+  notAnAnswer,
+  cutOff,
+};
