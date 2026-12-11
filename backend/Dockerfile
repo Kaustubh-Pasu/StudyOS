@@ -5,4 +5,5 @@ RUN npm ci --only=production
 COPY src ./src
 EXPOSE 3001
 ENV NODE_ENV=production
+ENV HOST=0.0.0.0
 CMD ["node", "src/index.js"]

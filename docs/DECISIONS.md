@@ -9,14 +9,15 @@ unless explicitly asked to reconsider. The product spec is `brd.md`.
 ## Locked decisions
 
 **Backend is Node.js + Express.**
-One language across the stack (JS front and back), tiny surface area, and the
-Gemini JS SDK is first-class. Don't reach for FastAPI/Django/Nest.
+One language across the stack (JS front and back) and a tiny surface area. Don't reach for FastAPI/Django/Nest.
 
-**AI is the Google Gemini API (`gemini-2.5-flash`).**
-All model calls live in `backend/src/services/gemini.js` — no other file imports
-`@google/generative-ai`. Add a new function there if you need a new AI feature.
-The model name is read from `GEMINI_MODEL` (default `gemini-2.5-flash`); never
-hardcode it elsewhere.
+**The user chooses the AI provider.**
+Prompts, validation and retries live in `backend/src/services/ai.js`. It calls
+`services/providers`, which picks an adapter from the saved settings. One adapter
+covers every OpenAI-style API (OpenAI, Mistral, LM Studio, custom servers);
+Anthropic, Gemini and Ollama have their own. Providers are described as data in
+`providers/catalog.js`. Only Gemini has a default model (`gemini-2.5-flash`);
+for the rest the user picks from the provider's live list.
 
 **Storage is local JSON files under `backend/data/`.**
 `courses/<id>.json`, `preferences.json`, `schedule.json`. This is a personal,
@@ -40,7 +41,7 @@ by assessment proximity, then module order, then difficulty. The LLM is used for
 the *fuzzy* parts (parsing messy syllabi, scoring concept difficulty, and
 understanding chat intent) — but the day-by-day plan is deterministic so it's
 reliable, unit-testable, free to regenerate, and reproducible. Keep scheduling
-logic out of Gemini.
+logic out of the AI model.
 
 **Regeneration preserves completed work.**
 `generateSchedule` takes an optional `prevSchedule`; concepts already marked
@@ -49,15 +50,22 @@ lays tasks on past dates.
 
 **Deployment is Docker Compose.**
 A Node image for the backend and an nginx image serving the built frontend.
-The only required secret is `GEMINI_API_KEY`.
+No secret is required: the AI provider can be chosen in Settings.
 
 ---
 
 ## Why these choices
 
-- **Gemini over other providers** — generous free tier for a personal tool, and
-  strong at coercing dirty syllabus text into strict JSON (with a retry prompt as
-  a backstop). Swapping providers would only touch `services/gemini.js`.
+- **Small adapters over a multi-provider library** — the app only sends text and
+  reads JSON back, so a library such as the Vercel AI SDK would add many packages
+  for little gain. An official SDK per provider would mean near-identical files.
+- **No `openai` package** — current versions need Node 22 and the project runs on
+  Node 20. The API is one streamed request. `undici` is used for it because
+  Node's built-in `fetch` gives up after 5 minutes, too soon for slow local models.
+- **Ollama's own API, not its OpenAI-style one** — only the native API can set the
+  context size, and without it long syllabi are cut off with no warning.
+- **The backend listens on this computer only** — there is no login, so anyone on
+  the same network could otherwise read data or change the AI provider.
 - **Local JSON over a database** — zero setup for someone cloning the repo, and
   the data model (a handful of documents keyed by date/id) doesn't need
   relational queries. Atomic writes cover the only real integrity risk.

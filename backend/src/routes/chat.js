@@ -1,7 +1,8 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
-const { chatSetup, chatReschedule } = require('../services/gemini');
+const { chatSetup, chatReschedule } = require('../services/ai');
+const { ProviderError } = require('../services/providers/errors');
 const { generateSchedule } = require('../services/scheduler');
 const { prefsFilePath, schedulePath, coursesDir } = require('../lib/paths');
 
@@ -127,23 +128,26 @@ router.post('/', async (req, res) => {
     const prefsPath = prefsFilePath();
     const existingPrefs = fs.existsSync(prefsPath) ? readPrefs(prefsPath) : null;
 
-    const geminiResult = await chatSetup(messages, course || null, existingPrefs);
+    const setupResult = await chatSetup(messages, course || null, existingPrefs);
 
-    if (geminiResult.preferences) {
+    if (setupResult.preferences) {
       const mergedCourseModes = existingPrefs?.courseModes
-        ? { ...existingPrefs.courseModes, ...geminiResult.preferences.courseModes }
-        : geminiResult.preferences.courseModes;
+        ? { ...existingPrefs.courseModes, ...setupResult.preferences.courseModes }
+        : setupResult.preferences.courseModes;
 
-      const toWrite = { ...geminiResult.preferences, courseModes: mergedCourseModes };
+      const toWrite = { ...setupResult.preferences, courseModes: mergedCourseModes };
 
       const tmpPath = prefsPath + '.tmp';
       fs.writeFileSync(tmpPath, JSON.stringify(toWrite, null, 2));
       fs.renameSync(tmpPath, prefsPath);
     }
 
-    res.json(geminiResult);
+    res.json(setupResult);
   } catch (err) {
     console.error('Chat error:', err);
+    if (err instanceof ProviderError) {
+      return res.status(err.status).json({ error: err.message });
+    }
     res.status(500).json({ error: 'Chat failed.' });
   }
 });

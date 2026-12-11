@@ -6,11 +6,12 @@ const path = require('path');
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studyos-test-'));
 process.env.DATA_DIR = tmpDir;
 
-jest.mock('../services/gemini');
+jest.mock('../services/ai');
 
 const request = require('supertest');
+const { ProviderError } = require('../services/providers/errors');
 const express = require('express');
-const { parseSyllabus, parseModuleSupplement } = require('../services/gemini');
+const { parseSyllabus, parseModuleSupplement } = require('../services/ai');
 const uploadRouter = require('../routes/upload');
 
 const app = express();
@@ -170,5 +171,16 @@ describe('POST /upload/supplement', () => {
       .field('syllabusText', 'some content');
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe('POST /upload — AI failures', () => {
+  it('passes a provider error on to the user', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    parseSyllabus.mockRejectedValueOnce(new ProviderError('Slow down.', 429));
+    const res = await request(app).post('/upload').field('syllabusText', 'text');
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({ error: 'Slow down.' });
+    jest.restoreAllMocks();
   });
 });

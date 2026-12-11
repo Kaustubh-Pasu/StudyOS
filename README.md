@@ -3,17 +3,19 @@
 StudyOS turns a course syllabus into a day-by-day study plan — it tells you
 exactly what to study today, not just what's due and when.
 
-It's a personal tool: upload a syllabus, and Gemini extracts every module
-and concept, weights them by difficulty and how close they are to a quiz or
-exam, and StudyOS lays them out across the days you're actually free to
-study. No accounts, no cloud database — everything runs locally and your
-data lives in plain JSON files next to the backend code.
+It's a personal tool: upload a syllabus, and the AI model you choose, hosted or
+local, extracts every module and concept. StudyOS weights them by difficulty
+and how close they are to a quiz or exam, and lays them out across the days
+you're actually free to study. No accounts, no cloud database — your data lives
+in plain JSON files next to the backend code.
 
 ---
 
 ## Features
 
-- **Syllabus upload & parsing** — PDF or pasted text, per course. Gemini
+- **Bring your own AI** — Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio
+  or any OpenAI-compatible server.
+- **Syllabus upload & parsing** — PDF or pasted text, per course. The AI
   returns structured modules, concepts, difficulty scores, and assessment
   dates.
 - **Ambiguous-syllabus supplement** — if a module comes back with no
@@ -42,7 +44,7 @@ data lives in plain JSON files next to the backend code.
 |---|---|
 | Frontend | Vite 5 + React 18 (plain JS/JSX), single-file CSS (`frontend/src/index.css`) |
 | Backend | Node.js 20 + Express 4 |
-| AI | Google Gemini (`@google/generative-ai`, model `gemini-2.5-flash`) |
+| AI | Your choice of provider — see [AI providers](#ai-providers) |
 | Storage | Local JSON files under `backend/data/` — no database |
 | Auth | None — personal, local, single-user tool |
 | Tests | Jest + Supertest (backend), Vitest (frontend) |
@@ -55,7 +57,7 @@ data lives in plain JSON files next to the backend code.
 
 ```bash
 cp .env.example .env
-# edit .env and set GEMINI_API_KEY
+# optional: edit .env to set a provider, or choose one later in Settings
 
 docker compose up --build
 ```
@@ -64,6 +66,38 @@ Open **http://localhost:3000**. The frontend container serves on port 80
 internally (mapped to host `3000`); the backend listens on `3001` (mapped
 1:1) and the frontend is built to call it at `http://localhost:3001` — see
 `docker-compose.yml`.
+
+---
+
+## AI providers
+
+Pick a provider in **Settings**, or set it in `.env`. You only need one.
+
+| Provider | What you need | `.env` |
+|---|---|---|
+| Google Gemini (default) | [API key](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` |
+| OpenAI | [API key](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` |
+| Anthropic | [API key](https://platform.claude.com/settings/keys) | `ANTHROPIC_API_KEY` |
+| Mistral | [API key](https://console.mistral.ai/api-keys) | `MISTRAL_API_KEY` |
+| Local (Ollama) | [Ollama](https://ollama.com) running, with a model pulled | `OLLAMA_BASE_URL` |
+| LM Studio | [LM Studio](https://lmstudio.ai) with its local server started | `LMSTUDIO_BASE_URL` |
+| OpenAI-compatible | The URL of any server with an OpenAI-style chat API | `OPENAI_COMPATIBLE_BASE_URL`, `OPENAI_COMPATIBLE_API_KEY` |
+
+In Settings, **Load models** lists what the provider offers and checks that the
+connection works. In `.env`, set `AI_PROVIDER` and `AI_MODEL`.
+
+- **Privacy:** hosted providers receive your syllabus text and chat messages.
+  Ollama and LM Studio keep them on your own computer.
+- **Local model quality:** reading a syllabus means returning a lot of
+  structured JSON. Very small models often get this wrong.
+- **LM Studio:** load the model with a context length large enough for your
+  syllabus. StudyOS can't set this for you.
+- **Docker:** Ollama and LM Studio are reached at `host.docker.internal`. On
+  Linux they must also listen beyond `127.0.0.1`, e.g. `OLLAMA_HOST=0.0.0.0`.
+
+**Adding a provider:** if it has an OpenAI-style chat API, add one entry to
+`backend/src/services/providers/catalog.js`. Otherwise, add an adapter next to
+it with `generate` and `listModels`.
 
 ---
 
@@ -100,9 +134,8 @@ backend serve the built React frontend. The whole app therefore runs on a
 single local origin: no CORS, and nothing exposed to the network (the
 bundled backend binds `127.0.0.1` only).
 
-Because a shipped app has no `.env`, you enter your Gemini API key once in
-the app's **Settings** screen; it's saved in that data directory and read
-per request.
+Because a shipped app has no `.env`, you choose an AI provider in the app's
+**Settings** screen; it's saved in that data directory and read per request.
 
 ```bash
 cd desktop
@@ -118,21 +151,24 @@ the first launch needs a right-click → **Open** to get past Gatekeeper.
 
 ---
 
-## Required environment variables
+## Environment variables
 
-| Variable | Required | Description |
-|---|---|---|
-| `GEMINI_API_KEY` | Yes | Your Google Gemini API key. |
-| `GEMINI_MODEL` | No | Overrides the default model (`gemini-2.5-flash`). |
-| `DATA_DIR` | No | Overrides where JSON data is stored (defaults to `backend/data`; set to `/app/data` in Docker). |
-| `PORT` | No | Backend port (defaults to `3001`). |
-| `HOST` | No | Interface the backend binds to (defaults to all interfaces; the desktop app sets `127.0.0.1` for loopback-only). |
-| `FRONTEND_DIST` | No | If set, the backend also serves this built frontend directory (used by the desktop app for same-origin serving). |
-| `FRONTEND_URL` | No | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
-| `VITE_API_BASE` | No | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
+All optional. Values saved in Settings take priority over the AI ones.
 
-See `.env.example` for a template — `GEMINI_API_KEY` is the only secret
-StudyOS needs.
+| Variable | Description |
+|---|---|
+| `AI_PROVIDER` | `gemini` (default), `openai`, `anthropic`, `mistral`, `ollama`, `lmstudio` or `openai-compatible`. |
+| `AI_MODEL` | Model for `AI_PROVIDER`. Only Gemini has a default (`gemini-2.5-flash`). |
+| `GEMINI_MODEL` | Gemini model, used when `AI_MODEL` doesn't apply. |
+| Provider keys and URLs | See [AI providers](#ai-providers). |
+| `DATA_DIR` | Overrides where JSON data is stored (defaults to `backend/data`; set to `/app/data` in Docker). |
+| `PORT` | Backend port (defaults to `3001`). |
+| `HOST` | Interface the backend listens on. Defaults to `127.0.0.1`, so only this computer can connect; the Docker image sets `0.0.0.0`. There is no login, so be careful about opening it up. |
+| `FRONTEND_DIST` | If set, the backend also serves this built frontend directory (used by the desktop app for same-origin serving). |
+| `FRONTEND_URL` | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
+| `VITE_API_BASE` | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
+
+See `.env.example` for a template.
 
 ---
 
@@ -155,6 +191,7 @@ backend/data/
 ├── courses/
 │   └── <courseId>.json    # one file per course: modules, concepts, assessment dates
 ├── preferences.json        # available days, daily hours, per-course study mode
+├── settings.json           # AI provider, models and API keys (stored as plain text)
 └── schedule.json           # the generated schedule, keyed by date
 ```
 
@@ -171,9 +208,10 @@ studyos/
 │   │   ├── index.js              # Express app + route mounting
 │   │   ├── routes/                # upload, chat, preferences, schedule, courses, settings
 │   │   ├── services/
-│   │   │   ├── gemini.js          # all Gemini calls live here
+│   │   │   ├── ai.js              # prompts and checks for every AI feature
+│   │   │   ├── providers/         # one adapter per kind of AI provider
 │   │   │   └── scheduler.js       # pure scheduling logic
-│   │   ├── lib/paths.js           # data directory / file path helpers
+│   │   ├── lib/                   # paths.js (file paths), settings.js (AI settings)
 │   │   └── __tests__/             # Jest + Supertest
 │   └── Dockerfile
 ├── frontend/
@@ -205,7 +243,7 @@ studyos/
 - [`dev-flow.md`](dev-flow.md) — feature-by-feature build order
 - [`docs/API.md`](docs/API.md) — backend routes
 - [`docs/DATABASE.md`](docs/DATABASE.md) — the local JSON data model
-- [`docs/AI_PROMPTS.md`](docs/AI_PROMPTS.md) — the Gemini prompts
+- [`docs/AI_PROMPTS.md`](docs/AI_PROMPTS.md) — the AI prompts and provider adapters
 - [`docs/FRONTEND.md`](docs/FRONTEND.md) — component map and view flow
 - [`CLAUDE.md`](CLAUDE.md) — conventions for AI-assisted development
 

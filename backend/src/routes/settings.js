@@ -1,63 +1,106 @@
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
-const { settingsFilePath } = require('../lib/paths');
+const { PROVIDERS, getProvider } = require('../services/providers/catalog');
+const { ProviderError } = require('../services/providers/errors');
+const { listModels, missingFieldError } = require('../services/providers');
+const {
+  readSettings,
+  writeSettings,
+  activeProviderId,
+  resolveConfig,
+  missingField,
+} = require('../lib/settings');
 
 const router = express.Router();
 
-function readSettings() {
-  try {
-    return JSON.parse(fs.readFileSync(settingsFilePath(), 'utf8'));
-  } catch {
-    return {};
+const FIELDS = ['apiKey', 'baseUrl', 'model'];
+
+// What the Settings screen needs to know. Reports whether a key exists, never
+// the key itself.
+function describeSettings() {
+  const settings = readSettings();
+  const activeId = activeProviderId(settings);
+  const configs = PROVIDERS.map(({ id }) => resolveConfig(id, {}, settings));
+  return {
+    provider: activeId,
+    ready: missingField(configs.find((c) => c.id === activeId)) === null,
+    providers: configs.map(({ id, label, apiKey, baseUrl, model }) => {
+      const { keyMode, urlEditable } = getProvider(id);
+      return { id, label, keyMode, hasKey: Boolean(apiKey), urlEditable, baseUrl, model };
+    }),
+  };
+}
+
+function parseForm(body) {
+  const { provider, ...rest } = body || {};
+  if (!getProvider(provider)) throw new ProviderError('Unknown AI provider.', 400);
+  const values = {};
+  for (const field of FIELDS) {
+    if (rest[field] === undefined) continue;
+    if (typeof rest[field] !== 'string') {
+      throw new ProviderError(`${field} must be a string.`, 400);
+    }
+    values[field] = rest[field].trim();
   }
+  return { id: provider, values };
 }
 
-function writeSettingsAtomic(settings) {
-  const p = settingsFilePath();
-  fs.mkdirSync(path.dirname(p), { recursive: true });
-  const tmpPath = p + '.tmp';
-  fs.writeFileSync(tmpPath, JSON.stringify(settings, null, 2));
-  fs.renameSync(tmpPath, p);
+// The values to store for a provider. Only what the user chose is stored, so a
+// later change to a default or environment variable still takes effect. The
+// exception is a key's server URL, which must stay with the key.
+function valuesToStore(id, saved = {}, values, config) {
+  const { urlEditable } = getProvider(id);
+  const stored = { ...saved, ...values };
+  // A blank key means "keep the saved one", unless it belongs to another server.
+  if (!values.apiKey) stored.apiKey = config.apiKey === saved.apiKey ? saved.apiKey : '';
+
+  const defaults = resolveConfig(id, { baseUrl: '', model: '' });
+  const keepUrl = urlEditable && (stored.apiKey || config.baseUrl !== defaults.baseUrl);
+  stored.baseUrl = keepUrl ? config.baseUrl : '';
+  if (stored.model === defaults.model) stored.model = '';
+  return Object.fromEntries(Object.entries(stored).filter(([, value]) => value));
 }
 
-// GET /settings — whether a Gemini key is configured and the model override.
-// Never returns the raw key.
-router.get('/', (req, res) => {
+function sendError(res, err, fallback) {
+  if (err instanceof ProviderError) {
+    return res.status(err.status).json({ error: err.message });
+  }
+  console.error('Settings error:', err);
+  return res.status(500).json({ error: fallback });
+}
+
+// GET /settings — the active provider and each provider's saved values.
+router.get('/', (_req, res) => {
   try {
-    const settings = readSettings();
-    res.json({
-      hasGeminiKey: Boolean(settings.geminiApiKey && settings.geminiApiKey.trim()),
-      model: settings.model || null,
-    });
+    res.json(describeSettings());
   } catch (err) {
-    console.error('GET /settings error:', err);
-    res.status(500).json({ error: 'Failed to read settings.' });
+    sendError(res, err, 'Failed to read settings.');
   }
 });
 
-// PUT /settings — save the Gemini API key (required) and an optional model
-// override. Merges into existing settings rather than overwriting them.
+// PUT /settings — save one provider's values and make it the active provider.
 router.put('/', (req, res) => {
   try {
-    const { geminiApiKey, model } = req.body;
-
-    if (typeof geminiApiKey !== 'string' || !geminiApiKey.trim()) {
-      return res.status(400).json({ error: 'geminiApiKey is required.' });
-    }
-
+    const { id, values } = parseForm(req.body);
     const settings = readSettings();
-    settings.geminiApiKey = geminiApiKey.trim();
-    if (typeof model === 'string' && model.trim()) {
-      settings.model = model.trim();
-    }
+    const config = resolveConfig(id, values, settings);
+    const missing = missingField(config);
+    if (missing) throw missingFieldError(config, missing);
 
-    writeSettingsAtomic(settings);
-
-    res.json({ hasGeminiKey: true, model: settings.model || null });
+    const stored = valuesToStore(id, settings.providers[id], values, config);
+    writeSettings({ provider: id, providers: { ...settings.providers, [id]: stored } });
+    res.json(describeSettings());
   } catch (err) {
-    console.error('PUT /settings error:', err);
-    res.status(500).json({ error: 'Failed to save settings.' });
+    sendError(res, err, 'Failed to save settings.');
+  }
+});
+
+// POST /settings/models — list a provider's models using unsaved form values.
+router.post('/models', async (req, res) => {
+  try {
+    const { id, values } = parseForm(req.body);
+    res.json({ models: await listModels(id, values) });
+  } catch (err) {
+    sendError(res, err, 'Failed to load models.');
   }
 });
 

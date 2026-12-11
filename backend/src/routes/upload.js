@@ -3,7 +3,7 @@ const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
 const pdfParse = require('pdf-parse');
-const { parseSyllabus, parseModuleSupplement } = require('../services/gemini');
+const { parseSyllabus, parseModuleSupplement } = require('../services/ai');
 const { coursesDir, isValidCourseId } = require('../lib/paths');
 
 const router = express.Router();
@@ -23,7 +23,7 @@ function courseFilePath(courseId) {
   return path.join(dir, `${courseId}.json`);
 }
 
-// POST /upload — accept PDF or pasted text, call Gemini, write course JSON
+// POST /upload — accept PDF or pasted text, call the AI, write course JSON
 router.post('/', upload.single('syllabus'), async (req, res) => {
   try {
     const courseName = (req.body.courseName || 'Untitled Course').trim();
@@ -60,7 +60,7 @@ router.post('/', upload.single('syllabus'), async (req, res) => {
     res.json({ courseId, ...courseData, flaggedModules });
   } catch (err) {
     console.error('Upload error:', err);
-    res.status(500).json({ error: err.message || 'Failed to process syllabus.' });
+    res.status(err.status || 500).json({ error: err.message || 'Failed to process syllabus.' });
   }
 });
 
@@ -163,7 +163,7 @@ router.post('/supplement', upload.single('syllabus'), async (req, res) => {
     res.json({ courseId, ...courseData, flaggedModules });
   } catch (err) {
     console.error('Supplement error:', err);
-    res.status(500).json({ error: err.message || 'Failed to process supplement.' });
+    res.status(err.status || 500).json({ error: err.message || 'Failed to process supplement.' });
   }
 });
 

@@ -10,7 +10,7 @@
 //   4. Poll the backend's /health endpoint until it responds, then load the
 //      window against it.
 //
-// Nothing here talks to Gemini, the filesystem data, or business logic —
+// Nothing here talks to an AI provider, the filesystem data, or business logic —
 // that all lives in the untouched backend/frontend. This file only wires
 // process lifecycle.
 
