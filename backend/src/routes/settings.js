@@ -8,7 +8,6 @@ const {
   activeProviderId,
   resolveConfig,
   missingField,
-  normalizeBaseUrl,
 } = require('../lib/settings');
 
 const router = express.Router();
@@ -46,15 +45,17 @@ function parseForm(body) {
 }
 
 // The values to store for a provider. Only what the user chose is stored, so a
-// later change to a default or environment variable still takes effect.
+// later change to a default or environment variable still takes effect. The
+// exception is a key's server URL, which must stay with the key.
 function valuesToStore(id, saved = {}, values, config) {
+  const { urlEditable } = getProvider(id);
   const stored = { ...saved, ...values };
-  if (stored.baseUrl) stored.baseUrl = normalizeBaseUrl(stored.baseUrl);
   // A blank key means "keep the saved one", unless it belongs to another server.
   if (!values.apiKey) stored.apiKey = config.apiKey === saved.apiKey ? saved.apiKey : '';
 
   const defaults = resolveConfig(id, { baseUrl: '', model: '' });
-  if (stored.baseUrl === defaults.baseUrl || !getProvider(id).urlEditable) stored.baseUrl = '';
+  const keepUrl = urlEditable && (stored.apiKey || config.baseUrl !== defaults.baseUrl);
+  stored.baseUrl = keepUrl ? config.baseUrl : '';
   if (stored.model === defaults.model) stored.model = '';
   return Object.fromEntries(Object.entries(stored).filter(([, value]) => value));
 }

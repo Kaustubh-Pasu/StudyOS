@@ -1,3 +1,7 @@
+// Keeps undici's real Agent; only the network call is replaced.
+jest.mock('undici', () => ({ ...jest.requireActual('undici') }));
+const undici = require('undici');
+
 const mockSendMessage = jest.fn();
 const mockStartChat = jest.fn(() => ({ sendMessage: mockSendMessage }));
 const mockGetGenerativeModel = jest.fn(() => ({ startChat: mockStartChat }));
@@ -94,7 +98,7 @@ describe('generate', () => {
 
 describe('errors', () => {
   it.each([
-    [429, 'Quota', 429, "Google Gemini's rate limit was reached. Try again shortly."],
+    [429, 'Quota', 429, "Google Gemini's rate limit or quota was reached: Quota"],
     [
       400,
       'API key not valid. Please pass a valid API key. [{"reason":"x"}]',
@@ -124,9 +128,9 @@ describe('errors', () => {
 });
 
 describe('listModels', () => {
-  const realFetch = global.fetch;
+  const realFetch = undici.fetch;
   afterEach(() => {
-    global.fetch = realFetch;
+    undici.fetch = realFetch;
   });
 
   it('returns models that can generate text, without sending the key in the URL', async () => {
@@ -137,16 +141,16 @@ describe('listModels', () => {
         { name: 'models/a', supportedGenerationMethods: ['generateContent'] },
       ],
     };
-    global.fetch = jest.fn(async () => new Response(JSON.stringify(body)));
+    undici.fetch = jest.fn(async () => new Response(JSON.stringify(body)));
     expect(await listModels({ config })).toEqual(['a', 'b']);
-    const [url, options] = global.fetch.mock.calls[0];
+    const [url, options] = undici.fetch.mock.calls[0];
     expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000');
     expect(options.headers).toEqual({ 'x-goog-api-key': 'secret-key' });
   });
 
   it('explains a rejected key', async () => {
     const body = { error: { message: 'API key not valid. Please pass a valid API key.' } };
-    global.fetch = jest.fn(async () => new Response(JSON.stringify(body), { status: 400 }));
+    undici.fetch = jest.fn(async () => new Response(JSON.stringify(body), { status: 400 }));
     await expect(listModels({ config })).rejects.toMatchObject({
       status: 400,
       message: 'Google Gemini rejected the API key. Check it in Settings.',

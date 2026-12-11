@@ -56,6 +56,8 @@ and shown to the user. The wording lives in `services/providers/http.js`.
 |---|---|
 | `… rejected the API key` | Wrong or expired key. Enter a new one in Settings. |
 | `Can't reach …` | The local server isn't running, or the URL is wrong. In Docker, use `host.docker.internal` instead of `localhost`. |
+| `… rate limit or quota was reached` | Too many requests, or the account has no credit. The message includes the provider's reason when it gives one. |
+| `… took too long to answer` | No reply for 30 minutes. Use a shorter text or a smaller model. |
 | `… couldn't find the model` | Pick a model with **Load models**. For Ollama, pull it first. |
 | `This text is too long for the local model` | The syllabus doesn't fit the model's context (32,768 tokens at most). Shorten it or use a hosted provider. |
 | `… answer was cut off` | The model reached its output limit. Use a shorter text or another model. |

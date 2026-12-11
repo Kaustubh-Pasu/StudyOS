@@ -108,7 +108,7 @@ describe('errors', () => {
 
   it.each([
     [401, 400, 'Anthropic rejected the API key. Check it in Settings.'],
-    [429, 429, "Anthropic's rate limit was reached. Try again shortly."],
+    [429, 429, "Anthropic's rate limit or quota was reached: credit balance is too low"],
     [400, 502, 'Anthropic returned an error (400): credit balance is too low'],
     [529, 502, 'Anthropic returned an error (529).'],
   ])('maps HTTP %i to %i', async (status, expected, message) => {

@@ -60,7 +60,8 @@ No secret is required: the AI provider can be chosen in Settings.
   reads JSON back, so a library such as the Vercel AI SDK would add many packages
   for little gain. An official SDK per provider would mean near-identical files.
 - **No `openai` package** — current versions need Node 22 and the project runs on
-  Node 20. The API is one streamed `fetch` call.
+  Node 20. The API is one streamed request. `undici` is used for it because
+  Node's built-in `fetch` gives up after 5 minutes, too soon for slow local models.
 - **Ollama's own API, not its OpenAI-style one** — only the native API can set the
   context size, and without it long syllabi are cut off with no warning.
 - **The backend listens on this computer only** — there is no login, so anyone on

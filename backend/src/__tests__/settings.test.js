@@ -116,6 +116,28 @@ describe('PUT /settings', () => {
     expect(fs.readFileSync(settingsPath, 'utf8')).not.toContain('a-key');
   });
 
+  it('keeps a saved key tied to its server when the environment URL changes later', async () => {
+    const provider = 'openai-compatible';
+    process.env.OPENAI_COMPATIBLE_BASE_URL = 'https://a.test/v1';
+    await put({ provider, baseUrl: 'https://a.test/v1', apiKey: 'key-for-a', model: 'm' });
+    await put({ provider, model: 'm2' });
+    process.env.OPENAI_COMPATIBLE_BASE_URL = 'https://b.test/v1';
+
+    openaiStyle.listModels.mockResolvedValue([]);
+    await listModels({ provider });
+    await listModels({ provider, baseUrl: 'https://b.test/v1' });
+    const [saved, changed] = openaiStyle.listModels.mock.calls.map(([{ config }]) => config);
+    expect(saved).toMatchObject({ baseUrl: 'https://a.test/v1', apiKey: 'key-for-a' });
+    expect(changed).toMatchObject({ baseUrl: 'https://b.test/v1', apiKey: '' });
+  });
+
+  it('remembers the server when a key is saved without sending the URL', async () => {
+    const provider = 'openai-compatible';
+    process.env.OPENAI_COMPATIBLE_BASE_URL = 'https://a.test/v1';
+    await put({ provider, apiKey: 'key-for-a', model: 'm' });
+    expect(onDisk().providers[provider].baseUrl).toBe('https://a.test/v1');
+  });
+
   it('converts a settings file from before multi-provider support', async () => {
     fs.writeFileSync(settingsPath, JSON.stringify({ geminiApiKey: 'old', model: 'old-model' }));
     await put({ provider: 'ollama', model: 'm' });

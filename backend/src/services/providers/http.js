@@ -1,9 +1,29 @@
+const undici = require('undici');
 const { ProviderError } = require('./errors');
+
+// Node's built-in fetch gives up after 5 minutes without a reply. A local model
+// can need longer than that just to load and read a long syllabus.
+const ANSWER_TIMEOUT_MS = 30 * 60 * 1000;
+const dispatcher = new undici.Agent({
+  headersTimeout: ANSWER_TIMEOUT_MS,
+  bodyTimeout: ANSWER_TIMEOUT_MS,
+});
 
 const MAX_DETAIL_LENGTH = 200;
 
 function unreachable(config) {
   return new ProviderError(`Can't reach ${config.label} at ${config.baseUrl}. Is it running?`);
+}
+
+function tooSlow(config) {
+  return new ProviderError(
+    `${config.label} took too long to answer. Try a shorter text or a smaller model.`
+  );
+}
+
+function connectionError(config, err) {
+  const timedOut = /^UND_ERR_(HEADERS|BODY)_TIMEOUT$/.test(err.cause?.code);
+  return timedOut ? tooSlow(config) : unreachable(config);
 }
 
 function offline(config) {
@@ -46,29 +66,34 @@ function providerHttpError(config, status, detail) {
       400
     );
   }
-  if (status === 429) {
-    return new ProviderError(`${label}'s rate limit was reached. Try again shortly.`, 429);
-  }
   const reason = status >= 500 ? '' : safeDetail(config, detail);
+  if (status === 429) {
+    const advice = reason ? `: ${reason}` : '. Try again shortly.';
+    return new ProviderError(`${label}'s rate limit or quota was reached${advice}`, 429);
+  }
   const code = status ? ` (${status})` : '';
   return new ProviderError(`${label} returned an error${code}${reason ? `: ${reason}` : '.'}`);
 }
 
+// Most providers send { error: { message } }, but Ollama sends { error }, and
+// Mistral and some OpenAI-compatible servers send { message } or { detail }.
 function errorDetail(body) {
-  return typeof body?.error === 'string' ? body.error : body?.error?.message;
+  const candidates = [body?.error?.message, body?.error, body?.message, body?.detail];
+  return candidates.find((value) => typeof value === 'string');
 }
 
 async function request(config, path, { method = 'GET', headers = {}, body } = {}) {
   let response;
   try {
-    response = await fetch(config.baseUrl + path, {
+    response = await undici.fetch(config.baseUrl + path, {
       method,
       headers: body ? { 'Content-Type': 'application/json', ...headers } : headers,
       body: body ? JSON.stringify(body) : undefined,
+      dispatcher,
       redirect: 'error', // never pass the key or the user's text on to another server
     });
-  } catch {
-    throw unreachable(config);
+  } catch (err) {
+    throw connectionError(config, err);
   }
   if (!response.ok) {
     const errorBody = await response.json().catch(() => null);
@@ -88,8 +113,8 @@ async function* readLines(config, response) {
       buffered = lines.pop();
       for (const line of lines) yield line.trim();
     }
-  } catch {
-    throw unreachable(config);
+  } catch (err) {
+    throw connectionError(config, err);
   }
   buffered += decoder.decode();
   if (buffered.trim()) yield buffered.trim();

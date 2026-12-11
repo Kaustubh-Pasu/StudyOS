@@ -1,3 +1,7 @@
+// Keeps undici's real Agent; only the network call is replaced.
+jest.mock('undici', () => ({ ...jest.requireActual('undici') }));
+const undici = require('undici');
+
 const { generate, listModels, contextSize } = require('../services/providers/ollama');
 
 const config = {
@@ -9,26 +13,26 @@ const config = {
 };
 const messages = [{ role: 'user', content: 'Hello' }];
 
-const realFetch = global.fetch;
+const realFetch = undici.fetch;
 let showResponse;
 let chatLines;
 
 beforeEach(() => {
   showResponse = { model_info: { 'llama.context_length': 131072 } };
   chatLines = [{ message: { content: 'ok' }, done: true, done_reason: 'stop' }];
-  global.fetch = jest.fn(async (url) => {
+  undici.fetch = jest.fn(async (url) => {
     if (url.endsWith('/api/show')) return new Response(JSON.stringify(showResponse));
     return new Response(chatLines.map((l) => JSON.stringify(l) + '\n').join(''));
   });
 });
 afterAll(() => {
-  global.fetch = realFetch;
+  undici.fetch = realFetch;
 });
 
 const run = (overrides = {}) => generate({ config, system: '', messages, json: true, ...overrides });
 
 function chatBody() {
-  const call = global.fetch.mock.calls.find(([url]) => url.endsWith('/api/chat'));
+  const call = undici.fetch.mock.calls.find(([url]) => url.endsWith('/api/chat'));
   return JSON.parse(call[1].body);
 }
 
@@ -88,7 +92,7 @@ describe('generate', () => {
       status: 400,
       message: 'This text is too long for the local model. Try a shorter text or another provider.',
     });
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(undici.fetch).toHaveBeenCalledTimes(1);
   });
 
   it('works when the model does not report a limit', async () => {
@@ -118,7 +122,7 @@ describe('generate', () => {
   });
 
   it('explains a missing model', async () => {
-    global.fetch = jest.fn(async () => new Response('{"error":"not found"}', { status: 404 }));
+    undici.fetch = jest.fn(async () => new Response('{"error":"not found"}', { status: 404 }));
     await expect(run()).rejects.toMatchObject({
       status: 400,
       message: expect.stringContaining('couldn\'t find the model "local-model"'),
@@ -128,10 +132,10 @@ describe('generate', () => {
 
 describe('listModels', () => {
   it('returns sorted installed models', async () => {
-    global.fetch = jest.fn(
+    undici.fetch = jest.fn(
       async () => new Response(JSON.stringify({ models: [{ name: 'b:8b' }, { name: 'a:1b' }] }))
     );
     expect(await listModels({ config })).toEqual(['a:1b', 'b:8b']);
-    expect(global.fetch.mock.calls[0][0]).toBe('http://localhost:11434/api/tags');
+    expect(undici.fetch.mock.calls[0][0]).toBe('http://localhost:11434/api/tags');
   });
 });
