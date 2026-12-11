@@ -211,7 +211,7 @@ ${prefsInfo}
 Your goal is to collect the following through natural conversation, one question at a time:
 1. availableDays — which days of the week they can study (e.g. ["Monday", "Wednesday", "Friday"])
 2. dailyHours — how many hours per day they plan to study (a positive number)
-${course ? `3. studyMode for "${course.name}" — either "on-pace" (match the class schedule) or "ahead" (complete modules before class covers them)` : '3. Any updates to existing settings the user wants to make'}
+${course ? `3. studyMode for "${course.name}" — either "on-pace" (match the class schedule) or "ahead" (aim to finish each module a week before its assessment)` : '3. Any updates to existing settings the user wants to make'}
 
 Keep preferences null until ALL required inputs are confirmed.
 

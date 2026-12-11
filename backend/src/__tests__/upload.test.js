@@ -1,28 +1,55 @@
-const os = require('os');
-const fs = require('fs');
-const path = require('path');
-
-// Set DATA_DIR before any module loads (routes use process.env.DATA_DIR at call time)
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studyos-test-'));
-process.env.DATA_DIR = tmpDir;
-
 jest.mock('../services/ai');
 
 const request = require('supertest');
-const { ProviderError } = require('../services/providers/errors');
 const express = require('express');
 const { parseSyllabus, parseModuleSupplement } = require('../services/ai');
+const { ProviderError } = require('../services/providers/errors');
 const uploadRouter = require('../routes/upload');
+const { createCourse, getCourse, listCourses, updateModules, deleteCourse } = require('../db/courses');
+const { useTempData } = require('./helpers/tempData');
+
+useTempData();
 
 const app = express();
 app.use(express.json());
 app.use('/upload', uploadRouter);
 
-afterAll(() => {
-  fs.rmSync(tmpDir, { recursive: true });
+beforeEach(() => {
+  parseSyllabus.mockReset();
+  parseModuleSupplement.mockReset();
 });
 
-describe('POST /upload — flagging', () => {
+function upload() {
+  return request(app)
+    .post('/upload')
+    .field('courseName', 'Test Course')
+    .field('syllabusText', 'some syllabus content');
+}
+
+describe('POST /upload', () => {
+  it('saves the course and returns it with its ids', async () => {
+    parseSyllabus.mockResolvedValueOnce({
+      modules: [
+        {
+          name: 'Intro',
+          concepts: [{ name: 'C1', difficulty: 3 }],
+          assessmentDates: [{ type: 'quiz', date: '2026-09-01', description: 'Quiz 1' }],
+        },
+      ],
+    });
+
+    const res = await upload();
+
+    expect(res.status).toBe(200);
+    expect(res.body.courseId).toMatch(/^test-course-/);
+    expect(res.body.id).toBe(res.body.courseId);
+    expect(res.body.name).toBe('Test Course');
+    expect(res.body.modules[0].concepts[0]).toMatchObject({ id: expect.any(String), name: 'C1' });
+    expect(getCourse(res.body.courseId).modules[0].assessmentDates).toEqual([
+      { type: 'quiz', date: '2026-09-01', description: 'Quiz 1' },
+    ]);
+  });
+
   it('includes flaggedModules with modules that have zero concepts', async () => {
     parseSyllabus.mockResolvedValueOnce({
       modules: [
@@ -31,10 +58,7 @@ describe('POST /upload — flagging', () => {
       ],
     });
 
-    const res = await request(app)
-      .post('/upload')
-      .field('courseName', 'Test Course')
-      .field('syllabusText', 'some syllabus content');
+    const res = await upload();
 
     expect(res.status).toBe(200);
     expect(res.body.flaggedModules).toEqual(['Empty Module']);
@@ -48,24 +72,102 @@ describe('POST /upload — flagging', () => {
       ],
     });
 
-    const res = await request(app)
-      .post('/upload')
-      .field('courseName', 'Another Course')
-      .field('syllabusText', 'some syllabus content');
+    const res = await upload();
 
-    expect(res.status).toBe(200);
     expect(res.body.flaggedModules).toEqual([]);
+  });
+
+  it('returns 400 when there is nothing to parse', async () => {
+    const res = await request(app).post('/upload').field('courseName', 'X');
+    expect(res.status).toBe(400);
+    expect(parseSyllabus).not.toHaveBeenCalled();
+    expect(listCourses()).toEqual([]);
+  });
+
+  it('passes a provider error on to the user', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    parseSyllabus.mockRejectedValueOnce(new ProviderError('Slow down.', 429));
+
+    const res = await upload();
+
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({ error: 'Slow down.' });
+    expect(listCourses()).toEqual([]);
+    jest.restoreAllMocks();
   });
 });
 
 describe('PATCH /upload/confirm/:courseId', () => {
-  it('returns 400 for a path-traversal id instead of touching a file outside coursesDir()', async () => {
+  function makeCourse() {
+    return createCourse({
+      id: 'bio-1',
+      name: 'Biology',
+      modules: [
+        {
+          name: 'Cells',
+          concepts: [
+            { name: 'Membrans', difficulty: 2 },
+            { name: 'Organelles', difficulty: 4 },
+          ],
+        },
+      ],
+    });
+  }
+
+  it('returns 400 for a path-traversal id', async () => {
     const res = await request(app)
       .patch('/upload/confirm/..%2f..%2fpreferences')
       .send({ modules: [] });
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('Invalid course id.');
+  });
+
+  it('returns 400 when modules is not an array', async () => {
+    makeCourse();
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: 'nope' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('modules must be an array.');
+  });
+
+  it('returns 404 for an unknown course', async () => {
+    const res = await request(app).patch('/upload/confirm/missing').send({ modules: [] });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('Course not found.');
+  });
+
+  it('saves the edited modules and stamps confirmedAt', async () => {
+    makeCourse();
+    const edited = [{ name: 'Cell biology', concepts: [{ name: 'Membranes', difficulty: 3 }], assessmentDates: [] }];
+
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ ok: true });
+    const saved = getCourse('bio-1');
+    expect(saved.modules.map((m) => m.name)).toEqual(['Cell biology']);
+    expect(saved.confirmedAt).toEqual(expect.any(String));
+  });
+
+  it('renaming concepts on confirm keeps their ids', async () => {
+    const course = makeCourse();
+    const [mod] = course.modules;
+    const edited = [
+      {
+        ...mod,
+        concepts: [
+          { ...mod.concepts[0], name: 'Membranes' },
+          { ...mod.concepts[1], name: 'Organelles and their jobs' },
+        ],
+      },
+    ];
+
+    await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    const saved = getCourse('bio-1').modules[0];
+    expect(saved.id).toBe(mod.id);
+    expect(saved.concepts.map((c) => c.id)).toEqual(mod.concepts.map((c) => c.id));
+    expect(saved.concepts.map((c) => c.name)).toEqual(['Membranes', 'Organelles and their jobs']);
   });
 });
 
@@ -74,9 +176,7 @@ describe('POST /upload/supplement', () => {
   const flaggedModule = 'Empty Module';
 
   beforeEach(() => {
-    const dir = path.join(tmpDir, 'courses');
-    fs.mkdirSync(dir, { recursive: true });
-    const courseData = {
+    createCourse({
       id: courseId,
       name: 'Supplement Test Course',
       createdAt: '2026-01-01T00:00:00.000Z',
@@ -86,62 +186,98 @@ describe('POST /upload/supplement', () => {
           concepts: [{ name: 'Existing Concept', difficulty: 3 }],
           assessmentDates: [],
         },
-        {
-          name: flaggedModule,
-          concepts: [],
-          assessmentDates: [],
-        },
-      ],
-    };
-    fs.writeFileSync(
-      path.join(dir, `${courseId}.json`),
-      JSON.stringify(courseData, null, 2)
-    );
-  });
-
-  it('merges supplement concepts into the flagged module and returns updated course', async () => {
-    parseModuleSupplement.mockResolvedValueOnce({
-      modules: [
-        {
-          name: flaggedModule,
-          concepts: [{ name: 'New Concept', difficulty: 2 }],
-          assessmentDates: [],
-        },
+        { name: flaggedModule, concepts: [], assessmentDates: [] },
       ],
     });
+  });
 
-    const res = await request(app)
+  function supplement(moduleNames) {
+    return request(app)
       .post('/upload/supplement')
       .field('courseId', courseId)
-      .field('moduleNames', JSON.stringify([flaggedModule]))
-      .field('syllabusText', 'Textbook content about the empty module');
+      .field('moduleNames', JSON.stringify(moduleNames))
+      .field('syllabusText', 'Textbook content');
+  }
+
+  it('merges supplement concepts into the flagged module and returns the updated course', async () => {
+    parseModuleSupplement.mockResolvedValueOnce({
+      modules: [{ name: flaggedModule, concepts: [{ name: 'New Concept', difficulty: 2 }], assessmentDates: [] }],
+    });
+
+    const res = await supplement([flaggedModule]);
 
     expect(res.status).toBe(200);
-    const supplemented = res.body.modules.find((m) => m.name === flaggedModule);
-    expect(supplemented.concepts).toEqual([{ name: 'New Concept', difficulty: 2 }]);
+    expect(res.body.courseId).toBe(courseId);
+    const filled = res.body.modules.find((m) => m.name === flaggedModule);
+    expect(filled.concepts).toEqual([{ id: expect.any(String), name: 'New Concept', difficulty: 2 }]);
     expect(res.body.flaggedModules).toEqual([]);
   });
 
   it('does not overwrite a module that already has concepts', async () => {
     parseModuleSupplement.mockResolvedValueOnce({
       modules: [
-        {
-          name: 'Full Module',
-          concepts: [{ name: 'Overwrite Attempt', difficulty: 1 }],
-          assessmentDates: [],
-        },
+        { name: 'Full Module', concepts: [{ name: 'Overwrite Attempt', difficulty: 1 }], assessmentDates: [] },
       ],
+    });
+
+    const res = await supplement(['Full Module']);
+
+    expect(res.status).toBe(200);
+    const full = res.body.modules.find((m) => m.name === 'Full Module');
+    expect(full.concepts.map((c) => c.name)).toEqual(['Existing Concept']);
+  });
+
+  it('supplement fills only the empty module when two share a name', async () => {
+    createCourse({
+      id: 'twins',
+      name: 'Twins',
+      modules: [
+        { name: 'Review', concepts: [{ name: 'Original', difficulty: 3 }] },
+        { name: 'Review', concepts: [] },
+      ],
+    });
+    parseModuleSupplement.mockResolvedValueOnce({
+      modules: [{ name: 'Review', concepts: [{ name: 'Added', difficulty: 2 }], assessmentDates: [] }],
     });
 
     const res = await request(app)
       .post('/upload/supplement')
-      .field('courseId', courseId)
-      .field('moduleNames', JSON.stringify(['Full Module']))
-      .field('syllabusText', 'some content');
+      .field('courseId', 'twins')
+      .field('moduleNames', JSON.stringify(['Review']))
+      .field('syllabusText', 'content');
 
     expect(res.status).toBe(200);
-    const fullMod = res.body.modules.find((m) => m.name === 'Full Module');
-    expect(fullMod.concepts[0].name).toBe('Existing Concept');
+    expect(res.body.modules.map((m) => m.concepts.map((c) => c.name))).toEqual([['Original'], ['Added']]);
+  });
+
+  it('keeps edits made while the AI was answering', async () => {
+    parseModuleSupplement.mockImplementationOnce(async () => {
+      // The user renames the full module's concept while the AI is working.
+      const current = getCourse(courseId);
+      current.modules[0].concepts[0].name = 'Edited meanwhile';
+      updateModules(courseId, current.modules);
+      return {
+        modules: [{ name: flaggedModule, concepts: [{ name: 'New Concept', difficulty: 2 }], assessmentDates: [] }],
+      };
+    });
+
+    const res = await supplement([flaggedModule]);
+
+    expect(res.status).toBe(200);
+    const saved = getCourse(courseId);
+    expect(saved.modules[0].concepts[0].name).toBe('Edited meanwhile');
+    expect(saved.modules[1].concepts.map((c) => c.name)).toEqual(['New Concept']);
+  });
+
+  it('returns 404 when the course is deleted while the AI was answering', async () => {
+    parseModuleSupplement.mockImplementationOnce(async () => {
+      deleteCourse(courseId);
+      return { modules: [] };
+    });
+
+    const res = await supplement([flaggedModule]);
+
+    expect(res.status).toBe(404);
   });
 
   it('returns 404 when course does not exist', async () => {
@@ -153,6 +289,7 @@ describe('POST /upload/supplement', () => {
 
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('Course not found.');
+    expect(parseModuleSupplement).not.toHaveBeenCalled();
   });
 
   it('returns 400 when no content is provided', async () => {
@@ -171,16 +308,5 @@ describe('POST /upload/supplement', () => {
       .field('syllabusText', 'some content');
 
     expect(res.status).toBe(400);
-  });
-});
-
-describe('POST /upload — AI failures', () => {
-  it('passes a provider error on to the user', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    parseSyllabus.mockRejectedValueOnce(new ProviderError('Slow down.', 429));
-    const res = await request(app).post('/upload').field('syllabusText', 'text');
-    expect(res.status).toBe(429);
-    expect(res.body).toEqual({ error: 'Slow down.' });
-    jest.restoreAllMocks();
   });
 });

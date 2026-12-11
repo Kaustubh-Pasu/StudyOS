@@ -8,6 +8,7 @@ const preferencesRouter = require('./routes/preferences');
 const scheduleRouter = require('./routes/schedule');
 const coursesRouter = require('./routes/courses');
 const settingsRouter = require('./routes/settings');
+const { getDb } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -43,4 +44,15 @@ if (process.env.FRONTEND_DIST) {
 // image sets HOST=0.0.0.0 because the port has to be reachable from outside the
 // container; docker-compose.yml then publishes it to this computer only.
 const HOST = process.env.HOST || '127.0.0.1';
+
+// Open the database before listening, so a problem with it (a damaged old data
+// file, a database from a newer version) stops the server with a clear message
+// instead of failing on the first request.
+try {
+  getDb();
+} catch (err) {
+  console.error(`StudyOS cannot start: ${err.message}`);
+  process.exit(1);
+}
+
 app.listen(PORT, HOST, () => console.log(`StudyOS backend running on http://${HOST}:${PORT}`));

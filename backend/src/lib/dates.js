@@ -41,4 +41,4 @@ function toLocalDate(date) {
   return formatDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
 
-module.exports = { isValidDate, addDays, weekdayName, toLocalDate };
+module.exports = { WEEKDAYS, isValidDate, addDays, weekdayName, toLocalDate };
