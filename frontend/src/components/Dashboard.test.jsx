@@ -32,17 +32,28 @@ const SCHEDULE = {
   ],
 };
 
+const NO_WARNINGS = { assessments: [], fix: null };
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((res) => { resolve = res; });
+  return { promise, resolve };
+}
+
 function respond(body, ok = true) {
   return { ok, status: ok ? 200 : 500, json: async () => body };
 }
 
-// Routes the dashboard's requests; `warnings` is a body, or an Error to fail with.
-function stubApi({ warnings = { assessments: [], fix: null } } = {}) {
+// Routes the dashboard's requests. `warnings` is one reply, or a list answered in
+// order (the last repeats). A reply is a body, a promise of one, or an Error to fail with.
+function stubApi({ warnings = NO_WARNINGS } = {}) {
+  const replies = [].concat(warnings);
   const fetchMock = vi.fn(async (url, options = {}) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
     if (path === '/schedule/warnings') {
-      if (warnings instanceof Error) throw warnings;
-      return respond(warnings);
+      const reply = await (replies.length > 1 ? replies.shift() : replies[0]);
+      if (reply instanceof Error) throw reply;
+      return respond(reply);
     }
     if (path === '/schedule/complete') return respond({ ok: true });
     if (path === '/schedule') return respond(SCHEDULE);
@@ -102,17 +113,40 @@ describe('Dashboard', () => {
   });
 
   it('refreshes the warning after a task is finished', async () => {
-    const fetchMock = stubApi({ warnings: WARNINGS });
+    const fetchMock = stubApi({ warnings: [WARNINGS, NO_WARNINGS] });
     render(<Dashboard onAddCourse={() => {}} />);
     await screen.findByRole('status');
     const before = callsTo(fetchMock, '/schedule/warnings').length;
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark "Recursion" complete' }));
 
-    await waitFor(() =>
-      expect(callsTo(fetchMock, '/schedule/warnings').length).toBe(before + 1),
-    );
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(callsTo(fetchMock, '/schedule/warnings')).toHaveLength(before + 1);
     expect(callsTo(fetchMock, '/schedule/warnings').at(-1)[0]).toContain(`today=${TODAY}`);
+  });
+
+  it('keeps the last warning when a refresh fails', async () => {
+    stubApi({ warnings: [WARNINGS, new Error('network down')] });
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByRole('status');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark "Recursion" complete' }));
+    await screen.findByLabelText('Completed');
+
+    expect(screen.getByRole('status').textContent).toContain('12 concepts');
+  });
+
+  it('ignores an older warnings response that arrives after a newer one', async () => {
+    const slow = deferred();
+    stubApi({ warnings: [slow.promise, NO_WARNINGS] });
+    render(<Dashboard onAddCourse={() => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark "Recursion" complete' }));
+    await waitFor(() => expect(screen.queryByLabelText('Completed')).not.toBeNull());
+
+    slow.resolve(WARNINGS);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   it('sends the local date when finishing a task', async () => {

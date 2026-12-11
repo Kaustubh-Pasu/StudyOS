@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
 import { daysUntil, computeStreak, perCourseProgress, dayLabel, shortDate } from '../lib/dashboard';
 import { localToday } from '../lib/today';
@@ -27,6 +27,7 @@ export default function Dashboard({ onAddCourse }) {
   const [schedule, setSchedule] = useState(null);
   const [courses, setCourses] = useState([]);
   const [warnings, setWarnings] = useState(null);
+  const warningsRequest = useRef(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [completing, setCompleting] = useState(null);
@@ -50,19 +51,31 @@ export default function Dashboard({ onAddCourse }) {
       });
   }
 
-  // A failed warnings request is silent — the plan still shows without the banner.
-  function fetchWarnings(signal) {
-    fetch(`${API_BASE}/schedule/warnings?today=${todayStr}`, { signal })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => setWarnings(data))
+  // Only the latest warnings request may update the banner: starting one aborts
+  // the previous. A failure is silent and keeps whatever the banner showed.
+  function fetchWarnings() {
+    warningsRequest.current?.abort();
+    const controller = new AbortController();
+    warningsRequest.current = controller;
+    fetch(`${API_BASE}/schedule/warnings?today=${todayStr}`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load warnings.');
+        return r.json();
+      })
+      .then((data) => {
+        if (!controller.signal.aborted) setWarnings(data);
+      })
       .catch(() => {});
   }
 
   useEffect(() => {
     const controller = new AbortController();
     fetchSchedule(controller.signal);
-    fetchWarnings(controller.signal);
-    return () => controller.abort();
+    fetchWarnings();
+    return () => {
+      controller.abort();
+      warningsRequest.current?.abort();
+    };
   }, []);
 
   // Course summaries (incl. nextAssessment) feed the stat row, upcoming
