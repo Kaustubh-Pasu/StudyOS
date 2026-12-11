@@ -35,7 +35,7 @@ const PROVIDERS = [
     adapter: 'anthropic',
     keyMode: 'required',
     urlEditable: false,
-    baseUrl: '',
+    baseUrl: 'https://api.anthropic.com',
     defaultModel: '',
     env: { apiKey: 'ANTHROPIC_API_KEY' },
   },

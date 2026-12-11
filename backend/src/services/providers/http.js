@@ -19,6 +19,7 @@ function safeDetail(config, detail) {
   return redacted.trim().slice(0, MAX_DETAIL_LENGTH);
 }
 
+// `status` is undefined for errors reported after a response started.
 function providerHttpError(config, status, detail) {
   const { label, model } = config;
   if (status === 401 || status === 403) {
@@ -39,20 +40,13 @@ function providerHttpError(config, status, detail) {
   if (status === 429) {
     return new ProviderError(`${label}'s rate limit was reached. Try again shortly.`, 429);
   }
-  const reason = status < 500 ? safeDetail(config, detail) : '';
-  return new ProviderError(
-    `${label} returned an error (${status})${reason ? `: ${reason}` : '.'}`
-  );
+  const reason = status >= 500 ? '' : safeDetail(config, detail);
+  const code = status ? ` (${status})` : '';
+  return new ProviderError(`${label} returned an error${code}${reason ? `: ${reason}` : '.'}`);
 }
 
 function errorDetail(body) {
   return typeof body?.error === 'string' ? body.error : body?.error?.message;
-}
-
-// An error reported inside a response that started successfully.
-function streamError(config, body) {
-  const reason = safeDetail(config, errorDetail(body));
-  return new ProviderError(`${config.label} returned an error${reason ? `: ${reason}` : '.'}`);
 }
 
 async function request(config, path, { method = 'GET', headers = {}, body } = {}) {
@@ -105,7 +99,7 @@ function parseChatEvent(config, json) {
   } catch {
     throw notAnAnswer(config, 'a chat answer');
   }
-  if (event.error) throw streamError(config, event);
+  if (event.error) throw providerHttpError(config, undefined, errorDetail(event));
   return event;
 }
 
