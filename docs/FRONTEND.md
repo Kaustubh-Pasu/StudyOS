@@ -74,7 +74,8 @@ with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px
 | `ScheduleView` | `src/components/ScheduleView.jsx` | Day list + Calendar toggle, task complete, opens `RescheduleModal`. |
 | `CalendarView` | `src/components/CalendarView.jsx` | Month grid (via `lib/calendar.js`); today = solid accent, has-work = accent tint, done = success tint. |
 | `CoursesView` | `src/components/CoursesView.jsx` | Course **card grid** with per-course progress (reuses `lib/dashboard`), delete, empty/skeleton states. |
-| `Settings` | `src/components/Settings.jsx` | Appearance (theme) + Gemini API key/model, in a narrow column of cards. |
+| `Settings` | `src/components/Settings.jsx` | Appearance (theme) card plus `AiProviderSettings`, in a narrow column. |
+| `AiProviderSettings` | `src/components/AiProviderSettings.jsx` | Provider, server URL, API key and model. Shows only the fields the provider uses; **Load models** (`POST /settings/models`) also tests the connection. |
 | `CourseCreation` / `SupplementUpload` / `ConceptReview` / `SetupChat` | `src/components/…` | The setup wizard (create → supplement → review → chat), in `.screen--narrow`. |
 | `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary. |
 
@@ -94,7 +95,7 @@ skeleton). The sidebar navigates via `onNavigate(view)`.
 The wizard path is linear: `CourseCreation` → (if a module parsed with zero
 concepts) `SupplementUpload` → `ConceptReview` → `SetupChat` → generate → `DASHBOARD`.
 `refresh()` re-checks `GET /preferences` + `GET /settings` on mount and after course
-deletions to gate the sidebar's "Revisit setup" and the missing-key banner.
+deletions to gate the sidebar's "Revisit setup" and the "Choose an AI provider" banner (`ready` is false).
 
 ---
 
