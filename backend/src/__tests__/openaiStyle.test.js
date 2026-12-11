@@ -67,6 +67,7 @@ describe('generate request', () => {
     const [url, options] = global.fetch.mock.calls[0];
     expect(url).toBe('https://api.openai.com/v1/chat/completions');
     expect(options.method).toBe('POST');
+    expect(options.redirect).toBe('error'); // the key and text go to this server only
     expect(options.headers.Authorization).toBe('Bearer secret-key');
     expect(sentBody()).toEqual({
       model: 'some-model',

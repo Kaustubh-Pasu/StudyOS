@@ -65,6 +65,7 @@ async function request(config, path, { method = 'GET', headers = {}, body } = {}
       method,
       headers: body ? { 'Content-Type': 'application/json', ...headers } : headers,
       body: body ? JSON.stringify(body) : undefined,
+      redirect: 'error', // never pass the key or the user's text on to another server
     });
   } catch {
     throw unreachable(config);

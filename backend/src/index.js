@@ -39,15 +39,8 @@ if (process.env.FRONTEND_DIST) {
   });
 }
 
-// HOST is unset in dev and Docker, so the server binds all interfaces — the
-// nginx frontend container must be able to reach the backend container. The
-// desktop shell sets HOST=127.0.0.1 to keep the bundled backend on loopback
-// only, never exposed to the local network.
-const HOST = process.env.HOST;
-const onReady = () =>
-  console.log(`StudyOS backend running on http://${HOST || 'localhost'}:${PORT}`);
-if (HOST) {
-  app.listen(PORT, HOST, onReady);
-} else {
-  app.listen(PORT, onReady);
-}
+// There is no login, so only this computer can connect by default. The Docker
+// image sets HOST=0.0.0.0 because the port has to be reachable from outside the
+// container; docker-compose.yml then publishes it to this computer only.
+const HOST = process.env.HOST || '127.0.0.1';
+app.listen(PORT, HOST, () => console.log(`StudyOS backend running on http://${HOST}:${PORT}`));

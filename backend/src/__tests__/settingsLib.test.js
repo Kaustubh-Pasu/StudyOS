@@ -152,6 +152,15 @@ describe('normalizeBaseUrl', () => {
   it.each(['localhost', 'localhost:1234', 'file:///etc/passwd'])('rejects %s', (value) => {
     expect(() => normalizeBaseUrl(value)).toThrow(/Server URL/);
   });
+
+  it.each(['http://user:pass@x/v1', 'http://x/v1?a=1', 'http://x/v1#a'])(
+    'rejects extra parts in %s',
+    (value) => {
+      expect(() => normalizeBaseUrl(value)).toThrow(
+        "Server URL can't contain a username, password, ? or #."
+      );
+    }
+  );
 });
 
 describe('missingField', () => {

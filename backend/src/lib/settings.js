@@ -61,6 +61,10 @@ function normalizeBaseUrl(value) {
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) {
     throw new ProviderError('Server URL must start with http:// or https://.', 400);
   }
+  const { username, password } = new URL(url);
+  if (username || password || /[?#]/.test(url)) {
+    throw new ProviderError("Server URL can't contain a username, password, ? or #.", 400);
+  }
   return url;
 }
 
