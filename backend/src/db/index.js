@@ -81,6 +81,9 @@ function applyMigrations(connection) {
     transaction(() => {
       connection.exec(MIGRATIONS[version - 1]);
       connection.exec(`PRAGMA user_version = ${version}`);
+      // A new database starts from the JSON files older versions kept. Loaded
+      // here because the import itself uses this module's getDb().
+      if (version === 1) require('./importJson').importJson();
     });
   }
 }
