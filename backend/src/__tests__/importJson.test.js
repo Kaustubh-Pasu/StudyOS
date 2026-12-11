@@ -2,7 +2,9 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 
+const { DatabaseSync } = require('node:sqlite');
 const { getDb, closeDb } = require('../db');
+const { databasePath } = require('../lib/paths');
 const { listCourses, getCourse, deleteCourse } = require('../db/courses');
 const { getPreferences } = require('../db/preferences');
 const { getSchedule, getPlan, getFinished } = require('../db/plan');
@@ -173,24 +175,42 @@ describe('importing existing JSON data', () => {
   });
 
   test('names an unreadable file and imports nothing', () => {
+    // zzz.json sorts after bio-1.json, so bio-1 is already inserted when the
+    // failure hits and only a rollback can remove it.
     writeJson('courses/bio-1.json', oldCourse());
-    const bad = writeJson('courses/bad.json', '{');
+    writeJson('preferences.json', { availableDays: ['Monday'], dailyHours: 1, courseModes: {} });
+    const bad = writeJson('courses/zzz.json', '{');
 
-    expect(() => getDb()).toThrow(/bad\.json/);
+    expect(() => getDb()).toThrow(/zzz\.json/);
+    closeDb();
+    const probe = new DatabaseSync(databasePath());
+    expect(probe.prepare('PRAGMA user_version').get().user_version).toBe(0);
+    expect(probe.prepare('SELECT COUNT(*) AS n FROM sqlite_master').get().n).toBe(0);
+    probe.close();
 
     fs.writeFileSync(bad, JSON.stringify(oldCourse({ id: 'chem-1', name: 'Chemistry' })));
     expect(listCourses().map((c) => c.id)).toEqual(['bio-1', 'chem-1']);
+    expect(getPreferences()).toMatchObject({ availableDays: ['Monday'], dailyHours: 1 });
   });
 
-  test('rolls back everything when a later file is bad', () => {
+  test('rolls back everything when a later file is bad, then imports it all once fixed', () => {
     writeJson('courses/bio-1.json', oldCourse());
-    writeJson('preferences.json', '{ not json');
+    writeJson('schedule.json', { '2026-01-12': [task('Membranes', true)] });
+    const prefs = writeJson('preferences.json', '{ not json');
 
     expect(() => getDb()).toThrow(/preferences\.json/);
 
-    fs.rmSync(path.join(tmpDir, 'preferences.json'));
+    fs.writeFileSync(
+      prefs,
+      JSON.stringify({ availableDays: ['Friday'], dailyHours: 3, courseModes: { 'bio-1': 'ahead' } })
+    );
     expect(listCourses().map((c) => c.id)).toEqual(['bio-1']);
-    expect(getPreferences()).toBeNull();
+    expect(getPreferences()).toEqual({
+      availableDays: ['Friday'],
+      dailyHours: 3,
+      courseModes: { 'bio-1': 'ahead' },
+    });
+    expect(getFinished()).toHaveLength(1);
   });
 
   test('names a course file without a modules array', () => {
