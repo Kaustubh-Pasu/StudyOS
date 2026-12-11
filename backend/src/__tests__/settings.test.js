@@ -2,112 +2,179 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 
-// Set DATA_DIR before any module loads (routes use process.env.DATA_DIR at call time)
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studyos-settings-test-'));
-process.env.DATA_DIR = tmpDir;
+jest.mock('../services/providers/openaiStyle');
 
 const request = require('supertest');
 const express = require('express');
+const openaiStyle = require('../services/providers/openaiStyle');
+const { ProviderError } = require('../services/providers/errors');
 const settingsRouter = require('../routes/settings');
 
 const app = express();
 app.use(express.json());
 app.use('/settings', settingsRouter);
 
-afterAll(() => {
-  fs.rmSync(tmpDir, { recursive: true });
-});
+const ORIGINAL_ENV = process.env;
+let tmpDir;
+let settingsPath;
 
+beforeEach(() => {
+  jest.clearAllMocks();
+  tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'studyos-settings-test-'));
+  settingsPath = path.join(tmpDir, 'settings.json');
+  process.env = { PATH: ORIGINAL_ENV.PATH, DATA_DIR: tmpDir };
+});
 afterEach(() => {
-  const p = path.join(tmpDir, 'settings.json');
-  if (fs.existsSync(p)) fs.rmSync(p);
+  process.env = ORIGINAL_ENV;
+  fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-// ── GET /settings ────────────────────────────────────────────────────────────
+const get = () => request(app).get('/settings');
+const put = (body) => request(app).put('/settings').send(body);
+const listModels = (body) => request(app).post('/settings/models').send(body);
+const onDisk = () => JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+const providerIn = (res, id) => res.body.providers.find((p) => p.id === id);
 
 describe('GET /settings', () => {
-  it('returns hasGeminiKey:false and model:null when no settings file exists', async () => {
-    const res = await request(app).get('/settings');
+  it('describes every provider on a fresh install', async () => {
+    const res = await get();
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ hasGeminiKey: false, model: null });
+    expect(res.body).toMatchObject({ provider: 'gemini', ready: false });
+    expect(res.body.providers).toHaveLength(7);
+    expect(providerIn(res, 'ollama')).toEqual({
+      id: 'ollama',
+      label: 'Local (Ollama)',
+      keyMode: 'none',
+      hasKey: false,
+      urlEditable: true,
+      baseUrl: 'http://localhost:11434',
+      model: '',
+    });
   });
 
-  it('never returns the raw key', async () => {
-    await request(app).put('/settings').send({ geminiApiKey: 'sk-super-secret' });
+  it('counts a key from the environment', async () => {
+    process.env.GEMINI_API_KEY = 'env-key';
+    const res = await get();
+    expect(res.body.ready).toBe(true);
+    expect(providerIn(res, 'gemini').hasKey).toBe(true);
+  });
 
-    const res = await request(app).get('/settings');
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ hasGeminiKey: true, model: null });
-    expect(JSON.stringify(res.body)).not.toContain('sk-super-secret');
+  it('never returns a key', async () => {
+    process.env.MISTRAL_API_KEY = 'env-secret';
+    const saved = await put({ provider: 'gemini', apiKey: 'sk-super-secret' });
+    const res = await get();
+    expect(providerIn(res, 'gemini').hasKey).toBe(true);
+    for (const { body } of [saved, res]) {
+      expect(JSON.stringify(body)).not.toMatch(/super-secret|env-secret/);
+    }
   });
 });
 
-// ── PUT /settings ────────────────────────────────────────────────────────────
-
 describe('PUT /settings', () => {
-  it('rejects a missing geminiApiKey with 400', async () => {
-    const res = await request(app).put('/settings').send({});
+  it('saves a provider, makes it active and returns the new settings', async () => {
+    const res = await put({ provider: 'ollama', model: 'local-model' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ provider: 'ollama', ready: true });
+    expect(res.body).toEqual((await get()).body);
+  });
+
+  it("keeps each provider's own values when switching", async () => {
+    await put({ provider: 'gemini', apiKey: 'g-key', model: 'g-model' });
+    await put({ provider: 'openai', apiKey: 'o-key', model: 'o-model' });
+    const res = await put({ provider: 'gemini', apiKey: '' });
+    expect(res.status).toBe(200);
+    expect(providerIn(res, 'gemini')).toMatchObject({ hasKey: true, model: 'g-model' });
+    expect(onDisk().providers.openai).toEqual({ apiKey: 'o-key', model: 'o-model' });
+  });
+
+  it.each([
+    ['an unknown provider', { provider: 'nope' }, /provider/i],
+    ['a missing provider', {}, /provider/i],
+    ['a missing key', { provider: 'openai', model: 'm' }, /API key/],
+    ['a whitespace key', { provider: 'openai', apiKey: '  ', model: 'm' }, /API key/],
+    ['a missing model', { provider: 'openai', apiKey: 'k' }, /model/],
+    ['a missing URL', { provider: 'openai-compatible', model: 'm' }, /server URL/],
+    ['an invalid URL', { provider: 'ollama', baseUrl: 'localhost', model: 'm' }, /Server URL/],
+    ['a non-string field', { provider: 'ollama', model: 5 }, /model/],
+  ])('rejects %s and changes nothing', async (_label, body, message) => {
+    await put({ provider: 'gemini', apiKey: 'g-key' });
+    const before = onDisk();
+    const res = await put(body);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBeTruthy();
+    expect(res.body.error).toMatch(message);
+    expect(onDisk()).toEqual(before);
   });
 
-  it('rejects an empty geminiApiKey with 400', async () => {
-    const res = await request(app).put('/settings').send({ geminiApiKey: '' });
-    expect(res.status).toBe(400);
+  it('forgets the saved key when the server changes', async () => {
+    const provider = 'openai-compatible';
+    await put({ provider, baseUrl: 'https://a.test/v1/', apiKey: 'a-key', model: 'm' });
+    expect(onDisk().providers[provider].baseUrl).toBe('https://a.test/v1');
+    await put({ provider, baseUrl: 'https://a.test/v2', model: 'm' });
+    expect(onDisk().providers[provider].apiKey).toBe('a-key');
+    const res = await put({ provider, baseUrl: 'https://b.test/v1', model: 'm' });
+    expect(providerIn(res, provider).hasKey).toBe(false);
+    expect(fs.readFileSync(settingsPath, 'utf8')).not.toContain('a-key');
   });
 
-  it('rejects a whitespace-only geminiApiKey with 400', async () => {
-    const res = await request(app).put('/settings').send({ geminiApiKey: '   ' });
-    expect(res.status).toBe(400);
+  it('converts a settings file from before multi-provider support', async () => {
+    fs.writeFileSync(settingsPath, JSON.stringify({ geminiApiKey: 'old', model: 'old-model' }));
+    await put({ provider: 'ollama', model: 'm' });
+    expect(onDisk()).toEqual({
+      provider: 'ollama',
+      providers: { gemini: { apiKey: 'old', model: 'old-model' }, ollama: { model: 'm' } },
+    });
   });
 
-  it('saves a key and round-trips through GET', async () => {
-    const putRes = await request(app).put('/settings').send({ geminiApiKey: 'sk-test-123' });
-    expect(putRes.status).toBe(200);
-    expect(putRes.body).toEqual({ hasGeminiKey: true, model: null });
-
-    const getRes = await request(app).get('/settings');
-    expect(getRes.status).toBe(200);
-    expect(getRes.body).toEqual({ hasGeminiKey: true, model: null });
+  it('never copies environment values to disk', async () => {
+    process.env.GEMINI_API_KEY = 'env-key';
+    process.env.GEMINI_MODEL = 'env-model';
+    const res = await put({ provider: 'gemini' });
+    expect(res.body.ready).toBe(true);
+    expect(onDisk()).toEqual({ provider: 'gemini', providers: { gemini: {} } });
   });
 
-  it('saves and round-trips an optional model override', async () => {
-    const putRes = await request(app)
-      .put('/settings')
-      .send({ geminiApiKey: 'sk-test-123', model: 'gemini-1.5-pro' });
-    expect(putRes.status).toBe(200);
-    expect(putRes.body).toEqual({ hasGeminiKey: true, model: 'gemini-1.5-pro' });
-
-    const getRes = await request(app).get('/settings');
-    expect(getRes.body).toEqual({ hasGeminiKey: true, model: 'gemini-1.5-pro' });
+  it('does not store submitted values that match the defaults', async () => {
+    process.env.OLLAMA_BASE_URL = 'http://host.docker.internal:11434';
+    process.env.GEMINI_API_KEY = 'env-key';
+    await put({ provider: 'ollama', baseUrl: 'http://host.docker.internal:11434', model: 'm' });
+    await put({ provider: 'gemini', model: 'gemini-2.5-flash' });
+    expect(onDisk().providers).toEqual({ ollama: { model: 'm' }, gemini: {} });
   });
 
-  it('writes settings.json atomically, leaving no leftover .tmp file', async () => {
-    await request(app).put('/settings').send({ geminiApiKey: 'sk-test-123' });
-
-    const settingsPath = path.join(tmpDir, 'settings.json');
+  it('writes atomically, creating the data directory if needed', async () => {
+    fs.rmSync(tmpDir, { recursive: true });
+    expect((await put({ provider: 'ollama', model: 'm' })).status).toBe(200);
     expect(fs.existsSync(settingsPath)).toBe(true);
     expect(fs.existsSync(`${settingsPath}.tmp`)).toBe(false);
+  });
+});
 
-    const onDisk = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
-    expect(onDisk.geminiApiKey).toBe('sk-test-123');
+describe('POST /settings/models', () => {
+  it('lists models using unsaved values and saves nothing', async () => {
+    openaiStyle.listModels.mockResolvedValue(['a', 'b']);
+    const res = await listModels({ provider: 'openai', apiKey: 'typed-key' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ models: ['a', 'b'] });
+    expect(openaiStyle.listModels.mock.calls[0][0].config.apiKey).toBe('typed-key');
+    expect(fs.existsSync(settingsPath)).toBe(false);
   });
 
-  it('merges a new key into existing settings, preserving a previously saved model', async () => {
-    await request(app)
-      .put('/settings')
-      .send({ geminiApiKey: 'sk-first', model: 'gemini-1.5-pro' });
-
-    const res = await request(app).put('/settings').send({ geminiApiKey: 'sk-second' });
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ hasGeminiKey: true, model: 'gemini-1.5-pro' });
+  it('does not send a saved key to a different server', async () => {
+    const provider = 'openai-compatible';
+    openaiStyle.listModels.mockResolvedValue([]);
+    await put({ provider, baseUrl: 'https://a.test/v1', apiKey: 'a-key', model: 'm' });
+    await listModels({ provider, baseUrl: 'https://b.test/v1' });
+    expect(openaiStyle.listModels.mock.calls[0][0].config.apiKey).toBe('');
   });
 
-  it('creates the data directory on first write when it does not already exist', async () => {
-    fs.rmSync(tmpDir, { recursive: true });
+  it('passes on provider errors', async () => {
+    openaiStyle.listModels.mockRejectedValue(new ProviderError("Can't reach LM Studio.", 502));
+    const res = await listModels({ provider: 'lmstudio' });
+    expect(res.status).toBe(502);
+    expect(res.body).toEqual({ error: "Can't reach LM Studio." });
+  });
 
-    const res = await request(app).put('/settings').send({ geminiApiKey: 'sk-test-123' });
-    expect(res.status).toBe(200);
-    expect(fs.existsSync(path.join(tmpDir, 'settings.json'))).toBe(true);
+  it('rejects an unknown provider', async () => {
+    expect((await listModels({ provider: 'nope' })).status).toBe(400);
   });
 });
