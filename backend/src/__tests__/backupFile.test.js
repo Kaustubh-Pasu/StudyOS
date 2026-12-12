@@ -88,6 +88,20 @@ describe('buildBackup and parseBackup', () => {
   });
 });
 
+describe('dates an old import stored although they do not exist', () => {
+  it('moves them to the last real day of the month, so the file imports with finished work kept', () => {
+    const data = sampleData();
+    const [done, planned] = data.courses[0].modules[0].concepts;
+    done.finished = { plannedOn: '2026-02-30', position: 0, finishedOn: '2026-13-45' };
+    planned.planned = { date: '2026-00-00', position: 1 };
+
+    const concepts = firstConcepts(parseBackup(buildBackup(data, EXPORTED_AT)));
+
+    expect(concepts[0].finished).toEqual({ plannedOn: '2026-02-28', position: 0, finishedOn: '2026-12-31' });
+    expect(concepts[1].planned).toEqual({ date: '2026-01-01', position: 1 });
+  });
+});
+
 describe('parseBackup refusals', () => {
   it.each([[undefined], [null], [[]], [{}], ['text'], [{ app: 'other', formatVersion: 1 }]])(
     'says %j is not a StudyOS export',

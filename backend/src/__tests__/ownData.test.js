@@ -296,12 +296,15 @@ describe('deleteEverything', () => {
     seed();
     writeFile('schedule.json');
     fs.mkdirSync(inData('settings.json')); // a folder can't be removed as a file
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(() => deleteEverything()).toThrow(
       expect.objectContaining({ status: 500, message: expect.stringContaining('settings.json') })
     );
     expect(listCourses()).toEqual([]);
     expect(fs.existsSync(inData('schedule.json'))).toBe(false);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('settings.json'), expect.any(String));
+    logged.mockRestore();
   });
 });
 

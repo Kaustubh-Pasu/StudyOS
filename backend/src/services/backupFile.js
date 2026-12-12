@@ -1,5 +1,5 @@
 const { RequestError } = require('../lib/errors');
-const { isValidDate } = require('../lib/dates');
+const { isValidDate, clampDate } = require('../lib/dates');
 const { isValidCourseId } = require('../lib/paths');
 
 // The export file: building it, checking one a student picked, and summarising
@@ -16,7 +16,30 @@ const NOT_AN_EXPORT = "This isn't a StudyOS export.";
 // ── building ─────────────────────────────────────────────────────────────────
 
 function buildBackup({ preferences, courses }, exportedAt) {
-  return { app: APP, formatVersion: FORMAT_VERSION, exportedAt, preferences, courses };
+  return {
+    app: APP,
+    formatVersion: FORMAT_VERSION,
+    exportedAt,
+    preferences,
+    courses: courses.map((course) => ({
+      ...course,
+      modules: course.modules.map((mod) => ({ ...mod, concepts: mod.concepts.map(withRealDates) })),
+    })),
+  };
+}
+
+// Early versions could store a date such as 2026-02-30 from a damaged
+// schedule.json. Importing refuses those, so they are corrected here.
+function withRealDates({ planned, finished, ...concept }) {
+  if (planned) concept.planned = { ...planned, date: clampDate(planned.date) };
+  if (finished) {
+    concept.finished = {
+      ...finished,
+      plannedOn: clampDate(finished.plannedOn),
+      finishedOn: clampDate(finished.finishedOn),
+    };
+  }
+  return concept;
 }
 
 // ── checking ─────────────────────────────────────────────────────────────────
