@@ -36,6 +36,15 @@ describe('PlanWarning', () => {
     expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull();
   });
 
+  it('shows one line for an exam attached to several modules', () => {
+    const entry = WARNINGS.assessments[0];
+    const merged = { ...WARNINGS, assessments: [{ ...entry, conceptCount: 5 }, { ...entry, conceptCount: 7 }] };
+    const { container } = render(<PlanWarning warnings={merged} />);
+    const items = container.querySelectorAll('.plan-warning__item');
+    expect(items).toHaveLength(1);
+    expect(items[0].textContent).toBe("12 concepts won't fit before your CS 101 exam Jul 10.");
+  });
+
   it('offers a Reschedule button when given a handler', () => {
     const onReschedule = vi.fn();
     render(<PlanWarning warnings={WARNINGS} onReschedule={onReschedule} />);

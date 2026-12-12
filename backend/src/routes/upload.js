@@ -5,6 +5,8 @@ const { parseSyllabus, parseModuleSupplement } = require('../services/ai');
 const { createCourse, getCourse, updateModules } = require('../db/courses');
 const { transaction } = require('../db');
 const { isValidCourseId } = require('../lib/paths');
+const { sendError } = require('../lib/errors');
+const { ProviderError } = require('../services/providers/errors');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -30,6 +32,28 @@ function fillEmptyModules(modules, supplementResult) {
     const concepts = conceptsByName.get(mod.name);
     return mod.concepts.length === 0 && concepts?.length > 0 ? { ...mod, concepts } : mod;
   });
+}
+
+function hasName(item) {
+  return typeof item?.name === 'string' && item.name.trim() !== '';
+}
+
+// The message for the first module or concept that has no usable name, or null.
+function nameProblem(modules) {
+  if (!modules.every(hasName)) return 'Every module needs a name.';
+  const concepts = modules.flatMap((mod) => mod.concepts ?? []);
+  if (!concepts.every(hasName)) return 'Every concept needs a name.';
+  return null;
+}
+
+// A ProviderError's message is safe to show and keeps its status; anything else
+// is logged and hidden behind `fallback`.
+function sendRouteError(res, err, label, fallback) {
+  if (err instanceof ProviderError) {
+    console.error(`${label}:`, err);
+    return res.status(err.status).json({ error: err.message });
+  }
+  return sendError(res, err, label, fallback);
 }
 
 // POST /upload — accept PDF or pasted text, call the AI, save the course
@@ -62,8 +86,7 @@ router.post('/', upload.single('syllabus'), async (req, res) => {
 
     res.json({ courseId, ...course, flaggedModules: flaggedModuleNames(course) });
   } catch (err) {
-    console.error('Upload error:', err);
-    res.status(err.status || 500).json({ error: err.message || 'Failed to process syllabus.' });
+    sendRouteError(res, err, 'Upload error', 'Failed to process syllabus.');
   }
 });
 
@@ -81,6 +104,11 @@ router.patch('/confirm/:courseId', express.json(), (req, res) => {
       return res.status(400).json({ error: 'modules must be an array.' });
     }
 
+    const problem = nameProblem(modules);
+    if (problem) {
+      return res.status(400).json({ error: problem });
+    }
+
     const saved = updateModules(courseId, modules, { confirmedAt: new Date().toISOString() });
     if (!saved) {
       return res.status(404).json({ error: 'Course not found.' });
@@ -88,8 +116,7 @@ router.patch('/confirm/:courseId', express.json(), (req, res) => {
 
     res.json({ ok: true });
   } catch (err) {
-    console.error('Confirm error:', err);
-    res.status(500).json({ error: err.message });
+    sendError(res, err, 'Confirm error', 'Failed to save modules.');
   }
 });
 
@@ -148,8 +175,7 @@ router.post('/supplement', upload.single('syllabus'), async (req, res) => {
 
     res.json({ courseId, ...course, flaggedModules: flaggedModuleNames(course) });
   } catch (err) {
-    console.error('Supplement error:', err);
-    res.status(err.status || 500).json({ error: err.message || 'Failed to process supplement.' });
+    sendRouteError(res, err, 'Supplement error', 'Failed to process supplement.');
   }
 });
 

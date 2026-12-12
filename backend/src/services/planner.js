@@ -84,6 +84,8 @@ function removeCourse(courseId, today) {
       try {
         rebuildPlan(today);
       } catch (err) {
+        // Safe to swallow: rebuildPlan throws every RequestError before it
+        // writes anything, so this cannot commit a half-built plan.
         if (!(err instanceof RequestError)) throw err;
       }
     }

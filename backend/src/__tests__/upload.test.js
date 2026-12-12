@@ -95,6 +95,17 @@ describe('POST /upload', () => {
     expect(listCourses()).toEqual([]);
     jest.restoreAllMocks();
   });
+
+  it('hides an unexpected error behind a generic message', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    parseSyllabus.mockRejectedValueOnce(new Error('NOT NULL constraint failed: modules.name'));
+
+    const res = await upload();
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'Failed to process syllabus.' });
+    jest.restoreAllMocks();
+  });
 });
 
 describe('PATCH /upload/confirm/:courseId', () => {
@@ -147,6 +158,44 @@ describe('PATCH /upload/confirm/:courseId', () => {
     const saved = getCourse('bio-1');
     expect(saved.modules.map((m) => m.name)).toEqual(['Cell biology']);
     expect(saved.confirmedAt).toEqual(expect.any(String));
+  });
+
+  it('returns 400 for a module without a name and leaves the course unchanged', async () => {
+    makeCourse();
+    const edited = [{ concepts: [{ name: 'Membranes', difficulty: 3 }], assessmentDates: [] }];
+
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Every module needs a name.');
+    expect(getCourse('bio-1').modules.map((m) => m.name)).toEqual(['Cells']);
+  });
+
+  it('returns 400 for a concept without a name and leaves the course unchanged', async () => {
+    makeCourse();
+    const edited = [{ name: 'Cells', concepts: [{ name: '  ', difficulty: 3 }], assessmentDates: [] }];
+
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('Every concept needs a name.');
+    expect(getCourse('bio-1').modules[0].concepts.map((c) => c.name)).toEqual([
+      'Membrans',
+      'Organelles',
+    ]);
+  });
+
+  it('hides an unexpected error behind a generic message', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    makeCourse();
+    // A value SQLite cannot store gets past validation and fails inside the database.
+    const edited = [{ name: 'Cells', concepts: [], assessmentDates: [{ type: { bad: true } }] }];
+
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'Failed to save modules.' });
+    jest.restoreAllMocks();
   });
 
   it('renaming concepts on confirm keeps their ids', async () => {
@@ -278,6 +327,28 @@ describe('POST /upload/supplement', () => {
     const res = await supplement([flaggedModule]);
 
     expect(res.status).toBe(404);
+  });
+
+  it('passes a provider error on to the user', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    parseModuleSupplement.mockRejectedValueOnce(new ProviderError('Slow down.', 429));
+
+    const res = await supplement([flaggedModule]);
+
+    expect(res.status).toBe(429);
+    expect(res.body).toEqual({ error: 'Slow down.' });
+    jest.restoreAllMocks();
+  });
+
+  it('hides an unexpected error behind a generic message', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    parseModuleSupplement.mockRejectedValueOnce(new Error('SQLITE_BUSY: database is locked'));
+
+    const res = await supplement([flaggedModule]);
+
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'Failed to process supplement.' });
+    jest.restoreAllMocks();
   });
 
   it('returns 404 when course does not exist', async () => {

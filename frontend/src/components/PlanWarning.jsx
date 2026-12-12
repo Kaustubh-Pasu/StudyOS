@@ -9,8 +9,8 @@ export default function PlanWarning({ warnings, onReschedule }) {
   return (
     <div className="plan-warning" role="status">
       <div className="plan-warning__text">
-        {lines.items.map((item) => (
-          <p className="plan-warning__item" key={item}>{item}</p>
+        {lines.items.map(({ key, text }) => (
+          <p className="plan-warning__item" key={key}>{text}</p>
         ))}
         <p className="plan-warning__advice">{lines.advice}</p>
       </div>
