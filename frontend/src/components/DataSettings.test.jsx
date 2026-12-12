@@ -187,6 +187,16 @@ describe('choosing a file', () => {
     expect(checkbox(/CS 101/).checked).toBe(false);
   });
 
+  it('empties the input so the same file can be chosen again', async () => {
+    await renderData();
+    const input = screen.getByLabelText('Export file to import');
+    const setValue = vi.fn();
+    Object.defineProperty(input, 'value', { get: () => 'C:\\fakepath\\a.json', set: setValue });
+    pickFile('nope');
+    await screen.findByRole('alert');
+    expect(setValue).toHaveBeenCalledWith('');
+  });
+
   it('closes the old choices when the next file is refused', async () => {
     await openImport();
     pickFile('nope');
@@ -277,6 +287,16 @@ describe('replacing everything', () => {
     screen.getByText(
       /brings in the file's finished work and study hours. If the file is someone else's, choose "Add courses", which leaves those out/
     );
+  });
+
+  // Enter on a radio or checkbox submits the form it is in. Replacing can't be
+  // undone, so the choices must not be in one: only the button may start it.
+  it('cannot be started by pressing Enter on a choice', async () => {
+    await openImport();
+    expect(checkbox(/BIO 110/).form).toBeNull();
+    fireEvent.click(radio('Replace everything'));
+    expect(radio('Replace everything').form).toBeNull();
+    expect(button('Replace everything').form).toBeNull();
   });
 
   it('warns when the file has no study hours', async () => {

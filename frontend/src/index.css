@@ -1742,6 +1742,10 @@ input[type='file'] {
   flex-wrap: wrap;
 }
 
+.settings-row > .btn-primary {
+  align-self: center;
+}
+
 .settings-row-text {
   min-width: 0;
 }
@@ -1888,6 +1892,8 @@ input[type='file'] {
 }
 
 .data-panel {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
   padding: var(--space-4);

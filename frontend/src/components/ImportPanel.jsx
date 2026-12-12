@@ -50,6 +50,9 @@ function CourseChoice({ course, checked, onToggle }) {
 
 // The choices for one checked file. Nothing is written until onImport, which
 // gets the body of POST /data/import apart from the file and today's date.
+//
+// Not a <form>: Enter on a radio or checkbox would submit it, and replacing
+// everything can't be undone. Only the action button may start an import.
 export default function ImportPanel({
   fileName,
   summary,
@@ -73,8 +76,7 @@ export default function ImportPanel({
     setCourseIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
   }
 
-  function handleSubmit(e) {
-    e.preventDefault();
+  function handleImport() {
     onImport(mode === 'add' ? { mode, courseIds, includeFinished } : { mode });
   }
 
@@ -82,7 +84,7 @@ export default function ImportPanel({
     courseIds.length === 0 ? 'Add courses' : `Add ${pluralize(courseIds.length, 'course')}`;
 
   return (
-    <form className="data-panel" aria-labelledby="import-title" onSubmit={handleSubmit}>
+    <section className="data-panel" aria-labelledby="import-title">
       <h3 id="import-title" className="data-panel__title" ref={headingRef} tabIndex={-1}>
         {fileName} <span className="label-hint">· {fileDetails(summary)}</span>
       </h3>
@@ -157,15 +159,25 @@ export default function ImportPanel({
           Cancel
         </button>
         {mode === 'add' ? (
-          <button type="submit" className="btn-primary" disabled={busy || courseIds.length === 0}>
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={busy || courseIds.length === 0}
+            onClick={handleImport}
+          >
             {addLabel}
           </button>
         ) : (
-          <button type="submit" className="btn-primary btn-primary--danger" disabled={busy}>
+          <button
+            type="button"
+            className="btn-primary btn-primary--danger"
+            disabled={busy}
+            onClick={handleImport}
+          >
             Replace everything
           </button>
         )}
       </div>
-    </form>
+    </section>
   );
 }
