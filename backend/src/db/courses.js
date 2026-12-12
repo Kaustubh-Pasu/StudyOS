@@ -45,11 +45,11 @@ function getCourse(id) {
 
 // ── writing ──────────────────────────────────────────────────────────────────
 
-function createCourse({ id, name, createdAt, confirmedAt, modules }) {
+function createCourse({ id, name, mode, createdAt, confirmedAt, modules }) {
   transaction(() => {
     getDb()
-      .prepare('INSERT INTO courses (id, name, created_at, confirmed_at) VALUES (?, ?, ?, ?)')
-      .run(id, name, createdAt ?? null, confirmedAt ?? null);
+      .prepare('INSERT INTO courses (id, name, mode, created_at, confirmed_at) VALUES (?, ?, ?, ?, ?)')
+      .run(id, name, mode ?? null, createdAt ?? null, confirmedAt ?? null);
     syncModules(id, modules);
   });
   return getCourse(id);
