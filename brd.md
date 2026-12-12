@@ -58,6 +58,14 @@ A personal web application that ingests a course syllabus, extracts every module
 - Per-course toggle: **On Pace** (match class schedule) vs. **Ahead** (aim to finish each module 7 days before its assessment, since StudyOS knows assessment dates but not class dates)
 - User marks concepts complete; progress is stored locally, separately from the plan, so rescheduling never erases it
 
+### 6. Your Data
+- Settings shows what StudyOS stores and where
+- User exports everything except AI settings and API keys to one readable file
+- User imports a file by adding chosen courses to their own, or by replacing everything
+- Adding courses never changes existing courses, finished work or study hours, and leaves out the file's finished work unless asked
+- A file is checked in full before anything changes; an import happens completely or not at all
+- User deletes everything after typing a confirmation; there is no undo
+
 ---
 
 ## User Flow
@@ -89,4 +97,5 @@ A personal web application that ingests a course syllabus, extracts every module
 - Syllabus upload produces a complete, structured concept list that can be parsed without post-processing
 - Daily schedule reflects correct assessment proximity weighting
 - Chatbot successfully reschedules a missed period without dropping concepts before the next exam
+- An export restores the same courses, hours, plan and finished work
 - User can complete the full setup flow (upload → conversation → view plan) in under 5 minutes

@@ -68,15 +68,18 @@ with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px
 | Component | File | Role |
 |---|---|---|
 | `App` | `src/App.jsx` | Top-level view state machine (`VIEWS`), landing logic, renders `Sidebar` + the active screen. |
-| `Sidebar` | `src/components/Sidebar.jsx` | Left nav: brand (drag region), Today/Schedule/Courses, the live course list, footer (Revisit setup, Settings, theme toggle). Responsive rail/drawer. |
-| `Dashboard` | `src/components/Dashboard.jsx` | The **Today** home: greeting, the plan warning (below), stat tiles (progress ring, streak, courses, next assessment), today's plan, upcoming assessments + agenda, per-course progress. Loads `GET /schedule/warnings` and ignores all but the latest request. |
+| `Sidebar` | `src/components/Sidebar.jsx` | Left nav: brand (drag region), Today/Schedule/Courses, the live course list, footer (setup link, Settings, theme toggle). The setup link reads "Finish setup" while courses exist without saved study hours, then "Revisit setup". Reloads the course list when the view or `dataVersion` changes. Responsive rail/drawer. |
+| `Dashboard` | `src/components/Dashboard.jsx` | The **Today** home: greeting, the plan warning (below), stat tiles (progress ring, streak, courses, next assessment), today's plan, upcoming assessments + agenda, per-course progress. Loads `GET /schedule/warnings` and ignores all but the latest request. With `needsSetup` and at least one course, shows a "Finish setting up" prompt. |
 | `PlanWarning` | `src/components/PlanWarning.jsx` | Banner for assessments whose work won't fit, with a **Reschedule** button when given `onReschedule`. Renders nothing when there is nothing to warn about. Text comes from `lib/warnings.js`. |
 | `ProgressRing` | `src/components/ProgressRing.jsx` | Reusable SVG donut (value 0–100, `done` recolors to success). |
 | `ScheduleView` | `src/components/ScheduleView.jsx` | Day list + Calendar toggle, task complete, opens `RescheduleModal`. |
 | `CalendarView` | `src/components/CalendarView.jsx` | Month grid (via `lib/calendar.js`); today = solid accent, has-work = accent tint, done = success tint. |
 | `CoursesView` | `src/components/CoursesView.jsx` | Course **card grid** with per-course progress (reuses `lib/dashboard`), delete, empty/skeleton states. |
-| `Settings` | `src/components/Settings.jsx` | Appearance (theme) card plus `AiProviderSettings`, in a narrow column. |
+| `Settings` | `src/components/Settings.jsx` | Appearance (theme) card, `AiProviderSettings` and `DataSettings`, in a narrow column. |
 | `AiProviderSettings` | `src/components/AiProviderSettings.jsx` | Provider, server URL, API key and model. Shows only the fields the provider uses; **Load models** (`POST /settings/models`) also tests the connection. |
+| `DataSettings` | `src/components/DataSettings.jsx` | The "Your data" section: what is stored and where (`GET /data`; a folder path, or an explanation of the volume in Docker), export, import and delete. Opens the two panels below, runs one action at a time and shows its result. Calls `onChanged` when stored data changed (also after a failed delete, which can be partial), `onDeleted` when all of it is gone, and `onSetup` for "Finish setup". |
+| `ImportPanel` | `src/components/ImportPanel.jsx` | Choices for one checked file: add courses or replace everything. Starts on **Add**, or on **Replace** when no courses are stored. Not a `<form>`, so Enter on a radio or checkbox can't start an import. |
+| `DeleteDataPanel` | `src/components/DeleteDataPanel.jsx` | Confirms deleting everything: the button works only after `delete` is typed. Names API keys set in the environment, which stay. |
 | `CourseCreation` / `SupplementUpload` / `ConceptReview` / `SetupChat` | `src/components/…` | The setup wizard (create → supplement → review → chat), in `.screen--narrow`. |
 | `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary, followed by the `warnings` the response carries (via `PlanWarning`). |
 
@@ -95,18 +98,24 @@ skeleton). The sidebar navigates via `onNavigate(view)`.
 
 The wizard path is linear: `CourseCreation` → (if a module parsed with zero
 concepts) `SupplementUpload` → `ConceptReview` → `SetupChat` → generate → `DASHBOARD`.
-`refresh()` re-checks `GET /preferences` + `GET /settings` on mount and after course
-deletions to gate the sidebar's "Revisit setup" and the "Choose an AI provider" banner (`ready` is false).
+`refresh()` re-checks `GET /preferences` + `GET /settings` on mount, after course
+deletions and after an import or delete in Settings, to gate the setup
+link, the setup prompt and the "Choose an AI provider" banner (`ready` is false).
 
 ---
 
 ## `lib/`
 
 - `api.js` — exports `API_BASE` (`import.meta.env.VITE_API_BASE ?? 'http://localhost:3001'`).
-  In the Docker/desktop builds `VITE_API_BASE` is empty, so calls are same-origin.
+  Also `requestJSON` and `sendJSON`, which call the backend and throw its error message.
+  The desktop build leaves `VITE_API_BASE` empty, so calls are same-origin; Docker
+  sets it to the backend's published address.
 - `calendar.js` — pure month-grid + cell-state helpers for `CalendarView` (unit-tested).
 - `theme.js` — the `useTheme()` hook (above).
-- `dashboard.js` — **pure** dashboard helpers (`toDateStr`, `daysUntil`,
+- `exportData.js` — `downloadExport()`, saves the export as `studyos-YYYY-MM-DD.json`.
+- `format.js` — **pure** `pluralize`, `formatDate` and `formatBytes`. Unit-tested.
+- `dashboard.js` — **pure** dashboard helpers (`toDateStr`, `daysUntil`, `isRealDate`,
+  `upcomingAssessments`, which leaves out assessments without a real date,
   `computeStreak`, `perCourseProgress`, `dayLabel`, `shortDate`), unit-tested in
   `dashboard.test.js`; reused by `CoursesView` for per-course progress.
 - `today.js` — `localToday()`, the browser's local date as `YYYY-MM-DD`. Every
@@ -123,11 +132,13 @@ deletions to gate the sidebar's "Revisit setup" and the "Choose an AI provider" 
 
 - Token-driven, BEM-ish class names (`.block`, `.block--modifier`, second class for
   the modifier). Cards: `--surface` + `1px --border` + `--radius-lg` + `--shadow-sm`.
-- Buttons: `.btn-primary` (solid accent), `.btn-secondary` (bordered surface),
+- Buttons: `.btn-primary` (solid accent; add `.btn-primary--danger` for an action that
+  can't be undone), `.btn-secondary` (bordered surface),
   `.btn-ghost`/`.btn-delete` (quiet). Two-way switches use the segmented `.toggle`.
 - Reusable patterns: `.stat-tile`, `.progress-ring`/`.progress-bar`, `.task-card`,
   `.badge` (tint bg + `-fg`/`--accent-text`), `.empty-state`, `.skeleton`,
-  `.nav-item`, `.course-card`. Every interactive element gets a `:focus-visible`
+  `.nav-item`, `.course-card`, `.data-panel` (a panel opened inside a card), `.choice`
+  (radio or checkbox with its text), `.sr-only` (for screen readers only). Every interactive element gets a `:focus-visible`
   ring (`var(--ring)`); icon-only buttons carry `aria-label`s.
 - Inline `style={{…}}` is only for one-off dynamic values (a computed width, a dot
   color) — not for static styling.

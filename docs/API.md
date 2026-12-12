@@ -7,6 +7,12 @@ All routes are mounted at the root by `backend/src/index.js` — there is no
 personal, local, single-user tool). All responses are JSON. All error
 responses have the shape `{ "error": "message" }`.
 
+Every request must be addressed to `localhost`, `127.0.0.1`, `[::1]` or a name in
+`ALLOWED_HOSTS`, on any port. Any other `Host` header gets `403` and a message that
+starts with `Open StudyOS at localhost or 127.0.0.1.`
+(`backend/src/lib/localOnly.js`). This check runs before CORS, so a browser page on
+another origin can't read the message.
+
 ### Today's date
 
 Routes whose result depends on the date accept `today`, the student's local date
@@ -20,7 +26,8 @@ for `GET` and `DELETE`.
   `400` with `today must be a real date written as YYYY-MM-DD.`
 
 It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`,
-`GET /schedule/warnings`, `POST /chat`, `GET /courses` and `DELETE /courses/:id`.
+`GET /schedule/warnings`, `POST /chat`, `GET /courses`, `DELETE /courses/:id` and
+`POST /data/import`.
 
 ---
 
@@ -325,7 +332,8 @@ Summaries of every saved course, for the course-management view.
 ]
 ```
 `nextAssessment` is the soonest assessment across all of the course's modules
-whose `date` is `today` or later, or `null` if there is none. Returns `[]` when
+whose `date` is a real date, `today` or later, or `null` if there is none. Text
+such as `TBD` and dates that don't exist are skipped. Returns `[]` when
 no course has been added. `400` if `today` is invalid.
 
 ### `GET /courses/:id`
@@ -416,6 +424,100 @@ connection test. Saves nothing.
 **Request:** `{ "provider": "ollama", "apiKey": "…", "baseUrl": "…" }`.
 
 **Response `200`:** `{ "models": ["a", "b"] }`
+
+---
+
+## Your data — `backend/src/routes/data.js`
+
+See what is stored, export it, import a file and delete everything. The export
+file's layout is in `docs/DATABASE.md`.
+
+These routes have their own JSON parser with a 10 MB limit; the other routes keep
+Express's 100 KB default. `POST` bodies must be `application/json`. Together with
+the CORS setting, that stops other websites from calling these routes through the
+student's browser. Responses carry `Cache-Control: no-store`, so the browser
+doesn't keep a copy of an export.
+
+### `GET /data`
+What is stored and where.
+
+**Response `200`:**
+```json
+{
+  "folder": "/Users/sam/StudyOS/backend/data",
+  "inDocker": false,
+  "files": [{ "name": "studyos.db", "bytes": 122880 }, { "name": "settings.json", "bytes": 312 }],
+  "counts": { "courses": 3, "concepts": 84, "finished": 31 },
+  "environmentKeys": ["Google Gemini"]
+}
+```
+- `files` lists only what exists. Files from before the database (`courses/`,
+  `preferences.json`, `schedule.json`) appear if they are still there. `courses/`
+  is one entry, with `0` bytes if it can't be read.
+- `environmentKeys` names the providers whose API key comes from the environment,
+  which deleting can't remove. The keys themselves are never returned.
+
+### `GET /data/export`
+**Response `200`:** the export file.
+
+### `POST /data/import/preview`
+Checks a file and summarises it. Writes nothing.
+
+**Request body:** `{ "file": { /* the export file */ } }`
+
+**Response `200`:**
+```json
+{
+  "exportedAt": "2026-12-12T22:40:00.000Z",
+  "hasPreferences": true,
+  "courses": [
+    { "id": "cs-101-abc123", "name": "CS 101", "conceptCount": 34, "finishedCount": 5, "status": "new" }
+  ]
+}
+```
+`status` is `already_here` when a stored course has the same ID, `same_name` when
+only the name matches (ignoring case and outer spaces), otherwise `new`.
+
+### `POST /data/import`
+Checks the file again, then imports it in one transaction.
+
+**Request body:**
+```json
+{
+  "mode": "add",
+  "file": { "app": "studyos" },
+  "courseIds": ["cs-101-abc123"],
+  "includeFinished": false,
+  "today": "2026-12-12"
+}
+```
+- `mode: "add"` adds the courses in `courseIds`. Existing courses, finished work
+  and study hours are unchanged. The file's hours and planned dates are ignored,
+  and its finished work too unless `includeFinished` is `true`. All unfinished
+  work is replanned from `today`.
+- `mode: "replace"` replaces all courses, hours, plan and finished work with the
+  file's. The plan is restored as exported, not rebuilt. `courseIds` and
+  `includeFinished` are ignored, and AI settings are kept.
+
+**Response `200`:** `{ "courseCount": 1, "planned": true }`. `planned` is `false`
+when setup still has to be finished: there are no study days, or, after a replace,
+some unfinished work in the file has no planned date.
+
+**Errors (both import routes):** `400` if the file isn't a StudyOS export, comes
+from a newer version or has an unusable value (the message names the course), or
+the request isn't valid JSON. `413` if it is over 10 MB. Importing also returns
+`400` for an unknown `mode`, an invalid `today`, or, when adding, if `courseIds` is
+empty or has a course that isn't in the file or is already stored. Nothing is
+changed after an error.
+
+### `DELETE /data`
+Deletes every course, the plan, finished work, study hours, `settings.json` (with
+its saved API keys) and the JSON files older versions left. Safe to repeat.
+
+**Response `200`:** `{ "ok": true }`
+
+**Errors:** `500` if a file couldn't be removed. The message names each one; the
+database and the other files have still been cleared.
 
 ---
 

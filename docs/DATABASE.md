@@ -21,7 +21,8 @@ backend/data/
 ```
 
 Only `backend/src/db/index.js` requires `node:sqlite`. The rest of the backend
-goes through `db/courses.js`, `db/preferences.js` and `db/plan.js`. The
+goes through `db/courses.js`, `db/preferences.js`, `db/plan.js` and, for whole
+sets of data, `db/backup.js`. The
 connection is opened once, with `PRAGMA foreign_keys = ON`, and
 `transaction(fn)` runs `fn` atomically (nested calls join the outer one).
 
@@ -117,16 +118,82 @@ courses/<courseId>.json   preferences.json   schedule.json
   as finished. The old file didn't record when a task was finished, so its
   planned date is used as `finished_on`.
 - **Unfinished tasks** become `plan` rows, matched by name in course order.
-- Tasks whose course or concept no longer exists are skipped, and the server logs
+- Tasks on a date that doesn't exist, or whose course or concept is gone, are
+  skipped, and the server logs
   `Import: skipped N scheduled task(s) whose course or concept no longer exists.`
 - Progress that earlier reschedules had already erased can't be recovered.
-- After the import, the old files are ignored. Nothing reads them again.
+- After the import, the old files are never imported again. **Delete everything** in
+  Settings removes them.
+
+---
+
+## The export file
+
+`GET /data/export` returns everything except AI settings as one JSON file.
+`services/backupFile.js` builds and checks it, and `db/backup.js` reads and writes
+the data.
+
+```json
+{
+  "app": "studyos",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-12T22:40:00.000Z",
+  "preferences": { "availableDays": ["Monday"], "dailyHours": 2 },
+  "courses": [
+    {
+      "id": "cs-101-abc123", "name": "CS 101", "mode": "ahead",
+      "createdAt": "…", "confirmedAt": "…",
+      "modules": [
+        {
+          "name": "Recursion",
+          "assessments": [{ "type": "exam", "date": "2027-02-10", "description": "" }],
+          "concepts": [
+            { "name": "Base cases", "difficulty": 2,
+              "finished": { "plannedOn": "2026-12-10", "position": 0, "finishedOn": "2026-12-11" } },
+            { "name": "Call stack", "difficulty": 3,
+              "planned": { "date": "2026-12-14", "position": 0 } }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+- `formatVersion` is not the schema version. Raise it only when the file's layout
+  changes, and keep reading older versions. A newer one is refused.
+- `preferences` is `null` before setup. A concept has `planned`, `finished` or
+  neither, never both.
+- Course IDs are kept. Module and concept IDs are left out, and importing creates
+  new ones.
+- The whole file is checked before anything is written. Assessment dates are
+  accepted as any text, because a syllabus can say "TBD". Unknown fields are
+  ignored.
+- Early versions could store a date that doesn't exist, such as `2026-02-30`, from
+  a damaged `schedule.json`. Exporting writes the nearest real date in that month.
+- **If you change what the database can hold, check that `parseBackup` still
+  accepts it.** StudyOS must be able to import its own exports.
+
+---
+
+## Deleting everything
+
+`DELETE /data` works in this order:
+
+1. Empties every table in one transaction. The database file and its schema
+   version stay, so the next start doesn't import old JSON files again.
+2. Runs `VACUUM`. Without it, deleted text stays readable inside the file.
+3. Removes `settings.json` first, because it holds the API keys, then the old
+   `preferences.json`, `schedule.json` and `courses/*.json`, and any `.tmp` files of
+   these. One file that can't be removed doesn't stop the others. Any other file in
+   the folder is left alone (`lib/dataFiles.js`).
 
 ---
 
 ## Backing up
 
-The database is a single file. To copy it out of Docker, stop the backend first
+Use **Export** in Settings. To keep a copy of the database itself, copy its one
+file. To copy it out of Docker, stop the backend first
 so no write is half-finished (see the README for the commands). Locally, stop
 the backend and copy `backend/data/studyos.db`.
 

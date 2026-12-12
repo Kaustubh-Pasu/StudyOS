@@ -37,6 +37,9 @@ in a single SQLite file next to the backend code.
   availability changed; it rebuilds the plan from today without losing
   completed work or scheduling into the past. **Ahead** aims to finish a
   course's modules a week before each assessment.
+- **Your data, in your hands** — see what StudyOS stores and where, export it to
+  one file, restore it or add courses from someone else's, and delete everything,
+  all from Settings.
 - **Multi-course management** — see every course you've added with
   module/concept counts, add another from the Courses view or the
   schedule's empty state, and remove one when a semester ends.
@@ -75,8 +78,11 @@ computers on your network can't reach StudyOS (there is no login).
 
 ### Back up your data
 
-Everything except your AI settings is in one database file in the `backend_data`
-volume. To copy it out, stop the backend first so no write is half-finished:
+Open **Settings → Your data** and choose **Export**. See
+[Your data](#your-data) for what the file holds and how to restore it.
+
+You can also copy the database itself out of the `backend_data` volume. Stop the
+backend first so no write is half-finished:
 
 ```bash
 docker compose stop backend
@@ -191,12 +197,44 @@ All optional. Values saved in Settings take priority over the AI ones.
 | Provider keys and URLs | See [AI providers](#ai-providers). |
 | `DATA_DIR` | Overrides where the database and `settings.json` are stored (defaults to `backend/data`; set to `/app/data` in Docker). |
 | `PORT` | Backend port (defaults to `3001`). |
-| `HOST` | Interface the backend listens on. Defaults to `127.0.0.1`, so only this computer can connect; the Docker image sets `0.0.0.0`. There is no login, so be careful about opening it up. |
+| `HOST` | Interface the backend listens on. Defaults to `127.0.0.1`, so only this computer can connect; the Docker image sets `0.0.0.0`. Opening it up is not enough on its own: see [Using your own server](#using-your-own-server). |
+| `ALLOWED_HOSTS` | Extra host names or addresses StudyOS may be opened with, separated by commas, without `http://` or a port. Empty by default: only `localhost`, `127.0.0.1` and `[::1]` are answered. `*` doesn't work. |
+| `STUDYOS_IN_DOCKER` | Set by the Docker image so Settings can explain that the data is in a Docker volume. You don't need to set it. |
 | `FRONTEND_DIST` | If set, the backend also serves this built frontend directory (used by the desktop app for same-origin serving). |
 | `FRONTEND_URL` | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
 | `VITE_API_BASE` | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
 
 See `.env.example` for a template.
+
+### Using your own server
+
+> **StudyOS has no login.** Anyone who can reach it can read, change and delete
+> your data. Only run it on a network you trust.
+
+**Recommended: an SSH tunnel.** Nothing needs to be opened up or configured. With
+the Docker setup running on the server, run this on your own computer and open
+`http://localhost:3000`:
+
+```bash
+ssh -L 3000:localhost:3000 -L 3001:localhost:3001 you@your-server
+```
+
+**To open it by the server's name instead**, all of these must change. The example
+uses Docker and a server called `studyos.home`:
+
+1. `ALLOWED_HOSTS=studyos.home` in `.env`.
+2. `FRONTEND_URL: http://studyos.home:3000` under the backend's `environment` in
+   `docker-compose.yml`, which doesn't pass it through by default.
+3. `VITE_API_BASE: http://studyos.home:3001` under the frontend's build `args` in
+   `docker-compose.yml`. Rebuild afterwards with `docker compose up --build`.
+4. Both `ports` entries in `docker-compose.yml`, which are published on
+   `127.0.0.1` only. Without Docker, set `HOST` instead.
+
+Steps 1 to 3 were tested with a second host name on one computer. Opening StudyOS
+from another computer, by tunnel or by name, has not been tested.
+
+**Updating from an older version?** If you already open StudyOS from another
+computer by its name or address, set `ALLOWED_HOSTS` or it will stop loading.
 
 ---
 
@@ -225,6 +263,29 @@ imported.
 
 ---
 
+## Your data
+
+**Settings → Your data** shows what is stored and where, and lets you:
+
+- **Export** everything to `studyos-YYYY-MM-DD.json`: courses, study days and
+  hours, the plan and finished work. API keys and AI settings are not included.
+  The file does show your progress and hours, so check before sharing it.
+- **Import** a file in one of two ways:
+  - **Add courses** — pick courses to add to yours. Your hours and finished work
+    stay the same, and unfinished work is replanned from today. Finished work in
+    the file is left out unless you ask for it.
+  - **Replace everything** — restore a backup exactly as it was exported. Your
+    AI settings are kept.
+- **Delete everything** — courses, plan, progress, hours and saved AI settings,
+  including API keys. There is no undo, so export first. Keys set in `.env` and
+  files you already exported are not deleted.
+
+With Docker, the data is in the `backend_data` volume, which you can't open in
+Finder or File Explorer; Export is the way to get a copy. `docker compose down -v`
+deletes it.
+
+---
+
 ## Project layout
 
 ```
@@ -232,12 +293,14 @@ studyos/
 ├── backend/
 │   ├── src/
 │   │   ├── index.js              # Express app + route mounting
-│   │   ├── routes/                # upload, chat, preferences, schedule, courses, settings
+│   │   ├── routes/                # upload, chat, preferences, schedule, courses, settings, data
 │   │   ├── services/
 │   │   │   ├── ai.js              # prompts and checks for every AI feature
 │   │   │   ├── providers/         # one adapter per kind of AI provider
 │   │   │   ├── scheduler.js       # pure scheduling logic
-│   │   │   └── planner.js         # loads data, runs the scheduler, saves the plan
+│   │   │   ├── planner.js         # loads data, runs the scheduler, saves the plan
+│   │   │   ├── backupFile.js      # pure: builds and checks the export file
+│   │   │   └── ownData.js         # export, import and delete everything
 │   │   ├── db/                    # SQLite storage, schema versions, one-time JSON import
 │   │   ├── lib/                   # paths, dates, today, errors, AI settings
 │   │   └── __tests__/             # Jest + Supertest
@@ -247,7 +310,8 @@ studyos/
 │   │   ├── App.jsx                 # view-state routing
 │   │   ├── components/             # CourseCreation, SupplementUpload, ConceptReview,
 │   │   │                           # SetupChat, ScheduleView, CalendarView,
-│   │   │                           # RescheduleModal, CoursesView, Nav, Settings
+│   │   │                           # RescheduleModal, CoursesView, Sidebar, Settings,
+│   │   │                           # DataSettings, ImportPanel, DeleteDataPanel
 │   │   └── lib/
 │   │       ├── api.js              # API_BASE — the only place a base URL is defined
 │   │       └── calendar.js         # calendar grid/date helpers

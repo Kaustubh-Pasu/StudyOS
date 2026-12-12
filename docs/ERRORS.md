@@ -48,6 +48,19 @@ backend allows `http://localhost:5173` (Vite dev) and `http://localhost:3000`
 **Fix:** If you serve the frontend from a different origin, set `FRONTEND_URL` in
 the backend environment. See `ALLOWED_ORIGINS` in `backend/src/index.js`.
 
+### `Open StudyOS at localhost or 127.0.0.1. …`
+**Symptom:** The backend answers `403` with that message. In the app, screens show
+"Failed to fetch" instead, because the browser hides the message.
+**Cause:** StudyOS was opened by a name or address it doesn't know, such as
+`192.168.…` or a server's name. There is no login, so by default it only answers
+`localhost`, `127.0.0.1` and `[::1]`. This protects against other websites reaching
+it (see `docs/DECISIONS.md`).
+**Fix:** Open `http://localhost:3000` (Docker) or `http://localhost:5173` (dev). On
+your own server, add the exact name to `ALLOWED_HOSTS` and follow "Using your own
+server" in the README; `ALLOWED_HOSTS` alone is not enough. If it worked before an
+update, this setting is what is missing. The check is in
+`backend/src/lib/localOnly.js`.
+
 ### An AI provider error appears in the app
 Provider problems are raised as `ProviderError` (`services/providers/errors.js`)
 and shown to the user. The wording lives in `services/providers/http.js`.
@@ -74,8 +87,8 @@ and shown to the user. The wording lives in `services/providers/http.js`.
 **Cause:** `docker compose down -v` (or removing the `backend_data` volume) wipes
 the database, `studyos.db`.
 **Fix:** Use plain `docker compose down` to keep the volume. Data lives in the
-`backend_data` named volume (mounted at `/app/data`); back it up if it matters
-(the README has the command).
+`backend_data` named volume (mounted at `/app/data`). Export a copy from
+**Settings → Your data** if it matters.
 
 ### `StudyOS cannot start: Could not read …` or `Could not parse …`
 **Symptom:** The backend exits at startup naming `preferences.json`,
@@ -126,5 +139,28 @@ hours leave before the date, or days were missed.
 number shown, or, when it says adding hours alone won't help, add study days or
 focus on the most important concepts. See `GET /schedule/warnings` in
 `docs/API.md`.
+
+### A file won't import
+Nothing is changed when a file is refused. The checks are in
+`backend/src/services/backupFile.js`.
+
+| Message | Cause and fix |
+|---|---|
+| `This isn't a StudyOS export.` | Another kind of file was chosen. Pick the `studyos-YYYY-MM-DD.json` file that Export saved. A copy of `studyos.db` can't be imported here. |
+| `This file was exported by a newer version of StudyOS` | Update StudyOS, then import it again. |
+| `"…" in this file can't be used: …` | The named course has a damaged or hand-edited value. Fix it or export again. |
+| `This file is too big. The limit is 10 MB.` | Pick a smaller file. Remove courses you no longer need and export again. |
+
+### A course in the file says "Already here"
+**Symptom:** The course can't be selected when adding courses from a file.
+**Cause:** A course with the same ID is already stored, and adding never changes it.
+**Fix:** To use the file's version, delete your course in Courses, then add it from
+the file. This also deletes your progress in that course.
+
+### An AI key still works after "Delete everything"
+**Symptom:** The provider is still ready after deleting.
+**Cause:** The key is set in `.env` or the environment, not saved by StudyOS.
+**Fix:** Remove it there and restart the backend. In Docker, run
+`docker compose up -d` again so the container gets the new values.
 
 <!-- Add new entries below this line as you build -->
