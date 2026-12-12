@@ -1,7 +1,7 @@
 const path = require('path');
 const { transaction } = require('../db');
 const { listCourses } = require('../db/courses');
-const { getFinished, getSchedule } = require('../db/plan');
+const { getFinished } = require('../db/plan');
 const {
   readEverything,
   replaceEverything,
@@ -42,8 +42,15 @@ function importData({ mode, file, courseIds, includeFinished, today }) {
 // The plan is restored as it was exported, not rebuilt.
 function replaceAll(backup) {
   replaceEverything(backup);
-  const courseCount = backup.courses.length;
-  return { courseCount, planned: courseCount === 0 || getSchedule() !== null };
+  return { courseCount: backup.courses.length, planned: hasFullPlan(backup) };
+}
+
+// False when the student still has to finish setup: there are no study days, or
+// some unfinished work has no date.
+function hasFullPlan({ preferences, courses }) {
+  if (courses.length === 0) return true;
+  const concepts = courses.flatMap((course) => course.modules).flatMap((mod) => mod.concepts);
+  return preferences !== null && concepts.every((concept) => concept.planned || concept.finished);
 }
 
 function addChosen(backup, courseIds, { includeFinished, today }) {

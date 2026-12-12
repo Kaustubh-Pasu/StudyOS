@@ -7,7 +7,7 @@ const { replaceEverything, addCourses, clearEverything } = require('../db/backup
 const { rebuildPlan } = require('../services/planner');
 const { writeSettings } = require('../lib/settings');
 const { databasePath } = require('../lib/paths');
-const { closeDb } = require('../db');
+const { getDb, closeDb } = require('../db');
 const {
   exportData,
   previewImport,
@@ -229,11 +229,40 @@ describe('importData: add', () => {
     expect(exportFile()).toEqual(before);
   });
 
+  it('does not add the courses when planning them fails', () => {
+    const before = exportFile();
+    getDb().exec("CREATE TRIGGER boom BEFORE INSERT ON plan BEGIN SELECT RAISE(ABORT, 'boom'); END");
+
+    expect(() => add(file, ['cs'])).toThrow('boom');
+    expect(exportFile()).toEqual(before);
+  });
+
   it('rolls back when a write fails part-way', () => {
     const before = exportFile();
     const broken = { ...file.courses[1], name: null };
     expect(() => addCourses([file.courses[0], broken], { includeFinished: false })).toThrow();
     expect(exportFile()).toEqual(before);
+  });
+});
+
+describe('whether replaced data still needs setup', () => {
+  const plannedAfter = (change) => {
+    seed();
+    const file = exportFile();
+    change(file);
+    return importData({ mode: 'replace', file }).planned;
+  };
+
+  it('does when the file has no study days, even with finished work', () => {
+    expect(plannedAfter((file) => { file.preferences = null; })).toBe(false);
+  });
+
+  it('does when unfinished work has no planned date', () => {
+    expect(plannedAfter((file) => { delete file.courses[0].modules[0].concepts[0].planned; })).toBe(false);
+  });
+
+  it('does not when the courses have nothing left to plan', () => {
+    expect(plannedAfter((file) => { file.courses.forEach((c) => { c.modules = []; }); })).toBe(true);
   });
 });
 
