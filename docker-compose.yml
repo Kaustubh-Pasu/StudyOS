@@ -16,6 +16,7 @@ services:
       # Inside the container, localhost is the container itself.
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
       LMSTUDIO_BASE_URL: ${LMSTUDIO_BASE_URL:-http://host.docker.internal:1234/v1}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       DATA_DIR: /app/data
     volumes:
       - backend_data:/app/data

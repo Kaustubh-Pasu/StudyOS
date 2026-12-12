@@ -248,8 +248,10 @@ already downloaded.
   away)** The whole backend refuses, with a 403, any request whose `Host` isn't
   `localhost`, `127.0.0.1` or `[::1]` (any port). A malicious site can point its
   own domain at `127.0.0.1` (DNS rebinding); the browser then sees the backend as
-  part of that site, so CORS doesn't stop it reading or deleting data. There is no
-  setting for this: every supported way to run StudyOS uses localhost.
+  part of that site, so CORS doesn't stop it reading or deleting data. The README
+  also supports running on a private server, so `ALLOWED_HOSTS` can list extra
+  exact host names, separated by commas. It is empty by default and has no
+  wildcards.
 - The app-wide JSON limit is 100 KB, so this router gets its own parser, mounted
   before the app-wide one. Files that are too big or aren't JSON still return
   `{ "error": "…" }`.
