@@ -380,6 +380,7 @@ describe('describeStorage', () => {
   });
 
   it('still answers when courses/ cannot be read', () => {
+    getDb(); // a new database would try to import courses/ and stop
     fs.writeFileSync(path.join(dataDir(), 'courses'), '');
     expect(describeStorage().files).toContainEqual({ name: 'courses/', bytes: 0 });
   });
