@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
+import { localToday } from '../lib/today';
+import PlanWarning from './PlanWarning';
 
 export default function RescheduleModal({ open, onClose, onRescheduled }) {
   const [messages, setMessages] = useState([]);
@@ -7,6 +9,7 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [diff, setDiff] = useState(null);
+  const [warnings, setWarnings] = useState(null);
   const bottomRef = useRef(null);
   const didSeedRef = useRef(false);
   const msgIdRef = useRef(0);
@@ -33,6 +36,7 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
       setInput('');
       setError(null);
       setDiff(null);
+      setWarnings(null);
       didSeedRef.current = false;
       msgIdRef.current = 0;
     }
@@ -52,6 +56,7 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
         body: JSON.stringify({
           messages: msgs.map(({ role, content }) => ({ role, content })),
           mode: 'reschedule',
+          today: localToday(),
         }),
       });
       const data = await res.json();
@@ -84,6 +89,7 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
 
     if (data.diff) {
       setDiff(data.diff);
+      setWarnings(data.warnings ?? null);
       onRescheduled();
     }
   }
@@ -134,13 +140,16 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
         )}
 
         {diff ? (
-          <div className="diff-summary">
-            Schedule updated — {diff.newTotal} tasks
-            {diff.newRange
-              ? ` scheduled from ${diff.newRange.start} to ${diff.newRange.end}`
-              : ''}
-            .
-          </div>
+          <>
+            <div className="diff-summary">
+              Schedule updated — {diff.newTotal} tasks
+              {diff.newRange
+                ? ` scheduled from ${diff.newRange.start} to ${diff.newRange.end}`
+                : ''}
+              .
+            </div>
+            <PlanWarning warnings={warnings} />
+          </>
         ) : (
           <form onSubmit={handleSend} className="chat-form modal-chat-form">
             <input

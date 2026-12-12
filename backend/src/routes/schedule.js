@@ -1,108 +1,59 @@
 const express = require('express');
-const fs = require('fs');
-const path = require('path');
-const { generateSchedule } = require('../services/scheduler');
-const { prefsFilePath, schedulePath, coursesDir } = require('../lib/paths');
+const { getSchedule, completeConcept } = require('../db/plan');
+const { rebuildPlan, getWarnings } = require('../services/planner');
+const { resolveToday } = require('../lib/today');
+const { sendError } = require('../lib/errors');
 
 const router = express.Router();
 
-function readJSON(filePath) {
-  return JSON.parse(fs.readFileSync(filePath, 'utf8'));
-}
-
-// GET /schedule — return the current schedule
+// GET /schedule — planned and finished tasks by date
 router.get('/', (req, res) => {
   try {
-    const p = schedulePath();
-    if (!fs.existsSync(p)) {
+    const schedule = getSchedule();
+    if (!schedule) {
       return res.status(404).json({ error: 'No schedule found. Generate one first.' });
     }
-    res.json(readJSON(p));
+    res.json(schedule);
   } catch (err) {
-    console.error('GET /schedule error:', err);
-    res.status(500).json({ error: 'Failed to read schedule.' });
+    sendError(res, err, 'GET /schedule error', 'Failed to read schedule.');
   }
 });
 
-// POST /schedule/generate — build and persist a fresh schedule
+// GET /schedule/warnings?today= — assessments the saved plan cannot cover
+router.get('/warnings', (req, res) => {
+  try {
+    res.json(getWarnings(resolveToday(req.query.today)));
+  } catch (err) {
+    sendError(res, err, 'GET /schedule/warnings error', 'Failed to check the plan.');
+  }
+});
+
+// POST /schedule/generate — plan all unfinished work from today
 router.post('/generate', (req, res) => {
   try {
-    const pp = prefsFilePath();
-    if (!fs.existsSync(pp)) {
-      return res.status(400).json({ error: 'No preferences found. Complete setup first.' });
-    }
-
-    const cd = coursesDir();
-    if (!fs.existsSync(cd)) {
-      return res.status(400).json({ error: 'No courses found. Upload a syllabus first.' });
-    }
-
-    const prefs = readJSON(pp);
-
-    const courses = fs
-      .readdirSync(cd)
-      .filter((f) => f.endsWith('.json'))
-      .map((f) => readJSON(path.join(cd, f)));
-
-    if (courses.length === 0) {
-      return res.status(400).json({ error: 'No courses found. Upload a syllabus first.' });
-    }
-
-    const sp = schedulePath();
-    const prevSchedule = fs.existsSync(sp) ? readJSON(sp) : null;
-
-    const todayStr = new Date().toISOString().split('T')[0];
-    const schedule = generateSchedule(courses, prefs, todayStr, prevSchedule);
-
-    const taskCount = Object.values(schedule).reduce((sum, tasks) => sum + tasks.length, 0);
-    const daysCount = Object.keys(schedule).length;
-
-    // Atomic write
-    const tmpPath = sp + '.tmp';
-    fs.writeFileSync(tmpPath, JSON.stringify(schedule, null, 2));
-    fs.renameSync(tmpPath, sp);
-
-    res.json({ ok: true, taskCount, daysCount });
+    const today = resolveToday(req.body?.today);
+    res.json({ ok: true, ...rebuildPlan(today) });
   } catch (err) {
-    console.error('POST /schedule/generate error:', err);
-    res.status(500).json({ error: 'Failed to generate schedule.' });
+    sendError(res, err, 'POST /schedule/generate error', 'Failed to generate schedule.');
   }
 });
 
-// PATCH /schedule/complete — mark a specific task as complete
+// PATCH /schedule/complete — mark a task finished. `date` is the day the
+// browser showed it on; the task itself is found by id, since a rebuild may
+// have moved it since.
 router.patch('/complete', (req, res) => {
   try {
     const { date, taskId } = req.body;
     if (!date || !taskId) {
       return res.status(400).json({ error: 'date and taskId are required.' });
     }
-
-    const p = schedulePath();
-    if (!fs.existsSync(p)) {
-      return res.status(404).json({ error: 'No schedule found.' });
-    }
-
-    const schedule = readJSON(p);
-
-    if (!schedule[date]) {
-      return res.status(404).json({ error: `No tasks found for date ${date}.` });
-    }
-
-    const task = schedule[date].find((t) => t.id === taskId);
-    if (!task) {
+    const today = resolveToday(req.body.today);
+    if (!completeConcept(taskId, today)) {
       return res.status(404).json({ error: 'Task not found.' });
     }
-
-    task.completed = true;
-
-    const tmpPath = p + '.tmp';
-    fs.writeFileSync(tmpPath, JSON.stringify(schedule, null, 2));
-    fs.renameSync(tmpPath, p);
-
     res.json({ ok: true });
   } catch (err) {
-    console.error('PATCH /schedule/complete error:', err);
-    res.status(500).json({ error: 'Failed to update task.' });
+    sendError(res, err, 'PATCH /schedule/complete error', 'Failed to update task.');
   }
 });
 

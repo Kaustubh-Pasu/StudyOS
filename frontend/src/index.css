@@ -1772,3 +1772,31 @@ input[type='file'] {
   font-weight: 400;
   color: var(--text-3);
 }
+
+/* ── Plan warning banner ──────────────────────────────────── */
+.plan-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: 0.75rem 1rem;
+  margin-bottom: var(--space-4);
+  background: var(--warning-tint);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+  color: var(--warning-fg);
+  font-size: 0.9rem;
+}
+
+.plan-warning__item {
+  font-weight: 600;
+}
+
+.plan-warning__advice {
+  margin-top: 0.15rem;
+}
+
+.modal .plan-warning {
+  margin: 0 1.25rem 1rem;
+}

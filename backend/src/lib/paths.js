@@ -19,6 +19,10 @@ function coursesDir() {
   return path.join(dataDir(), 'courses');
 }
 
+function databasePath() {
+  return path.join(dataDir(), 'studyos.db');
+}
+
 function settingsFilePath() {
   return path.join(dataDir(), 'settings.json');
 }
@@ -37,6 +41,7 @@ module.exports = {
   prefsFilePath,
   schedulePath,
   coursesDir,
+  databasePath,
   settingsFilePath,
   isValidCourseId,
 };

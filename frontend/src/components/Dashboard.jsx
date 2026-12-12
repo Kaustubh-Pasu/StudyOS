@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
-import { toDateStr, daysUntil, computeStreak, perCourseProgress, dayLabel, shortDate } from '../lib/dashboard';
+import { daysUntil, computeStreak, perCourseProgress, dayLabel, shortDate } from '../lib/dashboard';
+import { localToday } from '../lib/today';
 import RescheduleModal from './RescheduleModal';
+import PlanWarning from './PlanWarning';
 import ProgressRing from './ProgressRing';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -21,9 +23,11 @@ function greeting(hour) {
 // per-course progress.
 export default function Dashboard({ onAddCourse }) {
   const today = new Date();
-  const todayStr = toDateStr(today);
+  const todayStr = localToday();
   const [schedule, setSchedule] = useState(null);
   const [courses, setCourses] = useState([]);
+  const [warnings, setWarnings] = useState(null);
+  const warningsRequest = useRef(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [completing, setCompleting] = useState(null);
@@ -47,10 +51,31 @@ export default function Dashboard({ onAddCourse }) {
       });
   }
 
+  // Only the latest warnings request may update the banner: starting one aborts
+  // the previous. A failure is silent and keeps whatever the banner showed.
+  function fetchWarnings() {
+    warningsRequest.current?.abort();
+    const controller = new AbortController();
+    warningsRequest.current = controller;
+    fetch(`${API_BASE}/schedule/warnings?today=${todayStr}`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load warnings.');
+        return r.json();
+      })
+      .then((data) => {
+        if (!controller.signal.aborted) setWarnings(data);
+      })
+      .catch(() => {});
+  }
+
   useEffect(() => {
     const controller = new AbortController();
     fetchSchedule(controller.signal);
-    return () => controller.abort();
+    fetchWarnings();
+    return () => {
+      controller.abort();
+      warningsRequest.current?.abort();
+    };
   }, []);
 
   // Course summaries (incl. nextAssessment) feed the stat row, upcoming
@@ -58,7 +83,7 @@ export default function Dashboard({ onAddCourse }) {
   // schedule so a slow/failed courses request never blocks the plan itself.
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_BASE}/courses`, { signal: controller.signal })
+    fetch(`${API_BASE}/courses?today=${todayStr}`, { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : []))
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});
@@ -71,18 +96,24 @@ export default function Dashboard({ onAddCourse }) {
       const res = await fetch(`${API_BASE}/schedule/complete`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: todayStr, taskId }),
+        body: JSON.stringify({ date: todayStr, taskId, today: todayStr }),
       });
       if (!res.ok) throw new Error('Failed to mark complete.');
       setSchedule((prev) => ({
         ...prev,
         [todayStr]: (prev[todayStr] ?? []).map((t) => (t.id === taskId ? { ...t, completed: true } : t)),
       }));
+      fetchWarnings();
     } catch {
       // non-fatal — task stays uncompleted
     } finally {
       setCompleting(null);
     }
+  }
+
+  function handleRescheduled() {
+    fetchSchedule();
+    fetchWarnings();
   }
 
   const tasks = schedule?.[todayStr] ?? [];
@@ -121,6 +152,8 @@ export default function Dashboard({ onAddCourse }) {
           </button>
         )}
       </header>
+
+      <PlanWarning warnings={warnings} onReschedule={() => setModalOpen(true)} />
 
       {loading ? (
         <div className="dashboard__loading">
@@ -300,7 +333,7 @@ export default function Dashboard({ onAddCourse }) {
       <RescheduleModal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
-        onRescheduled={fetchSchedule}
+        onRescheduled={handleRescheduled}
       />
     </div>
   );

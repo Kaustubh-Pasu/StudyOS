@@ -10,6 +10,7 @@ import Dashboard from './components/Dashboard';
 import Sidebar from './components/Sidebar';
 import { useTheme } from './lib/theme';
 import { API_BASE } from './lib/api';
+import { localToday } from './lib/today';
 
 const VIEWS = Object.freeze({
   DASHBOARD: 'dashboard',
@@ -64,7 +65,7 @@ export default function App() {
           setView(VIEWS.DASHBOARD);
           return;
         }
-        const cRes = await fetch(`${API_BASE}/courses`, { signal: controller.signal });
+        const cRes = await fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal });
         const list = cRes.ok ? await cRes.json() : [];
         setView(Array.isArray(list) && list.length > 0 ? VIEWS.COURSES : VIEWS.CREATE);
       } catch (err) {

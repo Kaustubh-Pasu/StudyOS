@@ -1,10 +1,12 @@
 const express = require('express');
 const multer = require('multer');
-const fs = require('fs');
-const path = require('path');
 const pdfParse = require('pdf-parse');
 const { parseSyllabus, parseModuleSupplement } = require('../services/ai');
-const { coursesDir, isValidCourseId } = require('../lib/paths');
+const { createCourse, getCourse, updateModules } = require('../db/courses');
+const { transaction } = require('../db');
+const { isValidCourseId } = require('../lib/paths');
+const { sendError } = require('../lib/errors');
+const { ProviderError } = require('../services/providers/errors');
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage() });
@@ -17,13 +19,47 @@ function generateCourseId(name) {
   return `${slug}-${Date.now().toString(36)}`;
 }
 
-function courseFilePath(courseId) {
-  const dir = coursesDir();
-  fs.mkdirSync(dir, { recursive: true });
-  return path.join(dir, `${courseId}.json`);
+function flaggedModuleNames(course) {
+  return course.modules.filter((mod) => mod.concepts.length === 0).map((mod) => mod.name);
 }
 
-// POST /upload — accept PDF or pasted text, call the AI, write course JSON
+// The course's modules with each empty one filled from the supplement for its
+// name. A module that already has concepts is never touched, so two modules
+// sharing a name only change if they are empty.
+function fillEmptyModules(modules, supplementResult) {
+  const conceptsByName = new Map(supplementResult.modules.map((mod) => [mod.name, mod.concepts]));
+  return modules.map((mod) => {
+    const concepts = conceptsByName.get(mod.name);
+    return mod.concepts.length === 0 && concepts?.length > 0 ? { ...mod, concepts } : mod;
+  });
+}
+
+function hasName(item) {
+  return typeof item?.name === 'string' && item.name.trim() !== '';
+}
+
+// The message for the first module or concept that has no usable name, or null.
+function nameProblem(modules) {
+  if (!modules.every(hasName)) return 'Every module needs a name.';
+  if (!modules.every((mod) => mod.concepts == null || Array.isArray(mod.concepts))) {
+    return 'Every module\'s concepts must be a list.';
+  }
+  const concepts = modules.flatMap((mod) => mod.concepts ?? []);
+  if (!concepts.every(hasName)) return 'Every concept needs a name.';
+  return null;
+}
+
+// A ProviderError's message is safe to show and keeps its status; anything else
+// is logged and hidden behind `fallback`.
+function sendRouteError(res, err, label, fallback) {
+  if (err instanceof ProviderError) {
+    console.error(`${label}:`, err);
+    return res.status(err.status).json({ error: err.message });
+  }
+  return sendError(res, err, label, fallback);
+}
+
+// POST /upload — accept PDF or pasted text, call the AI, save the course
 router.post('/', upload.single('syllabus'), async (req, res) => {
   try {
     const courseName = (req.body.courseName || 'Untitled Course').trim();
@@ -44,27 +80,20 @@ router.post('/', upload.single('syllabus'), async (req, res) => {
 
     const parsed = await parseSyllabus(syllabusText);
     const courseId = generateCourseId(courseName);
-    const courseData = {
+    const course = createCourse({
       id: courseId,
       name: courseName,
       createdAt: new Date().toISOString(),
       modules: parsed.modules,
-    };
+    });
 
-    fs.writeFileSync(courseFilePath(courseId), JSON.stringify(courseData, null, 2));
-
-    const flaggedModules = courseData.modules
-      .filter((mod) => mod.concepts.length === 0)
-      .map((mod) => mod.name);
-
-    res.json({ courseId, ...courseData, flaggedModules });
+    res.json({ courseId, ...course, flaggedModules: flaggedModuleNames(course) });
   } catch (err) {
-    console.error('Upload error:', err);
-    res.status(err.status || 500).json({ error: err.message || 'Failed to process syllabus.' });
+    sendRouteError(res, err, 'Upload error', 'Failed to process syllabus.');
   }
 });
 
-// PATCH /upload/confirm/:courseId — save user-edited modules back to course JSON
+// PATCH /upload/confirm/:courseId — save the user's edited modules
 router.patch('/confirm/:courseId', express.json(), (req, res) => {
   try {
     const { courseId } = req.params;
@@ -78,20 +107,19 @@ router.patch('/confirm/:courseId', express.json(), (req, res) => {
       return res.status(400).json({ error: 'modules must be an array.' });
     }
 
-    const filePath = courseFilePath(courseId);
-    if (!fs.existsSync(filePath)) {
+    const problem = nameProblem(modules);
+    if (problem) {
+      return res.status(400).json({ error: problem });
+    }
+
+    const saved = updateModules(courseId, modules, { confirmedAt: new Date().toISOString() });
+    if (!saved) {
       return res.status(404).json({ error: 'Course not found.' });
     }
 
-    const courseData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
-    courseData.modules = modules;
-    courseData.confirmedAt = new Date().toISOString();
-    fs.writeFileSync(filePath, JSON.stringify(courseData, null, 2));
-
     res.json({ ok: true });
   } catch (err) {
-    console.error('Confirm error:', err);
-    res.status(500).json({ error: err.message });
+    sendError(res, err, 'Confirm error', 'Failed to save modules.');
   }
 });
 
@@ -132,38 +160,25 @@ router.post('/supplement', upload.single('syllabus'), async (req, res) => {
       return res.status(400).json({ error: 'Supplemental material appears to be empty.' });
     }
 
-    const filePath = courseFilePath(courseId);
-    if (!fs.existsSync(filePath)) {
+    if (!getCourse(courseId)) {
       return res.status(404).json({ error: 'Course not found.' });
     }
 
-    const courseData = JSON.parse(fs.readFileSync(filePath, 'utf8'));
     const supplementResult = await parseModuleSupplement(moduleNames, supplementText);
 
-    const supplementByName = {};
-    for (const mod of supplementResult.modules) {
-      supplementByName[mod.name] = mod;
+    // The course is read again now: it may have been edited, or deleted, while
+    // the AI was answering.
+    const course = transaction(() => {
+      const current = getCourse(courseId);
+      return current && updateModules(courseId, fillEmptyModules(current.modules, supplementResult));
+    });
+    if (!course) {
+      return res.status(404).json({ error: 'Course not found.' });
     }
 
-    // Only replace concepts for modules that currently have zero concepts
-    courseData.modules = courseData.modules.map((mod) => {
-      const sup = supplementByName[mod.name];
-      if (sup && mod.concepts.length === 0 && sup.concepts.length > 0) {
-        return { ...mod, concepts: sup.concepts };
-      }
-      return mod;
-    });
-
-    fs.writeFileSync(filePath, JSON.stringify(courseData, null, 2));
-
-    const flaggedModules = courseData.modules
-      .filter((mod) => mod.concepts.length === 0)
-      .map((mod) => mod.name);
-
-    res.json({ courseId, ...courseData, flaggedModules });
+    res.json({ courseId, ...course, flaggedModules: flaggedModuleNames(course) });
   } catch (err) {
-    console.error('Supplement error:', err);
-    res.status(err.status || 500).json({ error: err.message || 'Failed to process supplement.' });
+    sendRouteError(res, err, 'Supplement error', 'Failed to process supplement.');
   }
 });
 
