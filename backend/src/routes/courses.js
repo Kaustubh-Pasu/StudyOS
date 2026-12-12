@@ -1,6 +1,7 @@
 const express = require('express');
 const { listCourses, getCourse } = require('../db/courses');
 const { removeCourse } = require('../services/planner');
+const { isValidDate } = require('../lib/dates');
 const { resolveToday } = require('../lib/today');
 const { sendError } = require('../lib/errors');
 const { isValidCourseId } = require('../lib/paths');
@@ -12,12 +13,12 @@ function countOf(modules, field) {
 }
 
 // The soonest assessment on or after `today` across a course's modules, or
-// null if the course has no upcoming dated assessments.
+// null if there is none. A syllabus can give text such as "TBD" as a date.
 function nextAssessment(course, today) {
   return (
     course.modules
       .flatMap((m) => m.assessmentDates)
-      .filter((a) => a.date && a.date >= today)
+      .filter((a) => isValidDate(a.date) && a.date >= today)
       .sort((a, b) => a.date.localeCompare(b.date))[0] || null
   );
 }

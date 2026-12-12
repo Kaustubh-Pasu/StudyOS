@@ -151,6 +151,22 @@ describe('GET /courses', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/today/);
   });
+
+  it('skips assessment dates that are not real when choosing the next one', async () => {
+    const withDates = (id, dates) =>
+      createCourse({
+        ...COURSE_A,
+        id,
+        modules: [{ name: 'M', concepts: [], assessmentDates: dates.map((date) => ({ type: 'exam', date })) }],
+      });
+    withDates('a-mixed', ['TBD', '2027-02-30', '2027-03-05']);
+    withDates('b-unreal', ['TBD', '2027-02-30']);
+
+    const res = await request(app).get('/courses').query({ today: TODAY });
+
+    expect(res.body[0].nextAssessment.date).toBe('2027-03-05');
+    expect(res.body[1].nextAssessment).toBeNull();
+  });
 });
 
 // ── GET /courses/:id ─────────────────────────────────────────────────────────
