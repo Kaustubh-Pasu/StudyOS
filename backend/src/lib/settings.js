@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { settingsFilePath } = require('./paths');
-const { DEFAULT_PROVIDER, getProvider } = require('../services/providers/catalog');
+const { DEFAULT_PROVIDER, PROVIDERS, getProvider } = require('../services/providers/catalog');
 const { ProviderError } = require('../services/providers/errors');
 
 function isObject(value) {
@@ -116,6 +116,11 @@ function resolveConfig(id, overrides = {}, settings = readSettings()) {
   };
 }
 
+// The providers whose key is set outside StudyOS, which it therefore can't delete.
+function environmentKeyLabels() {
+  return PROVIDERS.filter((provider) => env(provider.env.apiKey)).map(({ label }) => label);
+}
+
 function missingField(config) {
   const provider = getProvider(config.id);
   if (provider.keyMode === 'required' && !config.apiKey) return 'apiKey';
@@ -130,5 +135,6 @@ module.exports = {
   activeProviderId,
   resolveConfig,
   missingField,
+  environmentKeyLabels,
   normalizeBaseUrl,
 };

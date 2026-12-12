@@ -1,13 +1,23 @@
+const fs = require('fs');
+const path = require('path');
 const { createCourse, getCourse, listCourses } = require('../db/courses');
 const { getPreferences, savePreferences } = require('../db/preferences');
 const { getPlan, getFinished, completeConcept } = require('../db/plan');
 const { replaceEverything, addCourses, clearEverything } = require('../db/backup');
 const { rebuildPlan } = require('../services/planner');
 const { writeSettings } = require('../lib/settings');
-const { exportData, previewImport, importData } = require('../services/ownData');
+const { databasePath } = require('../lib/paths');
+const { closeDb } = require('../db');
+const {
+  exportData,
+  previewImport,
+  importData,
+  deleteEverything,
+  describeStorage,
+} = require('../services/ownData');
 const { useTempData } = require('./helpers/tempData');
 
-useTempData();
+const dataDir = useTempData();
 
 const TODAY = '2026-12-14'; // a Monday
 const LATER = '2027-03-01';
@@ -230,4 +240,111 @@ describe('importData: add', () => {
 it('refuses an unknown import mode', () => {
   const file = exportFile();
   expect(() => importData({ mode: 'merge', file })).toThrow(expect.objectContaining({ status: 400 }));
+});
+
+// ── delete everything ────────────────────────────────────────────────────────
+
+describe('deleteEverything', () => {
+  const inData = (name) => path.join(dataDir(), name);
+
+  function writeFile(name, content = '{}') {
+    fs.mkdirSync(path.dirname(inData(name)), { recursive: true });
+    fs.writeFileSync(inData(name), content);
+  }
+
+  it('leaves nothing to come back on the next start', () => {
+    writeFile('courses/old-1.json', JSON.stringify({ id: 'old-1', name: 'Old', modules: [] }));
+    writeFile('preferences.json', JSON.stringify({ availableDays: ['Monday'], dailyHours: 2 }));
+    writeFile('schedule.json');
+    expect(listCourses()).toHaveLength(1);
+
+    deleteEverything();
+    closeDb();
+
+    expect(listCourses()).toEqual([]);
+    expect(getPreferences()).toBeNull();
+    expect(fs.readdirSync(dataDir())).toEqual(['studyos.db']);
+  });
+
+  it('removes the AI settings and half-written files, but not files that are not ours', () => {
+    writeSettings({ provider: 'openai', providers: { openai: { apiKey: 'sk-secret-123' } } });
+    writeFile('settings.json.tmp');
+    writeFile('courses/old-1.json.tmp');
+    writeFile('courses/mine.txt');
+    writeFile('notes.txt');
+
+    deleteEverything();
+
+    expect(fs.readdirSync(dataDir()).sort()).toEqual(['courses', 'notes.txt', 'studyos.db']);
+    expect(fs.readdirSync(inData('courses'))).toEqual(['mine.txt']);
+  });
+
+  it('leaves no deleted text inside the database file', () => {
+    makeCourse('cs', 'Distinctive course name', ['Arrays']);
+    expect(fs.readFileSync(databasePath()).includes('Distinctive course name')).toBe(true);
+    deleteEverything();
+    expect(fs.readFileSync(databasePath()).includes('Distinctive course name')).toBe(false);
+  });
+
+  it('works twice in a row', () => {
+    seed();
+    deleteEverything();
+    expect(() => deleteEverything()).not.toThrow();
+  });
+
+  it('names a file it could not remove, and still removes the rest', () => {
+    seed();
+    writeFile('schedule.json');
+    fs.mkdirSync(inData('settings.json')); // a folder can't be removed as a file
+
+    expect(() => deleteEverything()).toThrow(
+      expect.objectContaining({ status: 500, message: expect.stringContaining('settings.json') })
+    );
+    expect(listCourses()).toEqual([]);
+    expect(fs.existsSync(inData('schedule.json'))).toBe(false);
+  });
+});
+
+// ── describe storage ─────────────────────────────────────────────────────────
+
+describe('describeStorage', () => {
+  const savedEnv = { ...process.env };
+  afterEach(() => {
+    process.env = { ...savedEnv };
+  });
+
+  it('reports the folder, files and counts', () => {
+    delete process.env.STUDYOS_IN_DOCKER;
+    seed();
+    writeSettings({ provider: 'gemini', providers: {} });
+    fs.mkdirSync(path.join(dataDir(), 'courses'));
+    fs.writeFileSync(path.join(dataDir(), 'courses', 'a.json'), '12345');
+
+    const storage = describeStorage();
+
+    expect(storage).toMatchObject({
+      folder: dataDir(),
+      inDocker: false,
+      counts: { courses: 2, concepts: 5, finished: 1 },
+    });
+    expect(storage.files).toEqual([
+      { name: 'studyos.db', bytes: fs.statSync(databasePath()).size },
+      { name: 'settings.json', bytes: expect.any(Number) },
+      { name: 'courses/', bytes: 5 },
+    ]);
+  });
+
+  it('says when it runs in Docker', () => {
+    process.env.STUDYOS_IN_DOCKER = '1';
+    expect(describeStorage().inDocker).toBe(true);
+  });
+
+  it('names the providers whose key comes from the environment, never the key', () => {
+    process.env.OPENAI_API_KEY = 'sk-env-456';
+    process.env.GEMINI_API_KEY = '';
+    const storage = describeStorage();
+    expect(storage.environmentKeys).toContain('OpenAI');
+    expect(storage.environmentKeys).not.toContain('Gemini');
+    expect(JSON.stringify(storage)).not.toContain('sk-env-456');
+  });
 });

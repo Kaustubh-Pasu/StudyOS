@@ -1,12 +1,24 @@
+const path = require('path');
 const { transaction } = require('../db');
 const { listCourses } = require('../db/courses');
-const { getSchedule } = require('../db/plan');
-const { readEverything, replaceEverything, addCourses } = require('../db/backup');
+const { getFinished, getSchedule } = require('../db/plan');
+const {
+  readEverything,
+  replaceEverything,
+  addCourses,
+  clearEverything,
+} = require('../db/backup');
 const { rebuildIfPossible } = require('./planner');
 const { buildBackup, parseBackup, summarizeBackup } = require('./backupFile');
+const { listDataFiles, removeJsonFiles } = require('../lib/dataFiles');
 const { RequestError } = require('../lib/errors');
+const { dataDir } = require('../lib/paths');
+const { environmentKeyLabels } = require('../lib/settings');
 
-// What a student can do with their own data: take a copy and bring one back.
+// What a student can do with their own data: see what is stored, take a copy,
+// bring one back, and delete it all.
+
+// ── export and import ────────────────────────────────────────────────────────
 
 function exportData(now) {
   return buildBackup(readEverything(), now.toISOString());
@@ -58,4 +70,37 @@ function chooseCourses(backup, courseIds) {
   return courses;
 }
 
-module.exports = { exportData, previewImport, importData };
+// ── delete and describe ──────────────────────────────────────────────────────
+
+// Safe to run again if part of it fails.
+function deleteEverything() {
+  clearEverything();
+  const failed = removeJsonFiles();
+  if (failed.length > 0) {
+    throw new RequestError(
+      `Your courses and progress were deleted, but these files could not be removed: ` +
+        `${failed.join(', ')}. Try again, or remove them yourself.`,
+      500
+    );
+  }
+}
+
+// In Docker the folder is inside the container, which the screen has to explain.
+// The Docker image sets STUDYOS_IN_DOCKER.
+function describeStorage() {
+  const courses = listCourses();
+  const modules = courses.flatMap((course) => course.modules);
+  return {
+    folder: path.resolve(dataDir()),
+    inDocker: process.env.STUDYOS_IN_DOCKER === '1',
+    files: listDataFiles(),
+    counts: {
+      courses: courses.length,
+      concepts: modules.reduce((sum, mod) => sum + mod.concepts.length, 0),
+      finished: getFinished().length,
+    },
+    environmentKeys: environmentKeyLabels(),
+  };
+}
+
+module.exports = { exportData, previewImport, importData, deleteEverything, describeStorage };
