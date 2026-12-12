@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { coursesDir, prefsFilePath, schedulePath, isValidCourseId } = require('../lib/paths');
+const { isValidDate } = require('../lib/dates');
 const { createCourse } = require('./courses');
 const { savePreferences } = require('./preferences');
 const { replacePlan, completeConcept } = require('./plan');
@@ -9,8 +10,6 @@ const { replacePlan, completeConcept } = require('./plan');
 // Runs inside the transaction that creates the schema, so a bad file rolls
 // everything back and the next start tries again. The old files are only
 // ever read, never changed.
-
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function importJson() {
   const courses = importCourses();
@@ -87,7 +86,7 @@ function importPreferences() {
     Array.isArray(availableDays) &&
     availableDays.length > 0 &&
     availableDays.every((day) => typeof day === 'string') &&
-    typeof dailyHours === 'number' &&
+    Number.isFinite(dailyHours) &&
     dailyHours > 0 &&
     (courseModes === undefined || isPlainObject(courseModes));
   if (!usable) throw new Error('Could not import preferences.json: it has unusable values');
@@ -152,7 +151,7 @@ function groupTasks(schedule, courses) {
 
   for (const date of Object.keys(schedule).sort()) {
     const tasks = Array.isArray(schedule[date]) ? schedule[date] : [];
-    if (!DATE_PATTERN.test(date)) {
+    if (!isValidDate(date)) {
       unmatched += tasks.length;
       continue;
     }

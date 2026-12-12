@@ -26,6 +26,18 @@ function isValidDate(value) {
   );
 }
 
+// The closest real date to a string shaped like YYYY-MM-DD: 2026-02-30 becomes
+// 2026-02-28. Real dates come back unchanged.
+function clampDate(dateStr) {
+  const [year, month, day] = DATE_PATTERN.exec(dateStr).slice(1).map(Number);
+  const realMonth = Math.min(Math.max(month, 1), 12);
+  const firstOfMonth = toUtcDate(formatDate(year, realMonth, 1));
+  // Day 0 of the next month is the last day of this one.
+  firstOfMonth.setUTCMonth(realMonth, 0);
+  const lastDay = firstOfMonth.getUTCDate();
+  return formatDate(year, realMonth, Math.min(Math.max(day, 1), lastDay));
+}
+
 function addDays(dateStr, n) {
   const date = toUtcDate(dateStr);
   date.setUTCDate(date.getUTCDate() + n);
@@ -41,4 +53,4 @@ function toLocalDate(date) {
   return formatDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
 }
 
-module.exports = { WEEKDAYS, isValidDate, addDays, weekdayName, toLocalDate };
+module.exports = { WEEKDAYS, isValidDate, clampDate, addDays, weekdayName, toLocalDate };

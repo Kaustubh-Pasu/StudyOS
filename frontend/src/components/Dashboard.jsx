@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
-import { daysUntil, computeStreak, perCourseProgress, dayLabel, shortDate } from '../lib/dashboard';
+import {
+  upcomingAssessments,
+  computeStreak,
+  perCourseProgress,
+  dayLabel,
+  shortDate,
+} from '../lib/dashboard';
 import { localToday } from '../lib/today';
 import RescheduleModal from './RescheduleModal';
 import PlanWarning from './PlanWarning';
@@ -20,8 +26,8 @@ function greeting(hour) {
 }
 
 // The Today home: greeting, stat tiles, today's plan, upcoming assessments, and
-// per-course progress.
-export default function Dashboard({ onAddCourse }) {
+// per-course progress. needsSetup: no study days and hours are saved.
+export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) {
   const today = new Date();
   const todayStr = localToday();
   const [schedule, setSchedule] = useState(null);
@@ -125,17 +131,26 @@ export default function Dashboard({ onAddCourse }) {
   // (pre-fetch) so these are safe to compute unconditionally on every render.
   const streak = computeStreak(schedule || {}, todayStr);
   const activeCourses = courses.length;
-  const upcomingAssessments = courses
-    .filter((c) => c.nextAssessment)
-    .map((c) => ({ course: c.name, ...c.nextAssessment, days: daysUntil(c.nextAssessment.date, todayStr) }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const nextA = upcomingAssessments[0] || null;
+  const assessments = upcomingAssessments(courses, todayStr);
+  const nextA = assessments[0] || null;
   const upcomingDays = Object.keys(schedule || {})
     .filter((d) => d > todayStr)
     .sort()
     .slice(0, 7)
     .map((d) => ({ date: d, count: schedule?.[d]?.length ?? 0 }));
   const courseProgress = perCourseProgress(schedule || {}, courses);
+
+  const setupPrompt = needsSetup && courses.length > 0 && (
+    <div className="card settings-row">
+      <div className="settings-row-text">
+        <p className="settings-row-title">Finish setting up</p>
+        <p className="settings-row-desc">
+          Choose your study days and hours so StudyOS can plan your courses.
+        </p>
+      </div>
+      <button className="btn-primary" onClick={onSetup}>Finish setup</button>
+    </div>
+  );
 
   return (
     <div className="dashboard">
@@ -164,16 +179,19 @@ export default function Dashboard({ onAddCourse }) {
       ) : error ? (
         <p className="error" role="alert">{error}</p>
       ) : !hasAnySchedule ? (
-        <div className="empty-state">
-          <div className="empty-state__icon" aria-hidden="true">📚</div>
-          <p className="empty-state__title">No study plan yet</p>
-          <p className="empty-state__body">
-            Add a course and generate a schedule to see your daily plan here.
-          </p>
-          <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
-        </div>
+        setupPrompt || (
+          <div className="empty-state">
+            <div className="empty-state__icon" aria-hidden="true">📚</div>
+            <p className="empty-state__title">No study plan yet</p>
+            <p className="empty-state__body">
+              Add a course and generate a schedule to see your daily plan here.
+            </p>
+            <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
+          </div>
+        )
       ) : (
         <>
+          {setupPrompt}
           <div className="stat-grid">
             <div className="stat-tile">
               <span className="stat-tile__label">Today</span>
@@ -274,13 +292,13 @@ export default function Dashboard({ onAddCourse }) {
             )}
           </section>
 
-          {(upcomingAssessments.length > 0 || upcomingDays.length > 0) && (
+          {(assessments.length > 0 || upcomingDays.length > 0) && (
             <section className="dash-section">
               <div className="section-header">
                 <span className="eyebrow">Upcoming</span>
               </div>
               <div>
-                {upcomingAssessments.map((a) => (
+                {assessments.map((a) => (
                   <div className="assessment-row" key={`${a.course}-${a.date}`}>
                     <span>{a.course}</span>
                     <span className="badge">{a.type}</span>

@@ -3,17 +3,7 @@ import { API_BASE } from '../lib/api';
 import { localToday } from '../lib/today';
 import { perCourseProgress } from '../lib/dashboard';
 import { courseDotColor } from '../lib/courseColor';
-
-function formatDate(iso) {
-  if (!iso) return null;
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function pluralize(count, noun) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
+import { formatDate, pluralize } from '../lib/format';
 
 export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
   const [courses, setCourses] = useState(null);

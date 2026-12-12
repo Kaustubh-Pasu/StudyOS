@@ -71,6 +71,14 @@ a single course the plan is unchanged, because work is already placed as early a
 possible. If aiming early would make more concepts miss an assessment, the plan is
 built without it.
 
+**The student can export, import and delete everything from Settings.**
+The export is one versioned JSON file without AI settings or API keys. An import
+either replaces everything, restoring the plan as exported, or adds chosen courses
+and replans from today without touching existing courses, finished work or hours.
+Files are checked in full, then written in one transaction. There is no undo;
+exporting first is the way back. The design is in
+`docs/superpowers/specs/2026-12-12-own-your-data-design.md`.
+
 **"Today" is the browser's date.**
 The browser sends its local date as `today`; a malformed one is a 400 and a missing
 one falls back to the server's local date. The server's clock can't be trusted
@@ -101,6 +109,14 @@ dev servers meanwhile.
   context size, and without it long syllabi are cut off with no warning.
 - **The backend listens on this computer only** — there is no login, so anyone on
   the same network could otherwise read data or change the AI provider.
+- **Requests for any other host name are refused** — a website can point its own
+  domain at `127.0.0.1` (DNS rebinding). The browser then treats StudyOS as part of
+  that site, so CORS doesn't protect it, and the site could read, export or delete
+  everything. The `Host` header still shows the site's name, so `lib/localOnly.js`
+  checks it. People who run StudyOS on their own server list its exact names in
+  `ALLOWED_HOSTS`. There is no wildcard, because it would bring the problem back.
+  The trade-off is that anyone already opening it from another computer must set
+  this after updating.
 - **SQLite over JSON files** — the JSON files kept finished work only inside the
   schedule, so rebuilding the schedule could erase it, and one failed write could
   leave courses, preferences and schedule out of step. In SQLite the plan and
@@ -122,6 +138,16 @@ dev servers meanwhile.
   upgraded on first start without anyone doing anything, and the originals stay
   as a fallback. If an old file can't be read, startup stops and names it,
   because skipping it could lose a course unnoticed.
+- **JSON export over a copy of `studyos.db`** — it is readable, can hold a single
+  course to add, and can be checked field by field. Opening a database file someone
+  else sent is harder to do safely. The trade-off is keeping our own checks.
+- **A format version separate from the schema version** — a schema change then
+  doesn't make old exports unreadable.
+- **Finished work left out when adding courses** — the file may be a classmate's,
+  and their progress shouldn't count as yours. A checkbox includes it.
+- **Deleting empties the database instead of removing the file** — with no
+  database, the next start would count as a new install and import any old JSON
+  files left behind.
 - **Deterministic scheduler over "ask the LLM for a schedule"** — a rules-based
   engine gives consistent, explainable plans, costs nothing to re-run on every
   edit, and can be covered by fast unit tests. LLM-authored schedules would be

@@ -273,4 +273,20 @@ describe('importing existing JSON data', () => {
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toMatch(/3/);
   });
+
+  it('skips tasks on a date that does not exist', () => {
+    writeJson('courses/bio-1.json', oldCourse());
+    writeJson('schedule.json', { '2026-02-30': [task('Membranes', true), task('Organelles')] });
+
+    getDb();
+
+    expect(getFinished()).toEqual([]);
+    expect(getPlan()).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('skipped 2 scheduled task(s)'));
+  });
+
+  it('refuses hours too large to be a number', () => {
+    writeJson('preferences.json', '{"availableDays":["Monday"],"dailyHours":1e999}');
+    expect(() => getDb()).toThrow('preferences.json');
+  });
 });

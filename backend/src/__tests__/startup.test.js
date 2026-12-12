@@ -1,4 +1,5 @@
 const fs = require('fs');
+const http = require('http');
 const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -63,5 +64,63 @@ describe('server startup', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+  });
+
+  describe('when running', () => {
+    let port;
+
+    beforeEach(async () => {
+      port = await freePort();
+      await startServer(port, (output) => output.stdout.includes('running on'));
+    });
+
+    // Uses http.request because fetch does not allow setting Host.
+    function send(method, requestPath, headers = {}) {
+      return new Promise((resolve, reject) => {
+        const req = http.request({ host: '127.0.0.1', port, method, path: requestPath, headers }, (res) => {
+          let body = '';
+          res.on('data', (chunk) => { body += chunk; });
+          res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body }));
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    }
+
+    it('previews an export larger than the usual 100 KB limit', async () => {
+      const modules = [{ name: 'x'.repeat(300 * 1024), assessments: [], concepts: [] }];
+      const file = { app: 'studyos', formatVersion: 1, courses: [{ id: 'big', name: 'Big', modules }] };
+      const res = await fetch(`http://127.0.0.1:${port}/data/import/preview`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file }),
+      });
+      expect(res.status).toBe(200);
+    });
+
+    it('does not let another website delete the data', async () => {
+      const res = await send('OPTIONS', '/data', {
+        Origin: 'http://evil.example',
+        'Access-Control-Request-Method': 'DELETE',
+      });
+      expect(res.headers['access-control-allow-origin']).not.toBe('http://evil.example');
+      expect(res.headers['access-control-allow-origin']).not.toBe('*');
+    });
+
+    it.each([
+      ['GET', '/data/export'],
+      ['DELETE', '/data'],
+      ['GET', '/courses'],
+      ['GET', '/health'],
+    ])('refuses %s %s sent to another host name', async (method, requestPath) => {
+      const res = await send(method, requestPath, { Host: `evil.example:${port}` });
+      expect(res.status).toBe(403);
+      expect(JSON.parse(res.body)).toEqual({ error: expect.any(String) });
+    });
+
+    it.each(['localhost', '[::1]'])('answers requests sent to %s', async (name) => {
+      const res = await send('GET', '/data', { Host: `${name}:${port}` });
+      expect(res.status).toBe(200);
+    });
   });
 });

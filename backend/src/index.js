@@ -8,6 +8,8 @@ const preferencesRouter = require('./routes/preferences');
 const scheduleRouter = require('./routes/schedule');
 const coursesRouter = require('./routes/courses');
 const settingsRouter = require('./routes/settings');
+const dataRouter = require('./routes/data');
+const { localOnly } = require('./lib/localOnly');
 const { getDb } = require('./db');
 
 const app = express();
@@ -16,9 +18,11 @@ const PORT = process.env.PORT || 3001;
 const ALLOWED_ORIGINS = process.env.FRONTEND_URL
   ? [process.env.FRONTEND_URL]
   : ['http://localhost:5173', 'http://localhost:3000'];
+app.use(localOnly);
 app.use(cors({ origin: ALLOWED_ORIGINS }));
-app.use(express.json());
 app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
+app.use('/data', dataRouter); // before express.json(): it accepts larger bodies
+app.use(express.json());
 app.get('/health', (_req, res) => res.json({ ok: true }));
 app.use('/upload', uploadRouter);
 app.use('/chat', chatRouter);

@@ -63,6 +63,40 @@ function completeConcept(conceptId, today) {
   });
 }
 
+// ── export and import ────────────────────────────────────────────────────────
+
+// Map of concept id to { planned: { date, position } } or
+// { finished: { plannedOn, position, finishedOn } }.
+function getProgress() {
+  const db = getDb();
+  const progress = new Map();
+  for (const { conceptId, date, position } of getPlan()) {
+    progress.set(conceptId, { planned: { date, position } });
+  }
+  for (const row of db.prepare('SELECT * FROM completions').all()) {
+    const { concept_id: conceptId, planned_on: plannedOn, position, finished_on: finishedOn } = row;
+    progress.set(conceptId, { finished: { plannedOn, position, finishedOn } });
+  }
+  return progress;
+}
+
+// Stores what getProgress returned for a concept that has no progress yet.
+function addProgress(conceptId, { planned, finished }) {
+  const db = getDb();
+  if (planned) {
+    db.prepare('INSERT INTO plan (concept_id, planned_on, position) VALUES (?, ?, ?)').run(
+      conceptId,
+      planned.date,
+      planned.position
+    );
+  }
+  if (finished) {
+    db.prepare(
+      'INSERT INTO completions (concept_id, planned_on, position, finished_on) VALUES (?, ?, ?, ?)'
+    ).run(conceptId, finished.plannedOn, finished.position, finished.finishedOn);
+  }
+}
+
 // ── combined view ────────────────────────────────────────────────────────────
 
 // { [date]: Task[] } with dates ascending and tasks ordered by position, then
@@ -95,4 +129,12 @@ function getSchedule() {
   return schedule;
 }
 
-module.exports = { getPlan, replacePlan, getFinished, completeConcept, getSchedule };
+module.exports = {
+  getPlan,
+  replacePlan,
+  getFinished,
+  completeConcept,
+  getProgress,
+  addProgress,
+  getSchedule,
+};

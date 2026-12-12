@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { toDateStr, daysUntil, computeStreak, perCourseProgress, dayLabel, shortDate } from './dashboard';
+import {
+  toDateStr,
+  isRealDate,
+  daysUntil,
+  upcomingAssessments,
+  computeStreak,
+  perCourseProgress,
+  dayLabel,
+  shortDate,
+} from './dashboard';
 
 describe('toDateStr', () => {
   it('formats local Y-M-D, zero-padded', () => {
@@ -13,6 +22,40 @@ describe('daysUntil', () => {
     expect(daysUntil('2026-07-10', '2026-07-06')).toBe(4);
     expect(daysUntil('2026-07-06', '2026-07-06')).toBe(0);
     expect(daysUntil('2026-07-05', '2026-07-06')).toBe(-1);
+  });
+});
+
+describe('isRealDate', () => {
+  it.each(['2026-07-10', '2028-02-29'])('accepts %s', (date) => {
+    expect(isRealDate(date)).toBe(true);
+  });
+
+  it.each(['TBD', '', null, undefined, '2026-02-30', '2026-13-01', '2026-7-1', 'Week 5'])(
+    'refuses %s',
+    (date) => {
+      expect(isRealDate(date)).toBe(false);
+    }
+  );
+});
+
+describe('upcomingAssessments', () => {
+  const course = (name, date) => ({
+    name,
+    nextAssessment: date === undefined ? null : { type: 'exam', date, description: '' },
+  });
+
+  it('lists only real dates, soonest first, with the days left', () => {
+    const courses = [
+      course('Undated', 'TBD'),
+      course('Later', '2026-07-20'),
+      course('Impossible', '2026-02-30'),
+      course('None'),
+      course('Sooner', '2026-07-10'),
+    ];
+    expect(upcomingAssessments(courses, '2026-07-06')).toEqual([
+      { course: 'Sooner', type: 'exam', date: '2026-07-10', description: '', days: 4 },
+      { course: 'Later', type: 'exam', date: '2026-07-20', description: '', days: 14 },
+    ]);
   });
 });
 

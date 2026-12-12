@@ -47,6 +47,20 @@ function rebuildPlan(today) {
   });
 }
 
+// Rebuilds the plan after courses were added or removed. Returns false, leaving
+// the plan as it was, when there is nothing to plan or setup isn't finished.
+function rebuildIfPossible(today) {
+  try {
+    rebuildPlan(today);
+    return true;
+  } catch (err) {
+    // Safe to swallow: rebuildPlan throws every RequestError before it
+    // writes anything, so this cannot commit a half-built plan.
+    if (!(err instanceof RequestError)) throw err;
+    return false;
+  }
+}
+
 // Which upcoming assessments the saved plan cannot cover, and what would fix it.
 function getWarnings(today) {
   const input = loadInput(today);
@@ -80,17 +94,9 @@ function reschedule(preferenceUpdates, today) {
 function removeCourse(courseId, today) {
   return transaction(() => {
     if (!deleteCourse(courseId)) return false;
-    if (listCourses().length > 0 && getPreferences()) {
-      try {
-        rebuildPlan(today);
-      } catch (err) {
-        // Safe to swallow: rebuildPlan throws every RequestError before it
-        // writes anything, so this cannot commit a half-built plan.
-        if (!(err instanceof RequestError)) throw err;
-      }
-    }
+    rebuildIfPossible(today);
     return true;
   });
 }
 
-module.exports = { rebuildPlan, getWarnings, reschedule, removeCourse };
+module.exports = { rebuildPlan, rebuildIfPossible, getWarnings, reschedule, removeCourse };

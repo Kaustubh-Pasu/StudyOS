@@ -14,10 +14,31 @@ export function toDateStr(d) {
   return `${y}-${m}-${day}`;
 }
 
+// True only for a calendar date that exists, written as YYYY-MM-DD. A syllabus can
+// say "TBD", and an AI model can return 2026-02-30, which Date would roll over.
+export function isRealDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T12:00:00`);
+  return !Number.isNaN(d.getTime()) && toDateStr(d) === value;
+}
+
 // Whole days from todayStr to dateStr. Anchored at noon so a DST transition
 // (a 23- or 25-hour day) can't round to the wrong number of days.
 export function daysUntil(dateStr, todayStr) {
   return Math.round((new Date(`${dateStr}T12:00:00`) - new Date(`${todayStr}T12:00:00`)) / 86400000);
+}
+
+// Each course's next assessment, soonest first. One without a real date is left
+// out: there are no days to count, and it has no place in the order.
+export function upcomingAssessments(courses, todayStr) {
+  return courses
+    .filter((c) => isRealDate(c.nextAssessment?.date))
+    .map((c) => ({
+      course: c.name,
+      ...c.nextAssessment,
+      days: daysUntil(c.nextAssessment.date, todayStr),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // Consecutive fully-completed study days ending before today. Days with no

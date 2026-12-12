@@ -32,6 +32,8 @@ const SCHEDULE = {
   ],
 };
 
+const COURSES = [{ id: 'c1', name: 'CS 101', conceptCount: 1 }];
+
 const NO_WARNINGS = { assessments: [], fix: null };
 
 function deferred() {
@@ -46,7 +48,7 @@ function respond(body, ok = true) {
 
 // Routes the dashboard's requests. `warnings` is one reply, or a list answered in
 // order (the last repeats). A reply is a body, a promise of one, or an Error to fail with.
-function stubApi({ warnings = NO_WARNINGS } = {}) {
+function stubApi({ warnings = NO_WARNINGS, courses = COURSES, schedule = SCHEDULE } = {}) {
   const replies = [].concat(warnings);
   const fetchMock = vi.fn(async (url, options = {}) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
@@ -56,8 +58,8 @@ function stubApi({ warnings = NO_WARNINGS } = {}) {
       return respond(reply);
     }
     if (path === '/schedule/complete') return respond({ ok: true });
-    if (path === '/schedule') return respond(SCHEDULE);
-    if (path === '/courses') return respond([{ id: 'c1', name: 'CS 101', conceptCount: 1 }]);
+    if (path === '/schedule') return respond(schedule);
+    if (path === '/courses') return respond(courses);
     if (path === '/chat') return respond({ message: 'What changed?' });
     return respond({}, false);
   });
@@ -149,6 +151,25 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('leaves out assessments that have no real date', async () => {
+    const withDate = (id, name, date) => ({
+      id, name, conceptCount: 1, nextAssessment: { type: 'exam', date, description: '' },
+    });
+    stubApi({
+      courses: [
+        withDate('a', 'ART 1', '2026-02-30'),
+        withDate('b', 'BIO 1', 'TBD'),
+        withDate('c', 'CS 101', '2026-07-10'),
+      ],
+    });
+    render(<Dashboard onAddCourse={() => {}} />);
+
+    await screen.findByText('CS 101 exam');
+    screen.getByText('In 4d');
+    expect(screen.getAllByText('exam')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('NaN');
+  });
+
   it('sends the local date when finishing a task', async () => {
     const fetchMock = stubApi();
     render(<Dashboard onAddCourse={() => {}} />);
@@ -159,5 +180,26 @@ describe('Dashboard', () => {
     const [, options] = callsTo(fetchMock, '/schedule/complete')[0];
     expect(options.method).toBe('PATCH');
     expect(JSON.parse(options.body)).toEqual({ date: TODAY, taskId: 't1', today: TODAY });
+  });
+});
+
+describe('when study days and hours are not set', () => {
+  it.each([
+    ['there is no plan', {}],
+    ['a restored plan exists', SCHEDULE],
+  ])('offers to finish setup when %s', async (_case, schedule) => {
+    const onSetup = vi.fn();
+    stubApi({ schedule });
+    render(<Dashboard needsSetup onSetup={onSetup} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
+    expect(onSetup).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('No study plan yet')).toBeNull();
+  });
+
+  it('asks for a course first when there is none', async () => {
+    stubApi({ schedule: {}, courses: [] });
+    render(<Dashboard needsSetup />);
+    await screen.findByRole('button', { name: 'Add a course' });
+    expect(screen.queryByRole('button', { name: 'Finish setup' })).toBeNull();
   });
 });

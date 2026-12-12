@@ -35,10 +35,11 @@ function Icon({ name }) {
 
 export default function Sidebar({
   view,
+  dataVersion,
   setupDone,
   onNavigate,
   onAddCourse,
-  onRevisit,
+  onSetup,
   theme,
   onCycleTheme,
 }) {
@@ -48,7 +49,8 @@ export default function Sidebar({
   const hamburgerRef = useRef(null);
   const wasOpen = useRef(false);
 
-  // Refetch when the active view changes so the list reflects adds/deletes.
+  // Refetch when the active view changes, or Settings imports or deletes data, so
+  // the list reflects adds/deletes.
   useEffect(() => {
     const controller = new AbortController();
     fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal })
@@ -56,7 +58,7 @@ export default function Sidebar({
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});
     return () => controller.abort();
-  }, [view]);
+  }, [view, dataVersion]);
 
   // Close the mobile drawer on Escape.
   useEffect(() => {
@@ -78,6 +80,9 @@ export default function Sidebar({
     setOpen(false);
   }
 
+  // setupDone is null until it is known, so the link doesn't change as the app opens.
+  const needsSetup = setupDone === false && courses.length > 0;
+  const setupLabel = needsSetup ? 'Finish setup' : 'Revisit setup';
   const themeLabel = theme === 'light' ? 'Light' : theme === 'dark' ? 'Dark' : 'System';
   const themeIcon = theme === 'light' ? 'sun' : theme === 'dark' ? 'moon' : 'auto';
 
@@ -154,15 +159,15 @@ export default function Sidebar({
         </div>
 
         <div className="sidebar__footer">
-          {setupDone && (
+          {(setupDone || needsSetup) && (
             <button
               className="nav-item"
-              onClick={() => { onRevisit(); setOpen(false); }}
-              aria-label="Revisit setup"
-              title="Revisit setup"
+              onClick={() => { onSetup(); setOpen(false); }}
+              aria-label={setupLabel}
+              title={setupLabel}
             >
               <span className="nav-item__icon"><Icon name="rotate" /></span>
-              <span className="nav-item__label">Revisit setup</span>
+              <span className="nav-item__label">{setupLabel}</span>
             </button>
           )}
           <button
