@@ -9,10 +9,20 @@ afterEach(() => {
 });
 
 describe('Settings', () => {
-  it('offers the theme control and the AI provider form', async () => {
+  it('offers the theme control, the AI provider form and your data', async () => {
     const provider = { id: 'x', label: 'X', keyMode: 'none', baseUrl: '', model: '' };
     const body = { provider: 'x', ready: false, providers: [provider] };
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => body }));
+    const storage = {
+      folder: '/data',
+      inDocker: false,
+      files: [],
+      counts: { courses: 0, concepts: 0, finished: 0 },
+      environmentKeys: [],
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url) => ({
+      ok: true,
+      json: async () => (url.endsWith('/data') ? storage : body),
+    })));
     const setTheme = vi.fn();
 
     render(<Settings theme="light" setTheme={setTheme} />);
@@ -21,5 +31,6 @@ describe('Settings', () => {
     expect(setTheme).toHaveBeenCalledWith('dark');
     screen.getByRole('heading', { name: 'AI provider' });
     await screen.findByLabelText('Provider');
+    await screen.findByText(/Stored on this computer/);
   });
 });

@@ -35,6 +35,7 @@ function Icon({ name }) {
 
 export default function Sidebar({
   view,
+  dataVersion,
   setupDone,
   onNavigate,
   onAddCourse,
@@ -48,7 +49,8 @@ export default function Sidebar({
   const hamburgerRef = useRef(null);
   const wasOpen = useRef(false);
 
-  // Refetch when the active view changes so the list reflects adds/deletes.
+  // Refetch when the active view changes, or Settings imports or deletes data, so
+  // the list reflects adds/deletes.
   useEffect(() => {
     const controller = new AbortController();
     fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal })
@@ -56,7 +58,7 @@ export default function Sidebar({
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});
     return () => controller.abort();
-  }, [view]);
+  }, [view, dataVersion]);
 
   // Close the mobile drawer on Escape.
   useEffect(() => {

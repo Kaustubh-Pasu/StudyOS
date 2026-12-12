@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import CourseCreation from './components/CourseCreation';
 import ConceptReview from './components/ConceptReview';
 import SupplementUpload from './components/SupplementUpload';
@@ -29,6 +29,8 @@ export default function App() {
   const [setupDone, setSetupDone] = useState(false);
   const [revisiting, setRevisiting] = useState(false);
   const [aiReady, setAiReady] = useState(true);
+  const [dataVersion, setDataVersion] = useState(0); // bumped when Settings changes stored data
+  const mainRef = useRef(null);
   const { theme, cycle, setTheme } = useTheme();
 
   // Re-checks whether saved preferences (setup) exist and an AI provider is
@@ -114,10 +116,28 @@ export default function App() {
     setAiReady(true);
   }
 
+  // Settings imported data, or a delete stopped partway: what was loaded before
+  // can be out of date.
+  function handleDataChanged() {
+    setCourseData(null);
+    setDataVersion((version) => version + 1);
+    refresh();
+  }
+
+  // Back to a first run. The button that had keyboard focus is gone, so focus
+  // moves to the new screen.
+  function handleDataDeleted() {
+    handleDataChanged();
+    setTheme('system');
+    setView(VIEWS.CREATE);
+    mainRef.current.focus();
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
         view={view}
+        dataVersion={dataVersion}
         setupDone={setupDone}
         onNavigate={handleNavigate}
         onAddCourse={() => setView(VIEWS.CREATE)}
@@ -125,7 +145,7 @@ export default function App() {
         theme={theme}
         onCycleTheme={cycle}
       />
-      <main className="app-main">
+      <main className="app-main" ref={mainRef} tabIndex={-1}>
         {!aiReady && view !== VIEWS.SETTINGS && (
           <div className="settings-banner">
             <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
@@ -165,7 +185,14 @@ export default function App() {
             <CoursesView onAddCourse={() => setView(VIEWS.CREATE)} onChanged={refresh} />
           )}
           {view === VIEWS.SETTINGS && (
-            <Settings onSaved={handleSettingsSaved} theme={theme} setTheme={setTheme} />
+            <Settings
+              onSaved={handleSettingsSaved}
+              onDataChanged={handleDataChanged}
+              onDataDeleted={handleDataDeleted}
+              onSetup={handleRevisit}
+              theme={theme}
+              setTheme={setTheme}
+            />
           )}
         </div>
       </main>

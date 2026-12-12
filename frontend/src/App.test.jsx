@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import App from './App';
+import { API_BASE } from './lib/api';
 
 const BANNER = 'Choose an AI provider in Settings to enable syllabus parsing and chat.';
 
@@ -38,5 +39,79 @@ describe('AI provider banner', () => {
     await waitFor(() => expect(mockFetch.mock.calls.length).toBeGreaterThan(2));
     await new Promise((resolve) => setTimeout(resolve));
     expect(screen.queryByText(BANNER)).toBeNull();
+  });
+});
+
+describe('changing your data in Settings', () => {
+  const COURSE = { id: 'bio', name: 'BIO 110' };
+  const STORAGE = {
+    folder: '/data',
+    inDocker: false,
+    files: [],
+    counts: { courses: 1, concepts: 1, finished: 0 },
+    environmentKeys: [],
+  };
+  const PREVIEW = {
+    exportedAt: null,
+    hasPreferences: false,
+    courses: [{ ...COURSE, conceptCount: 1, finishedCount: 0, status: 'new' }],
+  };
+
+  // A small stand-in for the server: importing adds the course, deleting clears it.
+  function stubServer(courses) {
+    stubSettings(true);
+    const ok = (body) => ({ ok: true, json: async () => body });
+    const routes = {
+      'GET /settings': () => ok({ provider: 'x', ready: true, providers: [{ id: 'x', label: 'X', keyMode: 'none', baseUrl: '', model: '' }] }),
+      'GET /courses': () => ok(courses),
+      'GET /data': () => ok(STORAGE),
+      'POST /data/import/preview': () => ok(PREVIEW),
+      'POST /data/import': () => {
+        courses = [COURSE];
+        return ok({ courseCount: 1, planned: true });
+      },
+      'DELETE /data': () => {
+        courses = [];
+        return ok({ ok: true });
+      },
+    };
+    vi.stubGlobal('fetch', vi.fn(async (url, options) => {
+      const path = url.slice(API_BASE.length).split('?')[0];
+      const route = routes[`${options?.method ?? 'GET'} ${path}`];
+      return route ? route() : { ok: false, status: 404, json: async () => ({}) };
+    }));
+  }
+
+  async function openSettings() {
+    render(<App />);
+    await screen.findByRole('heading', { name: /Add a Course|Courses/ }); // the landing screen
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    await screen.findByText(/Stored on this computer/);
+  }
+
+  it('lists an imported course in the sidebar right away', async () => {
+    stubServer([]);
+    await openSettings();
+    const file = new File(['{}'], 'a.json');
+    file.text = async () => '{}'; // jsdom doesn't implement it
+    fireEvent.change(screen.getByLabelText('Export file to import'), { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add 1 course' }));
+    await screen.findByRole('button', { name: 'BIO 110' });
+  });
+
+  it('opens the create screen with the system theme after deleting everything', async () => {
+    stubServer([COURSE]);
+    await openSettings();
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }));
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete everything' }));
+    fireEvent.change(screen.getByLabelText(/Type delete/), { target: { value: 'delete' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete permanently' }));
+
+    await screen.findByRole('heading', { name: 'Add a Course' });
+    expect(document.documentElement.dataset.theme).toBeUndefined();
+    expect(document.activeElement).toBe(screen.getByRole('main'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'BIO 110' })).toBeNull());
   });
 });

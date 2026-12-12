@@ -1,4 +1,5 @@
 import AiProviderSettings from './AiProviderSettings';
+import DataSettings from './DataSettings';
 
 const THEME_OPTIONS = [
   { key: 'system', label: 'System' },
@@ -8,11 +9,18 @@ const THEME_OPTIONS = [
 
 // theme/setTheme come from App (which owns the single useTheme instance) so the
 // Settings control and the sidebar toggle share one source of truth.
-export default function Settings({ onSaved, theme, setTheme = () => {} }) {
+export default function Settings({
+  onSaved,
+  onDataChanged,
+  onDataDeleted,
+  onSetup,
+  theme,
+  setTheme = () => {},
+}) {
   return (
     <div className="screen screen--narrow">
       <h1>Settings</h1>
-      <p className="subtitle">Manage your appearance and AI provider.</p>
+      <p className="subtitle">Manage your appearance, AI provider and data.</p>
 
       <div className="card settings-card">
         <div className="settings-row">
@@ -37,6 +45,7 @@ export default function Settings({ onSaved, theme, setTheme = () => {} }) {
       </div>
 
       <AiProviderSettings onSaved={onSaved} />
+      <DataSettings onChanged={onDataChanged} onDeleted={onDataDeleted} onSetup={onSetup} />
     </div>
   );
 }

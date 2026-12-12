@@ -1,23 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { API_BASE } from '../lib/api';
+import { requestJSON, sendJSON } from '../lib/api';
 
 const EMPTY_FORM = { provider: '', baseUrl: '', apiKey: '', model: '' };
-
-async function requestJSON(path, options, fallbackError) {
-  const res = await fetch(`${API_BASE}${path}`, options);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || fallbackError);
-  return data;
-}
-
-function sendJSON(path, method, body, fallbackError) {
-  const options = {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  };
-  return requestJSON(path, options, fallbackError);
-}
 
 function formFor(provider) {
   return { provider: provider.id, baseUrl: provider.baseUrl, apiKey: '', model: provider.model };
