@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
-import { daysUntil, computeStreak, perCourseProgress, dayLabel, shortDate } from '../lib/dashboard';
+import {
+  upcomingAssessments,
+  computeStreak,
+  perCourseProgress,
+  dayLabel,
+  shortDate,
+} from '../lib/dashboard';
 import { localToday } from '../lib/today';
 import RescheduleModal from './RescheduleModal';
 import PlanWarning from './PlanWarning';
@@ -125,11 +131,8 @@ export default function Dashboard({ onAddCourse }) {
   // (pre-fetch) so these are safe to compute unconditionally on every render.
   const streak = computeStreak(schedule || {}, todayStr);
   const activeCourses = courses.length;
-  const upcomingAssessments = courses
-    .filter((c) => c.nextAssessment)
-    .map((c) => ({ course: c.name, ...c.nextAssessment, days: daysUntil(c.nextAssessment.date, todayStr) }))
-    .sort((a, b) => a.date.localeCompare(b.date));
-  const nextA = upcomingAssessments[0] || null;
+  const assessments = upcomingAssessments(courses, todayStr);
+  const nextA = assessments[0] || null;
   const upcomingDays = Object.keys(schedule || {})
     .filter((d) => d > todayStr)
     .sort()
@@ -274,13 +277,13 @@ export default function Dashboard({ onAddCourse }) {
             )}
           </section>
 
-          {(upcomingAssessments.length > 0 || upcomingDays.length > 0) && (
+          {(assessments.length > 0 || upcomingDays.length > 0) && (
             <section className="dash-section">
               <div className="section-header">
                 <span className="eyebrow">Upcoming</span>
               </div>
               <div>
-                {upcomingAssessments.map((a) => (
+                {assessments.map((a) => (
                   <div className="assessment-row" key={`${a.course}-${a.date}`}>
                     <span>{a.course}</span>
                     <span className="badge">{a.type}</span>

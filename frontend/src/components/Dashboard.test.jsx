@@ -32,6 +32,8 @@ const SCHEDULE = {
   ],
 };
 
+const COURSES = [{ id: 'c1', name: 'CS 101', conceptCount: 1 }];
+
 const NO_WARNINGS = { assessments: [], fix: null };
 
 function deferred() {
@@ -46,7 +48,7 @@ function respond(body, ok = true) {
 
 // Routes the dashboard's requests. `warnings` is one reply, or a list answered in
 // order (the last repeats). A reply is a body, a promise of one, or an Error to fail with.
-function stubApi({ warnings = NO_WARNINGS } = {}) {
+function stubApi({ warnings = NO_WARNINGS, courses = COURSES } = {}) {
   const replies = [].concat(warnings);
   const fetchMock = vi.fn(async (url, options = {}) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
@@ -57,7 +59,7 @@ function stubApi({ warnings = NO_WARNINGS } = {}) {
     }
     if (path === '/schedule/complete') return respond({ ok: true });
     if (path === '/schedule') return respond(SCHEDULE);
-    if (path === '/courses') return respond([{ id: 'c1', name: 'CS 101', conceptCount: 1 }]);
+    if (path === '/courses') return respond(courses);
     if (path === '/chat') return respond({ message: 'What changed?' });
     return respond({}, false);
   });
@@ -147,6 +149,25 @@ describe('Dashboard', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('leaves out assessments that have no real date', async () => {
+    const withDate = (id, name, date) => ({
+      id, name, conceptCount: 1, nextAssessment: { type: 'exam', date, description: '' },
+    });
+    stubApi({
+      courses: [
+        withDate('a', 'ART 1', '2026-02-30'),
+        withDate('b', 'BIO 1', 'TBD'),
+        withDate('c', 'CS 101', '2026-07-10'),
+      ],
+    });
+    render(<Dashboard onAddCourse={() => {}} />);
+
+    await screen.findByText('CS 101 exam');
+    screen.getByText('In 4d');
+    expect(screen.getAllByText('exam')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('NaN');
   });
 
   it('sends the local date when finishing a task', async () => {
