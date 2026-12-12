@@ -19,6 +19,12 @@ function replaceWarning(summary, currentCourseCount) {
   return `Your ${current}, plan, progress and study hours are replaced by the ${incoming} in this file.`;
 }
 
+// The file may be a classmate's, so say whose progress and hours come with it.
+function replaceBringsIn(summary) {
+  const contents = summary.hasPreferences ? 'finished work and study hours' : 'finished work';
+  return `This brings in the file's ${contents}. If the file is someone else's, choose "Add courses", which leaves those out.`;
+}
+
 function CourseChoice({ course, checked, onToggle }) {
   const note = STATUS_NOTES[course.status];
   return (
@@ -53,7 +59,8 @@ export default function ImportPanel({
   onCancel,
   onExport,
 }) {
-  const [mode, setMode] = useState('add');
+  // With no courses yet, the file is most likely the student's own backup.
+  const [mode, setMode] = useState(currentCourseCount === 0 ? 'replace' : 'add');
   const [courseIds, setCourseIds] = useState(() =>
     summary.courses.filter((course) => course.status === 'new').map((course) => course.id)
   );
@@ -132,7 +139,7 @@ export default function ImportPanel({
           </label>
           <div className="choice-details">
             <p id="replace-warning">
-              {replaceWarning(summary, currentCourseCount)}
+              {`${replaceWarning(summary, currentCourseCount)} ${replaceBringsIn(summary)}`}
               {!summary.hasPreferences &&
                 ' The file has no study days or hours, so you will need to set them again.'}
             </p>

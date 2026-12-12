@@ -115,6 +115,14 @@ studyos-2026-12-12.json · exported Dec 12 · 4 courses
 Confirmations are panels in the page, never browser dialogs. Delete asks the
 student to type `delete`, and offers an export first.
 
+**With no courses stored, the choice starts on "Replace everything"** (decided by
+the coordinating session while the user was away; not yet confirmed by the
+user). Restoring your own backup is the likeliest reason to import then, and
+"Add courses" would leave out study hours and finished work. With courses stored
+it starts on "Add courses". Both options are always visible. Because the file
+may be a classmate's, the Replace text says that it brings in the file's finished
+work and study hours, and that "Add courses" leaves those out.
+
 ### Where the files live
 
 - **Local run:** the full folder path, with a copy button.

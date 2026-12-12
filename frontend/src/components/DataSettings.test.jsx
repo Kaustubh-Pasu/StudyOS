@@ -272,10 +272,45 @@ describe('replacing everything', () => {
     expect(bodyOf('/data/import')).toEqual({ mode: 'replace', file: BACKUP, today: localToday() });
   });
 
+  it('says whose progress and hours it brings in, and how to avoid that', async () => {
+    await openImport();
+    screen.getByText(
+      /brings in the file's finished work and study hours. If the file is someone else's, choose "Add courses", which leaves those out/
+    );
+  });
+
   it('warns when the file has no study hours', async () => {
     reply('POST /data/import/preview', { ...PREVIEW, hasPreferences: false });
     await openImport();
-    screen.getByText(/no study days or hours/);
+    const text = screen.getByText(/no study days or hours/).textContent;
+    expect(text).toContain("brings in the file's finished work. If");
+  });
+});
+
+describe('importing when no courses are stored', () => {
+  beforeEach(() => {
+    reply('GET /data', { ...STORAGE, counts: { courses: 0, concepts: 0, finished: 0 } });
+    reply('POST /data/import/preview', {
+      ...PREVIEW,
+      courses: [course('bio', 'BIO 110', 'new'), course('cs', 'CS 101', 'new')],
+    });
+  });
+
+  it('starts on replace, since a backup is the likeliest file', async () => {
+    await openImport();
+    expect(radio('Replace everything').checked).toBe(true);
+    screen.getByText(/StudyOS will hold the 2 courses in this file.*brings in the file's finished work/);
+    click('Replace everything');
+    await waitFor(() => expect(bodyOf('/data/import').mode).toBe('replace'));
+  });
+
+  it('can still add courses without the finished work', async () => {
+    await openImport();
+    fireEvent.click(radio('Add courses to what I have'));
+    click('Add 2 courses');
+    await waitFor(() =>
+      expect(bodyOf('/data/import')).toMatchObject({ mode: 'add', includeFinished: false })
+    );
   });
 });
 
