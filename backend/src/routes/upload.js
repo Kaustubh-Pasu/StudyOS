@@ -41,6 +41,9 @@ function hasName(item) {
 // The message for the first module or concept that has no usable name, or null.
 function nameProblem(modules) {
   if (!modules.every(hasName)) return 'Every module needs a name.';
+  if (!modules.every((mod) => mod.concepts == null || Array.isArray(mod.concepts))) {
+    return 'Every module\'s concepts must be a list.';
+  }
   const concepts = modules.flatMap((mod) => mod.concepts ?? []);
   if (!concepts.every(hasName)) return 'Every concept needs a name.';
   return null;

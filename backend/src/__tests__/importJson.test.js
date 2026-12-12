@@ -243,6 +243,19 @@ describe('importing existing JSON data', () => {
     expect(listCourses().map((c) => c.id)).toEqual(['physics-9']);
   });
 
+  test('uses the file name when the course id is not a safe id', () => {
+    writeJson('courses/physics-9.json', { ...oldCourse(), id: 'has spaces/../x' });
+
+    getDb();
+
+    expect(listCourses().map((c) => c.id)).toEqual(['physics-9']);
+  });
+
+  test('names a course file with no usable id', () => {
+    writeJson('courses/bad name.json', { ...oldCourse(), id: 'also bad' });
+    expect(() => getDb()).toThrow(/bad name\.json/);
+  });
+
   test('skips schedule tasks whose concept no longer exists and logs how many', () => {
     writeJson('courses/bio-1.json', oldCourse());
     writeJson('schedule.json', {

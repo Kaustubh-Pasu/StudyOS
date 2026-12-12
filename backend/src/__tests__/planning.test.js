@@ -251,7 +251,7 @@ describe('buildPlan', () => {
     }
   });
 
-  test('orders by deadline, module position, difficulty, course order, concept position', () => {
+  test('orders by deadline, module position, concept position, difficulty, course order', () => {
     const a = course('A', {
       modules: [
         mod('a1', [{ id: 'a-easy', name: 'e', difficulty: 1 }, { id: 'a-hard', name: 'h', difficulty: 3 }], []),
@@ -264,8 +264,19 @@ describe('buildPlan', () => {
       ],
     });
     const input = makeInput([a, b], { prefs: { availableDays: ALL_DAYS, dailyHours: 0.5 } });
-    // Module 1 before module 2; hardest first; course order breaks the difficulty tie.
-    expect(buildPlan(input).map((p) => p.conceptId)).toEqual(['a-hard', 'b-hard', 'a-easy', 'b-late']);
+    // Module 1 before module 2; each course keeps its own order; at the same
+    // position the harder concept goes first.
+    expect(buildPlan(input).map((p) => p.conceptId)).toEqual(['b-hard', 'a-easy', 'a-hard', 'b-late']);
+  });
+
+  test('keeps the confirmed order of concepts within a module', () => {
+    const a = course('A', {
+      modules: [
+        mod('a1', [{ id: 'intro', name: 'Intro', difficulty: 1 }, { id: 'proofs', name: 'Proofs', difficulty: 5 }], []),
+      ],
+    });
+    const input = makeInput([a], { prefs: { availableDays: ALL_DAYS, dailyHours: 0.5 } });
+    expect(buildPlan(input).map((p) => p.conceptId)).toEqual(['intro', 'proofs']);
   });
 
   test('gives the same plan for the same input', () => {

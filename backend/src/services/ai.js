@@ -125,6 +125,10 @@ function validateSyllabus(data) {
     }
     if (!Array.isArray(mod.assessmentDates)) mod.assessmentDates = [];
   }
+  // The review screen can't rename a module, so a blank name would block confirming.
+  data.modules.forEach((mod, index) => {
+    if (!mod.name.trim()) mod.name = `Module ${index + 1}`;
+  });
 }
 
 async function parseSyllabus(syllabusText) {

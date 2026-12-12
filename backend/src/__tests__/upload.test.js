@@ -7,6 +7,7 @@ const { ProviderError } = require('../services/providers/errors');
 const uploadRouter = require('../routes/upload');
 const { createCourse, getCourse, listCourses, updateModules, deleteCourse } = require('../db/courses');
 const { useTempData } = require('./helpers/tempData');
+const { getDb } = require('../db');
 
 useTempData();
 
@@ -188,14 +189,45 @@ describe('PATCH /upload/confirm/:courseId', () => {
   it('hides an unexpected error behind a generic message', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     makeCourse();
-    // A value SQLite cannot store gets past validation and fails inside the database.
-    const edited = [{ name: 'Cells', concepts: [], assessmentDates: [{ type: { bad: true } }] }];
+    // Any write now fails inside SQLite with its own raw message.
+    getDb().exec('PRAGMA query_only = ON');
+    const edited = [{ name: 'Cells', concepts: [] }];
 
     const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
 
+    getDb().exec('PRAGMA query_only = OFF');
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'Failed to save modules.' });
     jest.restoreAllMocks();
+  });
+
+  it('stores assessment values that are not text instead of failing', async () => {
+    makeCourse();
+    const edited = [
+      {
+        name: 'Cells',
+        concepts: [],
+        assessmentDates: [null, { type: 'quiz', date: 20261010, description: 7 }],
+      },
+    ];
+
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    expect(res.status).toBe(200);
+    expect(getCourse('bio-1').modules[0].assessmentDates).toEqual([
+      { type: 'quiz', date: '20261010', description: '7' },
+    ]);
+  });
+
+  it('rejects a module whose concepts are not a list', async () => {
+    makeCourse();
+    const edited = [{ name: 'Cells', concepts: { name: 'Membranes' } }];
+
+    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: "Every module's concepts must be a list." });
+    expect(getCourse('bio-1').modules[0].concepts).toHaveLength(2);
   });
 
   it('renaming concepts on confirm keeps their ids', async () => {

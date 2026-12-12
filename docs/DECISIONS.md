@@ -41,8 +41,9 @@ Match the existing style. All HTTP goes through `frontend/src/lib/api.js`
 `backend/src/services/scheduler.js` is pure (no I/O, no clock, no randomness).
 `buildPlan()` goes day by day from today over the available days. For each day
 it orders the unfinished concepts by their module's next assessment after that
-day, then module order, then difficulty (concepts with no upcoming assessment
-last), and fills the day until the hours are used. `services/planner.js` loads
+day, then module order, then the concept order the student confirmed, with
+difficulty deciding only between courses at the same point (concepts with no
+upcoming assessment last), and fills the day until the hours are used. `services/planner.js` loads
 the data, runs it and saves the result. The LLM is used for the *fuzzy* parts
 (parsing messy syllabi, scoring concept difficulty, and understanding chat
 intent) — but the day-by-day plan is deterministic so it's reliable,

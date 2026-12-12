@@ -342,6 +342,12 @@ describe('parseSyllabus', () => {
     expect(await parseSyllabus('Week 1')).toEqual(syllabus);
     expect(generateText.mock.calls[0][0].messages[0].content).toContain('Week 1');
   });
+
+  it('names a module the model left blank, since the review screen cannot', async () => {
+    const blank = { modules: [syllabus.modules[0], { ...syllabus.modules[0], name: '  ' }] };
+    generateText.mockResolvedValueOnce(JSON.stringify(blank));
+    expect((await parseSyllabus('Week 1')).modules.map((m) => m.name)).toEqual(['M', 'Module 2']);
+  });
 });
 
 describe('answers from different models', () => {

@@ -156,15 +156,23 @@ function upsertConcept(moduleId, id, position, concept, exists) {
 }
 
 // Assessments carry no progress, so they are simply replaced.
+// The AI or an old file may give a number or other non-text value; the column is TEXT.
+function textOrNull(value) {
+  if (value === undefined || value === null) return null;
+  return typeof value === 'string' ? value : String(value);
+}
+
 function syncAssessments(moduleId, assessments) {
   const db = getDb();
   db.prepare('DELETE FROM assessments WHERE module_id = ?').run(moduleId);
   const insert = db.prepare(
     'INSERT INTO assessments (module_id, position, type, date, description) VALUES (?, ?, ?, ?, ?)'
   );
-  assessments.forEach((a, position) => {
-    insert.run(moduleId, position, a.type ?? null, a.date ?? null, a.description ?? null);
-  });
+  assessments
+    .filter((a) => typeof a === 'object' && a !== null)
+    .forEach((a, position) => {
+      insert.run(moduleId, position, textOrNull(a.type), textOrNull(a.date), textOrNull(a.description));
+    });
 }
 
 module.exports = { createCourse, listCourses, getCourse, updateModules, deleteCourse };

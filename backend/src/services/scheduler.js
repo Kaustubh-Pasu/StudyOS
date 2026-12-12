@@ -89,9 +89,11 @@ function compareTasks(a, b) {
   }
   return (
     a.modulePos - b.modulePos ||
+    // Within a module, keep the order the student confirmed; difficulty only
+    // decides between courses at the same point in their syllabus.
+    a.conceptPos - b.conceptPos ||
     b.difficulty - a.difficulty ||
-    a.courseOrder - b.courseOrder ||
-    a.conceptPos - b.conceptPos
+    a.courseOrder - b.courseOrder
   );
 }
 

@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { coursesDir, prefsFilePath, schedulePath } = require('../lib/paths');
+const { coursesDir, prefsFilePath, schedulePath, isValidCourseId } = require('../lib/paths');
 const { createCourse } = require('./courses');
 const { savePreferences } = require('./preferences');
 const { replacePlan, completeConcept } = require('./plan');
@@ -55,7 +55,9 @@ function importCourses() {
     if (!isPlainObject(data) || !Array.isArray(data.modules)) {
       throw new Error(`Could not import ${fileName}: it has no modules list`);
     }
-    const id = typeof data.id === 'string' && data.id ? data.id : path.basename(fileName, '.json');
+    // Routes reject ids outside isValidCourseId, so an imported course must use a safe one.
+    const id = [data.id, path.basename(fileName, '.json')].find(isValidCourseId);
+    if (!id) throw new Error(`Could not import ${fileName}: it has no usable course id`);
 
     let course;
     try {
