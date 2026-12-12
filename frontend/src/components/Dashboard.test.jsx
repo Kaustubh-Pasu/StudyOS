@@ -48,7 +48,7 @@ function respond(body, ok = true) {
 
 // Routes the dashboard's requests. `warnings` is one reply, or a list answered in
 // order (the last repeats). A reply is a body, a promise of one, or an Error to fail with.
-function stubApi({ warnings = NO_WARNINGS, courses = COURSES } = {}) {
+function stubApi({ warnings = NO_WARNINGS, courses = COURSES, schedule = SCHEDULE } = {}) {
   const replies = [].concat(warnings);
   const fetchMock = vi.fn(async (url, options = {}) => {
     const path = url.replace(/^https?:\/\/[^/]+/, '').split('?')[0];
@@ -58,7 +58,7 @@ function stubApi({ warnings = NO_WARNINGS, courses = COURSES } = {}) {
       return respond(reply);
     }
     if (path === '/schedule/complete') return respond({ ok: true });
-    if (path === '/schedule') return respond(SCHEDULE);
+    if (path === '/schedule') return respond(schedule);
     if (path === '/courses') return respond(courses);
     if (path === '/chat') return respond({ message: 'What changed?' });
     return respond({}, false);
@@ -180,5 +180,26 @@ describe('Dashboard', () => {
     const [, options] = callsTo(fetchMock, '/schedule/complete')[0];
     expect(options.method).toBe('PATCH');
     expect(JSON.parse(options.body)).toEqual({ date: TODAY, taskId: 't1', today: TODAY });
+  });
+});
+
+describe('when study days and hours are not set', () => {
+  it.each([
+    ['there is no plan', {}],
+    ['a restored plan exists', SCHEDULE],
+  ])('offers to finish setup when %s', async (_case, schedule) => {
+    const onSetup = vi.fn();
+    stubApi({ schedule });
+    render(<Dashboard needsSetup onSetup={onSetup} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
+    expect(onSetup).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('No study plan yet')).toBeNull();
+  });
+
+  it('asks for a course first when there is none', async () => {
+    stubApi({ schedule: {}, courses: [] });
+    render(<Dashboard needsSetup />);
+    await screen.findByRole('button', { name: 'Add a course' });
+    expect(screen.queryByRole('button', { name: 'Finish setup' })).toBeNull();
   });
 });

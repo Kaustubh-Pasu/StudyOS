@@ -26,7 +26,7 @@ const VIEWS = Object.freeze({
 export default function App() {
   const [view, setView] = useState(null); // null while the initial landing is decided
   const [courseData, setCourseData] = useState(null);
-  const [setupDone, setSetupDone] = useState(false);
+  const [setupDone, setSetupDone] = useState(null); // null until known
   const [revisiting, setRevisiting] = useState(false);
   const [aiReady, setAiReady] = useState(true);
   const [dataVersion, setDataVersion] = useState(0); // bumped when Settings changes stored data
@@ -34,7 +34,7 @@ export default function App() {
   const { theme, cycle, setTheme } = useTheme();
 
   // Re-checks whether saved preferences (setup) exist and an AI provider is
-  // ready, syncing the flags that gate the sidebar's "Revisit setup" link and the
+  // ready, syncing the flags that gate the sidebar's setup link and the
   // AI provider banner. Reused on mount and after course deletions (deleting the last course
   // clears preferences server-side) — so it must flip flags back to false too.
   function refresh(signal) {
@@ -100,9 +100,10 @@ export default function App() {
     setView(VIEWS.DASHBOARD);
   }
 
-  // courseData is null when revisiting from the sidebar; SetupChat handles both.
-  function handleRevisit() {
-    setRevisiting(true);
+  // Opens the setup chat outside the wizard, to change saved study hours or to set
+  // them for the first time. courseData can be null here; SetupChat handles both.
+  function handleSetup() {
+    setRevisiting(Boolean(setupDone));
     setView(VIEWS.CHAT);
   }
 
@@ -141,7 +142,7 @@ export default function App() {
         setupDone={setupDone}
         onNavigate={handleNavigate}
         onAddCourse={() => setView(VIEWS.CREATE)}
-        onRevisit={handleRevisit}
+        onSetup={handleSetup}
         theme={theme}
         onCycleTheme={cycle}
       />
@@ -162,7 +163,11 @@ export default function App() {
             </div>
           )}
           {view === VIEWS.DASHBOARD && (
-            <Dashboard onAddCourse={() => setView(VIEWS.CREATE)} />
+            <Dashboard
+              onAddCourse={() => setView(VIEWS.CREATE)}
+              needsSetup={setupDone === false}
+              onSetup={handleSetup}
+            />
           )}
           {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
           {view === VIEWS.SUPPLEMENT && courseData && (
@@ -189,7 +194,7 @@ export default function App() {
               onSaved={handleSettingsSaved}
               onDataChanged={handleDataChanged}
               onDataDeleted={handleDataDeleted}
-              onSetup={handleRevisit}
+              onSetup={handleSetup}
               theme={theme}
               setTheme={setTheme}
             />

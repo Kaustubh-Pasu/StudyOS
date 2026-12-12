@@ -39,7 +39,7 @@ export default function Sidebar({
   setupDone,
   onNavigate,
   onAddCourse,
-  onRevisit,
+  onSetup,
   theme,
   onCycleTheme,
 }) {
@@ -80,6 +80,9 @@ export default function Sidebar({
     setOpen(false);
   }
 
+  // setupDone is null until it is known, so the link doesn't change as the app opens.
+  const needsSetup = setupDone === false && courses.length > 0;
+  const setupLabel = needsSetup ? 'Finish setup' : 'Revisit setup';
   const themeLabel = theme === 'light' ? 'Light' : theme === 'dark' ? 'Dark' : 'System';
   const themeIcon = theme === 'light' ? 'sun' : theme === 'dark' ? 'moon' : 'auto';
 
@@ -156,15 +159,15 @@ export default function Sidebar({
         </div>
 
         <div className="sidebar__footer">
-          {setupDone && (
+          {(setupDone || needsSetup) && (
             <button
               className="nav-item"
-              onClick={() => { onRevisit(); setOpen(false); }}
-              aria-label="Revisit setup"
-              title="Revisit setup"
+              onClick={() => { onSetup(); setOpen(false); }}
+              aria-label={setupLabel}
+              title={setupLabel}
             >
               <span className="nav-item__icon"><Icon name="rotate" /></span>
-              <span className="nav-item__label">Revisit setup</span>
+              <span className="nav-item__label">{setupLabel}</span>
             </button>
           )}
           <button

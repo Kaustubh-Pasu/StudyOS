@@ -26,8 +26,8 @@ function greeting(hour) {
 }
 
 // The Today home: greeting, stat tiles, today's plan, upcoming assessments, and
-// per-course progress.
-export default function Dashboard({ onAddCourse }) {
+// per-course progress. needsSetup: no study days and hours are saved.
+export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) {
   const today = new Date();
   const todayStr = localToday();
   const [schedule, setSchedule] = useState(null);
@@ -140,6 +140,18 @@ export default function Dashboard({ onAddCourse }) {
     .map((d) => ({ date: d, count: schedule?.[d]?.length ?? 0 }));
   const courseProgress = perCourseProgress(schedule || {}, courses);
 
+  const setupPrompt = needsSetup && courses.length > 0 && (
+    <div className="card settings-row">
+      <div className="settings-row-text">
+        <p className="settings-row-title">Finish setting up</p>
+        <p className="settings-row-desc">
+          Choose your study days and hours so StudyOS can plan your courses.
+        </p>
+      </div>
+      <button className="btn-primary" onClick={onSetup}>Finish setup</button>
+    </div>
+  );
+
   return (
     <div className="dashboard">
       <header className="dashboard__header">
@@ -167,16 +179,19 @@ export default function Dashboard({ onAddCourse }) {
       ) : error ? (
         <p className="error" role="alert">{error}</p>
       ) : !hasAnySchedule ? (
-        <div className="empty-state">
-          <div className="empty-state__icon" aria-hidden="true">📚</div>
-          <p className="empty-state__title">No study plan yet</p>
-          <p className="empty-state__body">
-            Add a course and generate a schedule to see your daily plan here.
-          </p>
-          <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
-        </div>
+        setupPrompt || (
+          <div className="empty-state">
+            <div className="empty-state__icon" aria-hidden="true">📚</div>
+            <p className="empty-state__title">No study plan yet</p>
+            <p className="empty-state__body">
+              Add a course and generate a schedule to see your daily plan here.
+            </p>
+            <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
+          </div>
+        )
       ) : (
         <>
+          {setupPrompt}
           <div className="stat-grid">
             <div className="stat-tile">
               <span className="stat-tile__label">Today</span>

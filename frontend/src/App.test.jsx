@@ -115,3 +115,52 @@ describe('changing your data in Settings', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'BIO 110' })).toBeNull());
   });
 });
+
+describe('the setup link in the sidebar', () => {
+  // `preferencesOk` is whether study hours are saved.
+  function stubSetup({ courses, preferencesOk }) {
+    stubSettings(true);
+    const fetchMock = vi.fn(async (url) => {
+      const path = url.slice(API_BASE.length).split('?')[0];
+      if (path === '/preferences') return { ok: preferencesOk, json: async () => ({}) };
+      if (path === '/settings') return { ok: true, json: async () => ({ ready: true }) };
+      if (path === '/courses') return { ok: true, json: async () => courses };
+      if (path === '/chat') return { ok: true, json: async () => ({ message: 'Which days?' }) };
+      return { ok: false, status: 404, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    window.HTMLElement.prototype.scrollIntoView = vi.fn(); // jsdom lacks it; the chat calls it
+    return fetchMock;
+  }
+
+  const COURSES = [{ id: 'bio', name: 'BIO 110' }];
+  const firstChatMessage = (fetchMock) => {
+    const [, options] = fetchMock.mock.calls.find(([url]) => url.endsWith('/chat'));
+    return JSON.parse(options.body).messages[0].content;
+  };
+
+  it('offers to finish setup when there are courses but no study hours', async () => {
+    const fetchMock = stubSetup({ courses: COURSES, preferencesOk: false });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish setup' }));
+    await screen.findByText('Which days?');
+    expect(firstChatMessage(fetchMock)).toContain("Let's set up my study preferences");
+    expect(screen.queryByRole('button', { name: 'Revisit setup' })).toBeNull();
+  });
+
+  it('offers to revisit setup once study hours are saved', async () => {
+    const fetchMock = stubSetup({ courses: COURSES, preferencesOk: true });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Revisit setup' }));
+    await screen.findByText('Which days?');
+    expect(firstChatMessage(fetchMock)).toContain('review and update my existing study preferences');
+    expect(screen.queryByRole('button', { name: 'Finish setup' })).toBeNull();
+  });
+
+  it('offers neither before there is a course', async () => {
+    stubSetup({ courses: [], preferencesOk: false });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Add a Course' });
+    expect(screen.queryByRole('button', { name: /setup/ })).toBeNull();
+  });
+});
