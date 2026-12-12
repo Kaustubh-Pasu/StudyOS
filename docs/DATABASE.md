@@ -103,9 +103,13 @@ courses/<courseId>.json   preferences.json   schedule.json
 
 - The old files are only ever read. They are left in place, untouched.
 - If a file can't be read or parsed, or has unusable values, the whole import
-  is rolled back, no database is created, and startup stops with a message
-  naming the file. The next start tries again. This is deliberate: skipping a
+  is rolled back, the database is left empty, and startup stops with a message
+  naming the file (in Docker the `backend` container exits with code 1). The
+  import runs again on the next start. This is deliberate: skipping a
   file could lose a course without anyone noticing.
+- To fix the named file under Docker, open a shell on the data volume with
+  `docker compose run --rm --no-deps --entrypoint sh backend`, repair or move
+  the file in `/app/data`, then `docker compose up` again.
 - A missing file is fine. A fresh install imports nothing.
 - Course IDs are kept; modules and concepts get new permanent IDs.
 - **Finished tasks** in `schedule.json` are matched to concepts by course and

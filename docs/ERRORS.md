@@ -79,12 +79,25 @@ the database, `studyos.db`.
 
 ### `StudyOS cannot start: Could not read …` or `Could not parse …`
 **Symptom:** The backend exits at startup naming `preferences.json`,
-`schedule.json` or a file under `courses/`.
+`schedule.json` or a file under `courses/`. In Docker the `backend` container
+stops with exit code 1 and the same message is in `docker compose logs backend`.
 **Cause:** On first start StudyOS imports the JSON files older versions left in
 the data folder. One of them is damaged or has unusable values. The import is
-all or nothing, so no database was created and nothing was lost.
+all or nothing: the database is left empty, the import runs again on the next
+start, and nothing was lost.
 **Fix:** Repair or remove the named file and start again. The import never
 changes the old files. See "Importing the old JSON files" in `docs/DATABASE.md`.
+
+With Docker, the files are in the `backend_data` volume and the container won't
+stay up long enough to edit them. Open a shell in a one-off container that
+mounts the same volume, fix or move the named file under `/app/data`, then
+start the stack again:
+
+```bash
+docker compose run --rm --no-deps --entrypoint sh backend
+# inside: mv /app/data/preferences.json /app/data/preferences.json.bak
+docker compose up
+```
 
 ### `This database was created by a newer version of StudyOS`
 **Symptom:** The backend exits at startup with that message.
