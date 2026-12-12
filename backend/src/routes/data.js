@@ -16,6 +16,12 @@ const router = express.Router();
 // application/json, which a browser won't send from another site without asking.
 router.use(express.json({ limit: '10mb' }));
 
+// Without this the browser could keep a copy of an export after a delete.
+router.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 // GET /data — what is stored and where
 router.get('/', (_req, res) => {
   try {

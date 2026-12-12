@@ -335,6 +335,19 @@ describe('deleteEverything', () => {
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('settings.json'), expect.any(String));
     logged.mockRestore();
   });
+
+  it('still removes the AI settings when courses/ cannot be read', () => {
+    seed();
+    writeSettings({ provider: 'openai', providers: { openai: { apiKey: 'sk-secret-123' } } });
+    writeFile('courses'); // reading it as a folder fails
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(() => deleteEverything()).toThrow(
+      expect.objectContaining({ status: 500, message: expect.stringContaining('courses/') })
+    );
+    expect(fs.existsSync(inData('settings.json'))).toBe(false);
+    logged.mockRestore();
+  });
 });
 
 // ── describe storage ─────────────────────────────────────────────────────────
@@ -364,6 +377,11 @@ describe('describeStorage', () => {
       { name: 'settings.json', bytes: expect.any(Number) },
       { name: 'courses/', bytes: 5 },
     ]);
+  });
+
+  it('still answers when courses/ cannot be read', () => {
+    fs.writeFileSync(path.join(dataDir(), 'courses'), '');
+    expect(describeStorage().files).toContainEqual({ name: 'courses/', bytes: 0 });
   });
 
   it('says when it runs in Docker', () => {

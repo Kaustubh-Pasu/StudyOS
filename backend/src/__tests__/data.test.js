@@ -44,6 +44,11 @@ it('GET /data/export returns the export file', async () => {
   expect(Number.isNaN(Date.parse(file.exportedAt))).toBe(false);
 });
 
+it('tells the browser not to keep a copy, so none outlives a delete', async () => {
+  const res = await request(app).get('/data/export');
+  expect(res.headers['cache-control']).toBe('no-store');
+});
+
 it('POST /data/import/preview summarises the file', async () => {
   const res = await request(app).post('/data/import/preview').send({ file: await exportFile() });
   expect(res.status).toBe(200);
