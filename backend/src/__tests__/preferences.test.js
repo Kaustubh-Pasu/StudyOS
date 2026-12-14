@@ -1,4 +1,4 @@
-const request = require('supertest');
+const request = require('./helpers/request');
 const express = require('express');
 const prefsRouter = require('../routes/preferences');
 const { savePreferences } = require('../db/preferences');

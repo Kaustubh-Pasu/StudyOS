@@ -1,6 +1,6 @@
 jest.mock('../services/ai');
 
-const request = require('supertest');
+const request = require('./helpers/request');
 const express = require('express');
 const { parseSyllabus } = require('../services/ai');
 const { ProviderError } = require('../services/providers/errors');

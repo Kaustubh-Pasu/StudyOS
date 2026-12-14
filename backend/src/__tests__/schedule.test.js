@@ -1,4 +1,4 @@
-const request = require('supertest');
+const request = require('./helpers/request');
 const express = require('express');
 const scheduleRouter = require('../routes/schedule');
 const { createCourse } = require('../db/courses');
