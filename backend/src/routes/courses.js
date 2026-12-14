@@ -2,6 +2,7 @@ const express = require('express');
 const { listCourses, getCourse } = require('../db/courses');
 const { removeCourse } = require('../services/planner');
 const { describeCourse, saveOutline } = require('../services/courseEditor');
+const { groupDates } = require('../services/outline');
 const { isValidDate } = require('../lib/dates');
 const { resolveToday } = require('../lib/today');
 const { RequestError, sendError } = require('../lib/errors');
@@ -10,10 +11,6 @@ const { isValidCourseId } = require('../lib/paths');
 const router = express.Router();
 
 const UNREADABLE = 'Could not read this request.';
-
-function countOf(modules, field) {
-  return modules.reduce((sum, m) => sum + m[field].length, 0);
-}
 
 // The soonest assessment on or after `today` across a course's modules, or
 // null if there is none. A syllabus can give text such as "TBD" as a date.
@@ -31,8 +28,8 @@ function summarize(course, today) {
     id: course.id,
     name: course.name,
     moduleCount: course.modules.length,
-    conceptCount: countOf(course.modules, 'concepts'),
-    assessmentCount: countOf(course.modules, 'assessmentDates'),
+    conceptCount: course.modules.reduce((sum, mod) => sum + mod.concepts.length, 0),
+    assessmentCount: groupDates(course).length,
     nextAssessment: nextAssessment(course, today),
     createdAt: course.createdAt,
     confirmedAt: course.confirmedAt,

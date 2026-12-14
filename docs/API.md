@@ -316,6 +316,7 @@ Summaries of every saved course, for the course-management view.
   }
 ]
 ```
+`assessmentCount` counts an assessment once, even when it covers several modules.
 `nextAssessment` is the soonest assessment across all of the course's modules
 whose `date` is a real date, `today` or later, or `null` if there is none. Text
 such as `TBD` and dates that don't exist are skipped. Returns `[]` when

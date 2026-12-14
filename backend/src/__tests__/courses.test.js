@@ -85,6 +85,22 @@ describe('GET /courses', () => {
     expect(summary.confirmedAt).toBe(COURSE_A.confirmedAt);
   });
 
+  it('counts an assessment once, however many modules it covers', async () => {
+    const final = { type: 'final', date: '2099-12-10', description: '' };
+    const quiz = { type: 'quiz', date: null, description: '' };
+    createCourse({
+      ...COURSE_A,
+      modules: [
+        { name: 'Arrays', concepts: [], assessmentDates: [final, quiz, quiz] },
+        { name: 'Trees', concepts: [], assessmentDates: [final] },
+      ],
+    });
+
+    const res = await request(app).get('/courses');
+
+    expect(res.body[0].assessmentCount).toBe(3); // the final and two separate quizzes
+  });
+
   it('returns one summary per course', async () => {
     createCourse(COURSE_A);
     createCourse(COURSE_B);

@@ -50,7 +50,7 @@ the backend environment. See `ALLOWED_ORIGINS` in `backend/src/index.js`.
 
 ### `Open StudyOS at localhost or 127.0.0.1. …`
 **Symptom:** The backend answers `403` with that message. In the app, screens show
-"Failed to fetch" instead, because the browser hides the message.
+`Can't reach StudyOS. …` or "Failed to fetch" instead, because the browser hides the message.
 **Cause:** StudyOS was opened by a name or address it doesn't know, such as
 `192.168.…` or a server's name. There is no login, so by default it only answers
 `localhost`, `127.0.0.1` and `[::1]`. This protects against other websites reaching
@@ -139,6 +139,14 @@ hours leave before the date, or days were missed.
 number shown, or, when it says adding hours alone won't help, add study days or
 focus on the most important topics. See `GET /schedule/warnings` in
 `docs/API.md`.
+
+### `Can't reach StudyOS. Check that it is running, then try again.`
+**Symptom:** This message appears after an action, such as saving a course. Screens that
+don't use the helpers in `frontend/src/lib/api.js` show "Failed to fetch" instead.
+**Cause:** The browser got no readable answer from the backend. It is stopped, still
+starting, on another address, or refused the address StudyOS was opened at (see above).
+**Fix:** Start the backend (`npm run dev`, or `docker compose up`) and try again. Unsaved
+edits stay on the editor screen, so don't reload the page.
 
 ### A course won't save
 Nothing is changed when a save is refused. The rules are in
