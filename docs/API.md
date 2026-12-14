@@ -13,12 +13,13 @@ starts with `Open StudyOS at localhost or 127.0.0.1.`
 (`backend/src/lib/localOnly.js`). This check runs before CORS, so a browser page on
 another origin can't read the message.
 
-A request with an `Origin` header must come from StudyOS's own page: an address in
+Except for `GET` and `HEAD`, a request with an `Origin` header must come from StudyOS's own page: an address in
 `FRONTEND_URL` (by default `http://localhost:5173` and `http://localhost:3000`), or
 the host the request is sent to. Any other origin, including `null`, gets `403` and a
 message that starts with `This request came from a page that is not part of StudyOS.`
 before the body is read (`backend/src/lib/ownPagesOnly.js`). Requests without the
-header, such as from `curl`, are accepted. This applies to every route.
+header, such as from `curl`, are accepted. `GET` and `HEAD` only read, and CORS hides
+their answers from other websites.
 
 ### Today's date
 

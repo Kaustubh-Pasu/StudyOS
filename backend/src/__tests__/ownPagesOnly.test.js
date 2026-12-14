@@ -17,6 +17,8 @@ it.each([
   ['a page the backend serves itself', 'http://127.0.0.1:54321', '127.0.0.1:54321'],
   ['the same on your own server', 'http://studyos.home', 'StudyOS.home'],
   ['the same behind an HTTPS proxy', 'https://studyos.home', 'studyos.home'],
+  ['an HTTPS proxy that adds the usual port', 'https://studyos.home', 'studyos.home:443'],
+  ['an HTTP proxy that adds the usual port', 'http://studyos.home', 'studyos.home:80'],
 ])('accepts %s', (_what, origin, host) => {
   expect(isAllowedOrigin(origin, host)).toBe(true);
 });
@@ -31,6 +33,11 @@ it.each([
   ['something that is not an origin', 'localhost:3001'],
 ])('refuses %s', (_what, origin) => {
   expect(isAllowedOrigin(origin, HOST)).toBe(false);
+});
+
+it('does not mistake a port for the usual one of another protocol', () => {
+  expect(isAllowedOrigin('http://studyos.home', 'studyos.home:443')).toBe(false);
+  expect(isAllowedOrigin('https://studyos.home', 'studyos.home:80')).toBe(false);
 });
 
 it('uses FRONTEND_URL instead of the usual addresses', () => {

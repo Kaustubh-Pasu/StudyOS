@@ -96,7 +96,8 @@ backend allows `http://localhost:5173` (Vite dev) and `http://localhost:3000`
 the backend environment. See `allowedOrigins` in `backend/src/lib/ownPagesOnly.js`.
 
 ### `This request came from a page that is not part of StudyOS. …`
-**Symptom:** The backend answers `403` with that message. In the app, screens may show
+**Symptom:** StudyOS opens, but saving, uploading or chatting fails with that message
+(a `403`). If the frontend and backend have different addresses, screens show
 `Can't reach StudyOS. …` instead, because the browser hides the message.
 **Cause:** The page's address isn't one StudyOS knows, so the request is treated as
 coming from another website (see `docs/DECISIONS.md`). This also happens behind a

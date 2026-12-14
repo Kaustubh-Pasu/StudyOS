@@ -10,22 +10,29 @@ function allowedOrigins() {
     : ['http://localhost:5173', 'http://localhost:3000'];
 }
 
-// True for a page this server sent itself (FRONTEND_DIST). Only the host is
-// compared, because behind an HTTPS proxy this server can't see the "https".
+// True for a page this server sent itself (FRONTEND_DIST). The protocol is taken
+// from the origin, because behind an HTTPS proxy this server can't see the "https".
+// URL drops the usual port, which some proxies add to Host and browsers leave out.
 function isSameHost(origin, host) {
-  return URL.canParse(origin) && new URL(origin).host === host.toLowerCase();
+  if (!URL.canParse(origin)) return false;
+  const { protocol, host: originHost } = new URL(origin);
+  const own = `${protocol}//${host}`;
+  return URL.canParse(own) && new URL(own).host === originHost;
 }
 
-// Browsers leave Origin out of ordinary page loads, and curl never sends it, so a
-// request without one is accepted. "null" means the browser is hiding the origin,
+// curl sends no Origin, and browsers always send it with a request that could change
+// something, so a request without one is accepted. "null" means the browser is hiding the origin,
 // which any website can arrange, so it is refused like an unknown one.
 function isAllowedOrigin(origin, host) {
   if (origin === undefined) return true;
   return allowedOrigins().includes(origin) || isSameHost(origin, host);
 }
 
-// Runs after localOnly, which has checked the Host header.
+// Runs after localOnly, which has checked the Host header. GET and HEAD only read,
+// and CORS hides the answer from other websites. Refusing them would also stop the
+// app's own files from loading behind a proxy that replaces Host.
 function ownPagesOnly(req, res, next) {
+  if (req.method === 'GET' || req.method === 'HEAD') return next();
   if (isAllowedOrigin(req.headers.origin, req.headers.host)) return next();
   return res.status(403).json({
     error:

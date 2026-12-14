@@ -29,12 +29,12 @@ function freePort() {
 
 // Starts the server and collects its output until `done(output)` is true or the
 // process exits.
-function startServer(port, done) {
+function startServer(port, done, env = {}) {
   return new Promise((resolve) => {
     const output = { stdout: '', stderr: '', code: null };
     child = spawn(process.execPath, ['src/index.js'], {
       cwd: BACKEND_ROOT,
-      env: { ...process.env, DATA_DIR: dataDir(), PORT: String(port), HOST: '127.0.0.1' },
+      env: { ...process.env, DATA_DIR: dataDir(), PORT: String(port), HOST: '127.0.0.1', ...env },
     });
     const check = () => done(output) && resolve(output);
     child.stdout.on('data', (chunk) => { output.stdout += chunk; check(); });
@@ -64,6 +64,22 @@ describe('server startup', () => {
 
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+  });
+
+  // Browsers send Origin for the page's own scripts. Behind a proxy that replaces the
+  // Host header it looks unknown, and the app must still load to show the 403 message.
+  it('sends the files of the page it serves whatever the Origin is', async () => {
+    fs.writeFileSync(path.join(dataDir(), 'app.js'), '// the app');
+    const port = await freePort();
+    await startServer(port, (output) => output.stdout.includes('running on'), { FRONTEND_DIST: dataDir() });
+
+    for (const method of ['GET', 'HEAD']) {
+      const res = await fetch(`http://127.0.0.1:${port}/app.js`, {
+        method,
+        headers: { Origin: 'https://studyos.home' },
+      });
+      expect(res.status).toBe(200);
+    }
   });
 
   describe('when running', () => {
@@ -162,34 +178,43 @@ describe('server startup', () => {
     });
 
     describe('asked by a page in the browser', () => {
-      const EVERY_ROUTE = [
+      const OTHER_SITES = ['http://evil.example', 'null'];
+
+      it.each([
         ['POST', '/upload'],
         ['POST', '/courses/big/files/preview'],
-        ['GET', '/courses'],
-        ['GET', '/courses/big'],
         ['PUT', '/courses/big/outline'],
         ['DELETE', '/courses/big'],
         ['POST', '/chat'],
-        ['GET', '/preferences'],
-        ['GET', '/schedule'],
-        ['GET', '/schedule/warnings'],
         ['POST', '/schedule/generate'],
         ['PATCH', '/schedule/complete'],
-        ['GET', '/settings'],
         ['PUT', '/settings'],
         ['POST', '/settings/models'],
-        ['GET', '/data'],
-        ['GET', '/data/export'],
         ['POST', '/data/import/preview'],
         ['POST', '/data/import'],
         ['DELETE', '/data'],
-      ];
-
-      it.each(EVERY_ROUTE)('refuses %s %s from another website', async (method, requestPath) => {
-        for (const Origin of ['http://evil.example', 'null']) {
+        ['OPTIONS', '/data'],
+      ])('refuses %s %s from another website', async (method, requestPath) => {
+        for (const Origin of OTHER_SITES) {
           const res = await send(method, requestPath, { Origin });
           expect(res.status).toBe(403);
           expect(JSON.parse(res.body)).toEqual({ error: expect.stringContaining('FRONTEND_URL') });
+        }
+      });
+
+      it.each([
+        '/courses',
+        '/courses/big',
+        '/preferences',
+        '/schedule',
+        '/schedule/warnings',
+        '/settings',
+        '/data',
+        '/data/export',
+      ])('does not let another website read GET %s', async (requestPath) => {
+        for (const Origin of OTHER_SITES) {
+          const res = await send('GET', requestPath, { Origin });
+          expect(res.headers).not.toHaveProperty('access-control-allow-origin');
         }
       });
 
