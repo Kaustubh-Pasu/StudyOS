@@ -137,7 +137,7 @@ over the AI ones.
 | `HOST` | Interface the backend listens on. Defaults to `127.0.0.1`, so only this computer can connect; the Docker image sets `0.0.0.0`. Opening it up is not enough on its own: see [Using your own server](#using-your-own-server). |
 | `ALLOWED_HOSTS` | Extra host names or addresses StudyOS may be opened with, separated by commas, without `http://` or a port. Empty by default: only `localhost`, `127.0.0.1` and `[::1]` are answered. `*` doesn't work. |
 | `STUDYOS_IN_DOCKER` | Set by the Docker image so Settings can explain that the data is in a Docker volume. You don't need to set it. |
-| `FRONTEND_URL` | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
+| `FRONTEND_URL` | The address the frontend is opened at, without a slash at the end (defaults to `http://localhost:5173` and `http://localhost:3000`). Pages at other addresses are refused. |
 | `VITE_API_BASE` | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
 
 ### Using your own server

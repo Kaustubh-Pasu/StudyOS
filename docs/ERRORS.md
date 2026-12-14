@@ -93,7 +93,16 @@ error.
 backend allows `http://localhost:5173` (Vite dev) and `http://localhost:3000`
 (Docker/nginx).
 **Fix:** If you serve the frontend from a different origin, set `FRONTEND_URL` in
-the backend environment. See `ALLOWED_ORIGINS` in `backend/src/index.js`.
+the backend environment. See `allowedOrigins` in `backend/src/lib/ownPagesOnly.js`.
+
+### `This request came from a page that is not part of StudyOS. …`
+**Symptom:** The backend answers `403` with that message. In the app, screens may show
+`Can't reach StudyOS. …` instead, because the browser hides the message.
+**Cause:** The page's address isn't one StudyOS knows, so the request is treated as
+coming from another website (see `docs/DECISIONS.md`). This also happens behind a
+proxy that replaces the `Host` header.
+**Fix:** Set `FRONTEND_URL` to the address in the browser's address bar, without a path
+or a slash at the end.
 
 ### `Open StudyOS at localhost or 127.0.0.1. …`
 **Symptom:** The backend answers `403` with that message. In the app, screens show

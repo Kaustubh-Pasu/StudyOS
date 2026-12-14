@@ -13,6 +13,13 @@ starts with `Open StudyOS at localhost or 127.0.0.1.`
 (`backend/src/lib/localOnly.js`). This check runs before CORS, so a browser page on
 another origin can't read the message.
 
+A request with an `Origin` header must come from StudyOS's own page: an address in
+`FRONTEND_URL` (by default `http://localhost:5173` and `http://localhost:3000`), or
+the host the request is sent to. Any other origin, including `null`, gets `403` and a
+message that starts with `This request came from a page that is not part of StudyOS.`
+before the body is read (`backend/src/lib/ownPagesOnly.js`). Requests without the
+header, such as from `curl`, are accepted. This applies to every route.
+
 ### Today's date
 
 Routes whose result depends on the date accept `today`, the student's local date
@@ -541,9 +548,7 @@ See what is stored, export it, import a file and delete everything. The export
 file's layout is in `docs/DATABASE.md`.
 
 These routes have their own JSON parser with a 10 MB limit; the other routes keep
-Express's 100 KB default. `POST` bodies must be `application/json`. Together with
-the CORS setting, that stops other websites from calling these routes through the
-student's browser. Responses carry `Cache-Control: no-store`, so the browser
+Express's 100 KB default. `POST` bodies must be `application/json`. Responses carry `Cache-Control: no-store`, so the browser
 doesn't keep a copy of an export.
 
 ### `GET /data`

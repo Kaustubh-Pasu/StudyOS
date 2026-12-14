@@ -144,6 +144,14 @@ Docker already runs StudyOS locally on every system, so it was removed instead o
   `ALLOWED_HOSTS`. There is no wildcard, because it would bring the problem back.
   The trade-off is that anyone already opening it from another computer must set
   this after updating.
+- **Requests from other websites are refused, not only hidden from them** — CORS stops a
+  site from reading an answer, but a form on any page can still send a file, and that
+  created courses and spent AI credit. `lib/ownPagesOnly.js` checks the `Origin` header
+  for every route, so a new route is covered without anyone remembering it. `null` is
+  refused, because any site can hide its origin that way. A missing header is accepted:
+  `curl` sends none, and browsers leave it out only for requests that just read, whose
+  answer the other site can't see. So a `GET` route must never change anything or call
+  the AI.
 - **SQLite over JSON files** — the JSON files kept finished work only inside the
   schedule, so rebuilding the schedule could erase it, and one failed write could
   leave courses, preferences and schedule out of step. In SQLite the plan and
