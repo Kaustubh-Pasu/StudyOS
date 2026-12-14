@@ -6,6 +6,7 @@
 // each list in the order of the suggestions. Modules the file would add have add-… keys
 // until applySuggestions gives them keys of the draft.
 
+import { isSameName } from './format';
 import {
   addConcept,
   addDate,
@@ -16,17 +17,26 @@ import {
   updateDate,
 } from './outline';
 
-// Ticks what is new. Anything that could be a repeat, or would replace a date the
-// student already has, is left for them to decide.
+// Ticks what is new. Anything that could be a repeat or a wrong match, or would replace a
+// date the student already has, is left for them to decide.
 export function initialChoices({ modules, concepts, dates }) {
   return {
     modules: modules.map(() => true),
     concepts: concepts.map((c) => c.alsoIn === null),
     dates: dates.map((d) => ({
-      use: d.kind === 'fill' || (d.kind === 'new' && d.sameDayAs === null),
+      use: (d.kind === 'fill' && !d.typeDiffers) || (d.kind === 'new' && d.sameDayAs === null),
       modules: d.modules ?? [],
     })),
   };
+}
+
+// Whether the file gives a type or description that isn't the one of your date. One it
+// leaves out says nothing. The server uses the same rule for `matchedDates`.
+export function isNamedDifferently(theirs, yours) {
+  return [theirs.type, theirs.description].some((text, i) => {
+    const own = [yours.type, yours.description][i];
+    return Boolean(text?.trim()) && !isSameName(text, own ?? '');
+  });
 }
 
 // False only for a suggested module that is unticked.

@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { dateWithYear } from '../lib/dashboard';
+import { dateWithYear, isRealDate } from '../lib/dashboard';
 import { isSameName, pluralize } from '../lib/format';
 import { coveredModules, dateName } from '../lib/outline';
 import {
@@ -8,6 +8,7 @@ import {
   dateModules,
   initialChoices,
   isConceptUsed,
+  isNamedDifferently,
   moduleOptions,
 } from '../lib/suggestions';
 import { ModuleChoices } from './EditorDates';
@@ -93,13 +94,58 @@ function MatchedTopics({ matched, draft }) {
   );
 }
 
-// What the file says, and what it was matched to in the draft.
+// What the file says, and what it was matched to in the draft. `detail` follows the name.
 function MatchList({ pairs }) {
   return (
     <ul className="suggestion-list">
-      {pairs.map(({ name, yours }, i) => <li key={i}>{`"${name}" → ${yours}`}</li>)}
+      {pairs.map(({ name, detail = '', yours }, i) => (
+        <li key={i}>{`"${name}"${detail} → ${yours}`}</li>
+      ))}
     </ul>
   );
+}
+
+// The two sides of a matched date. Types are added where they show the difference.
+function datePair(theirs, yours, today) {
+  const typesDiffer = !isSameName(theirs.type ?? '', yours.type ?? '');
+  const typeOf = ({ type, description }) =>
+    typesDiffer && type?.trim() && description?.trim() ? ` (${type})` : '';
+  const name = dateName(theirs);
+  const yourName = dateName(yours, 'a date without a name');
+  const day = isRealDate(yours.date) ? `, ${dateWithYear(yours.date, today)}` : '';
+  return {
+    name,
+    detail: isSameName(name, yourName) ? typeOf(theirs) : '',
+    yours: `${yourName}${typeOf(yours)}${day}`,
+  };
+}
+
+// Dates the course already has under another name, which the model may have matched by
+// mistake.
+function MatchedDates({ matchedDates, draft, today }) {
+  if (matchedDates.length === 0) return null;
+  const pairs = matchedDates.map((theirs) =>
+    datePair(theirs, draft.dates.find((d) => d.key === theirs.key), today)
+  );
+  return (
+    <div>
+      <p>Matched to a date with another name. Check these:</p>
+      <MatchList pairs={pairs} />
+      <p className="suggestion-hint">
+        If one of them is a different assessment, add it after you close this panel.
+      </p>
+    </div>
+  );
+}
+
+// Such as: The file calls this "Quiz 4" (quiz).
+function FileNameNote({ date, current }) {
+  if (!current || !isNamedDifferently(date, current)) return null;
+  const type = date.type?.trim();
+  const description = date.description?.trim();
+  let name = `"${description}"${type ? ` (${type})` : ''}`;
+  if (!description) name = withArticle(type);
+  return <p>The file calls this {name}.</p>;
 }
 
 // `topics` are { index, name, module, difficulty } of those that are surely new.
@@ -227,6 +273,7 @@ function DateChoice({ index, suggestions, draft, choices, today, onChange }) {
   return (
     <fieldset className="module-fieldset">
       <legend>{name}</legend>
+      <FileNameNote date={date} current={current} />
       {fields()}
     </fieldset>
   );
@@ -236,7 +283,7 @@ function DateChoice({ index, suggestions, draft, choices, today, onChange }) {
 // `onAdd(choices)` gets the choices of lib/suggestions.js.
 export default function FileSuggestions({ suggestions, draft, today, onAdd, onDiscard }) {
   const [choices, setChoices] = useState(() => initialChoices(suggestions));
-  const { fileNames, matched, modules, concepts, dates } = suggestions;
+  const { fileNames, matched, matchedDates, modules, concepts, dates } = suggestions;
   const fileName = fileNames.join(', ');
   const labelOf = (key) => moduleLabel(draft, suggestions, key);
   const nothingNew = modules.length + concepts.length + dates.length === 0;
@@ -256,6 +303,7 @@ export default function FileSuggestions({ suggestions, draft, today, onAdd, onDi
       </h2>
       {nothingNew && <p>Nothing new was found in {fileName}.</p>}
       <MatchedTopics matched={matched} draft={draft} />
+      <MatchedDates matchedDates={matchedDates} draft={draft} today={today} />
 
       {modules.map(({ key, name }, i) => (
         <CheckBox

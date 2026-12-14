@@ -7,6 +7,7 @@ import {
   dateModules,
   initialChoices,
   isConceptUsed,
+  isNamedDifferently,
   moduleOptions,
 } from './suggestions';
 
@@ -24,7 +25,7 @@ const COURSE = {
   finishedIds: ['c1'],
 };
 
-const NOTHING = { fileNames: ['week5.pdf'], matched: [], modules: [], concepts: [], dates: [] };
+const NOTHING = { fileNames: ['week5.pdf'], matched: [], modules: [], concepts: [], dates: [], matchedDates: [] };
 
 // One of everything, in the shape of the API contract's example.
 const EVERYTHING = {
@@ -37,14 +38,17 @@ const EVERYTHING = {
     { module: 'add-1', name: 'Review', difficulty: 2, alsoIn: 'm2' },
   ],
   dates: [
-    { kind: 'conflict', key: 'D1', date: '2027-02-17' },
-    { kind: 'fill', key: 'D3', date: '2027-05-08', modules: ['m1'] },
+    { kind: 'conflict', key: 'D1', date: '2027-02-17', type: 'midterm', description: 'Midterm', typeDiffers: false },
+    { kind: 'fill', key: 'D3', date: '2027-05-08', modules: ['m1'], type: 'final', description: '', typeDiffers: false },
     { kind: 'new', type: 'quiz', date: null, description: 'Quiz 4', modules: ['add-1'], sameDayAs: null },
     { kind: 'new', type: 'midterm', date: '2027-02-10', description: 'Essay', modules: ['m1'], sameDayAs: 'D1' },
   ],
+  matchedDates: [],
 };
 
-const fill = (modules, date = '2027-05-08') => ({ kind: 'fill', key: 'D3', date, modules });
+const fill = (modules, date = '2027-05-08') => ({
+  kind: 'fill', key: 'D3', date, modules, type: 'final', description: '', typeDiffers: false,
+});
 const newDate = (modules) => ({
   kind: 'new', type: 'quiz', date: '2027-03-01', description: 'Quiz 4', modules, sameDayAs: null,
 });
@@ -64,6 +68,17 @@ describe('initial choices', () => {
     expect(choices.concepts).toEqual([true, true, false]);
     expect(choices.dates.map((d) => d.use)).toEqual([false, true, true, false]);
     expect(chosenCount(EVERYTHING, choices)).toBe(5);
+  });
+
+  it('leave a missing date alone when the file gives another type', () => {
+    const suggestions = suggest({
+      dates: [{ ...fill(['m1', 'm2']), type: 'quiz', description: 'Quiz 4', typeDiffers: true }],
+    });
+    expect(initialChoices(suggestions).dates[0].use).toBe(false);
+    const ticked = withDate(initialChoices(suggestions), 0, { use: true });
+    // Ticking it dates the student's final, which keeps its own type and description.
+    expect(applySuggestions(toDraft(COURSE), suggestions, ticked).dates[1])
+      .toMatchObject({ key: 'D3', type: 'final', description: '', date: '2027-05-08' });
   });
 
   it('add what is ticked, with the file name', () => {
@@ -210,5 +225,20 @@ describe('choosing modules for a date', () => {
     expect(next.dates.filter((d) => d.type === 'final').map((d) => [d.date, d.modules]).sort()).toEqual([
       ['2027-02-01', ['m1']], ['2027-03-01', ['m2']],
     ]);
+  });
+});
+
+describe('isNamedDifferently', () => {
+  const quiz1 = { type: 'quiz', description: 'Quiz 1' };
+  it.each([
+    ['the same, apart from capitals and spaces', { type: 'Quiz', description: ' quiz  1' }, quiz1, false],
+    ['only the same type', { type: 'quiz', description: '' }, quiz1, false],
+    ['nothing at all', { type: null, description: ' ' }, quiz1, false],
+    ['another description', { type: 'quiz', description: 'Quiz 4' }, quiz1, true],
+    ['another type', { type: 'midterm', description: 'Quiz 1' }, quiz1, true],
+    ['a description yours lacks', { type: 'quiz', description: 'Quiz 4' }, { type: 'quiz', description: null }, true],
+    ['a type yours lacks', { type: 'quiz', description: '' }, { type: null, description: 'Quiz 1' }, true],
+  ])('is right when the file gives %s', (_, theirs, yours, different) => {
+    expect(isNamedDifferently(theirs, yours)).toBe(different);
   });
 });

@@ -489,6 +489,7 @@ describe('adding a file', () => {
   const SUGGESTIONS = {
     fileNames: ['week5-slides.pdf'],
     matched: [],
+    matchedDates: [],
     modules: [],
     concepts: [{ module: 'm2', name: 'Tries', difficulty: 4, alsoIn: null }],
     dates: [],

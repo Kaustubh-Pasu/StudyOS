@@ -17,7 +17,7 @@ const DRAFT = toDraft({
   ],
   finishedIds: [],
 });
-const NOTHING = { fileNames: ['week5-slides.pdf'], matched: [], modules: [], concepts: [], dates: [] };
+const NOTHING = { fileNames: ['week5-slides.pdf'], matched: [], modules: [], concepts: [], dates: [], matchedDates: [] };
 const topic = (name, fields) => ({ module: 'm1', name, difficulty: 4, alsoIn: null, ...fields });
 const quiz4 = (fields) => ({
   kind: 'new', type: 'quiz', date: null, description: 'Quiz 4', modules: ['m1'], sameDayAs: null, ...fields,
@@ -172,6 +172,45 @@ describe('dates', () => {
     open({ concepts: [topic('Tries', { module: 'm2' })] }, updateModule(DRAFT, 'm1', { removed: true }));
     click('Show new topics');
     screen.getByText('Module 1, difficulty 4');
+  });
+});
+
+describe('what a date was matched to', () => {
+  const note = (name) => group(name).queryByText(/^The file calls this/)?.textContent;
+
+  it('is said where a suggested date has another name in the file', () => {
+    open({ dates: [
+      { kind: 'fill', key: 'D3', date: '2026-03-03', modules: ['m1'], type: 'quiz', description: 'Quiz 4', typeDiffers: true },
+      { kind: 'conflict', key: 'D1', date: '2026-02-17', type: 'exam', description: '', typeDiffers: true },
+      { kind: 'fill', key: 'D4', date: '2026-03-01', modules: ['m2'], type: 'quiz', description: 'QUIZ 1', typeDiffers: false },
+    ] });
+    expect(note('final')).toBe('The file calls this "Quiz 4" (quiz).');
+    expect(group('final').getByLabelText(/^Set the date/).checked).toBe(false);
+    expect(note('Covers weeks 1–5')).toBe('The file calls this an exam.');
+    expect(note('Quiz 1')).toBeUndefined();
+    cleanup();
+    open({ dates: [{ kind: 'conflict', key: 'D1', date: '2026-02-17', type: null, description: 'Test 1', typeDiffers: false }] });
+    expect(note('Covers weeks 1–5')).toBe('The file calls this "Test 1".');
+  });
+
+  it('is listed for dates that led to nothing, also when nothing is new', () => {
+    open({ matchedDates: [
+      { key: 'D1', type: 'quiz', date: null, description: 'Quiz 4' },
+      { key: 'D3', type: 'quiz', date: null, description: '' },
+      { key: 'D4', type: 'midterm', date: null, description: 'quiz 1' },
+    ] });
+    screen.getByText('Nothing new was found in week5-slides.pdf.');
+    screen.getByText('Matched to a date with another name. Check these:');
+    screen.getByText('"Quiz 4" → Covers weeks 1–5 (midterm), Feb 10');
+    screen.getByText('"quiz" → final');
+    screen.getByText('"quiz 1" (midterm) → Quiz 1 (quiz)'); // only the type tells them apart
+    screen.getByText('If one of them is a different assessment, add it after you close this panel.');
+    button('Close');
+  });
+
+  it('is not mentioned when there is nothing to check', () => {
+    open({ concepts: [topic('Memoization')] });
+    expect(screen.queryByText(/Matched to a date/)).toBeNull();
   });
 });
 

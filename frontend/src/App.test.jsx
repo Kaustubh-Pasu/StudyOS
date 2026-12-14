@@ -467,6 +467,7 @@ describe('editing a course', () => {
   const SUGGESTIONS = {
     fileNames: ['week5.pdf'],
     matched: [],
+    matchedDates: [],
     modules: [],
     concepts: [{ module: 'm1', name: 'Memoization', difficulty: 4, alsoIn: null }],
     dates: [],
