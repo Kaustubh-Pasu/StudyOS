@@ -220,6 +220,7 @@ label {
 
 input[type='text'],
 input[type='password'],
+input[type='date'],
 select,
 textarea {
   font-family: inherit;
@@ -234,6 +235,7 @@ textarea {
 
 input[type='text']:focus,
 input[type='password']:focus,
+input[type='date']:focus,
 select:focus,
 textarea:focus {
   outline: none;
@@ -1817,6 +1819,7 @@ input[type='file'] {
 
 /* Focused by script when the screen changes; it is not a control. */
 .app-main:focus,
+.editor-message:focus,
 .data-panel__title:focus {
   outline: none;
   box-shadow: none;
@@ -1995,4 +1998,227 @@ input[type='file'] {
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+/* ── Course editor ────────────────────────────────────────── */
+.course-editor__fields {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  min-width: 0;
+  border: none;
+}
+
+.course-editor__fields > .btn-secondary,
+.course-editor .card > .btn-secondary,
+.course-editor .module-card > .btn-secondary {
+  align-self: flex-start;
+}
+
+.course-editor input,
+.course-editor select {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.875rem;
+}
+
+.course-editor input:disabled,
+.course-editor select:disabled,
+.icon-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.editor-dates {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.editor-dates h2,
+.module-card__head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.date-list,
+.topic-list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+}
+
+.date-item,
+.topic {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.date-item__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.date-item__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.date-item__description {
+  flex: 1 1 10rem;
+}
+
+.date-item__modules {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.82rem;
+}
+
+.module-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: 0.85rem;
+}
+
+.module-fieldset--question {
+  border-color: var(--accent);
+}
+
+.module-fieldset legend {
+  padding: 0 var(--space-1);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.module-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.editor-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.editor-note {
+  font-size: 0.82rem;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.module-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.module-card__head input {
+  flex: 1 1 10rem;
+  font-weight: 600;
+}
+
+.topic {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.topic-list {
+  margin-bottom: var(--space-3);
+}
+
+.topic__finished {
+  width: 1rem;
+  color: var(--success);
+  font-weight: 700;
+}
+
+.topic__name {
+  flex: 1 1 12rem;
+}
+
+.topic__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.topic__difficulty {
+  flex-direction: row;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.topic__move {
+  width: 7rem;
+}
+
+.removed-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0.35rem 0;
+  font-size: 0.875rem;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.icon-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.editor-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.course-editor > .data-panel {
+  margin-top: var(--space-4);
+}
+
+.editor-footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.editor-blockers {
+  font-size: 0.875rem;
+  color: var(--danger);
 }

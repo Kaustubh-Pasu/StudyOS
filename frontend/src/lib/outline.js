@@ -162,13 +162,19 @@ export function hasUpcomingDate(draft, moduleKey, today) {
   );
 }
 
-// What to call an assessment: its description, else its type, else null.
-export function dateName({ description, type }) {
-  return [description, type].find((text) => !isBlank(text)) ?? null;
+// What to call an assessment: its description, else its type.
+export function dateName({ description, type }, unnamed = 'this date') {
+  return [description, type].find((text) => !isBlank(text)) ?? unnamed;
+}
+
+// The same inside a sentence, such as: Choose a module for "Quiz 2".
+export function quotedDateName(date) {
+  const name = dateName(date, null);
+  return name ? `"${name}"` : 'this date';
 }
 
 function removedDateLabel(date) {
-  const name = dateName(date) ?? 'a date without a name';
+  const name = dateName(date, 'a date without a name');
   return isRealDate(date.date) ? `${name}, ${shortDate(date.date)}` : name;
 }
 
@@ -181,10 +187,7 @@ export function problems(draft) {
 
   return [
     ...(hasBlankName ? [NAME_PROBLEM] : []),
-    ...uncovered.map((date) => {
-      const name = dateName(date);
-      return `Choose a module for ${name ? `"${name}"` : 'this date'}, or remove it.`;
-    }),
+    ...uncovered.map((date) => `Choose a module for ${quotedDateName(date)}, or remove it.`),
   ];
 }
 
