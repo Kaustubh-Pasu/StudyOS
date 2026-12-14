@@ -164,3 +164,191 @@ describe('the setup link in the sidebar', () => {
     expect(screen.queryByRole('button', { name: /setup/ })).toBeNull();
   });
 });
+
+describe('editing a course', () => {
+  const REVIEWED = {
+    id: 'cs', courseId: 'cs', name: 'CS 1', version: 'v1', confirmedAt: '2026-07-02T18:05:00.000Z',
+    modules: [{ id: 'm1', name: 'Arrays', concepts: [{ id: 'c1', name: 'Sorting', difficulty: 3 }] }],
+    dates: [],
+    finishedIds: [],
+  };
+  const UNREVIEWED = { ...REVIEWED, confirmedAt: undefined };
+  const PANEL = 'You have unsaved changes.';
+
+  // Stands in for the server: one course, which a save renames and marks as reviewed.
+  // Without a course the app opens the create screen.
+  function stubCourse(stored, { ready = true } = {}) {
+    stubSettings(ready);
+    const ok = (body) => ({ ok: true, status: 200, json: async () => body });
+    const routes = {
+      'GET /preferences': () => ok({}),
+      'GET /settings': () => ok({ ready, providers: [] }),
+      'GET /courses': () => ok(stored ? [stored] : []),
+      'GET /courses/cs': () => ok(stored),
+      'PUT /courses/cs/outline': (body) => {
+        stored = { ...REVIEWED, name: body.name, version: 'v2' };
+        return ok({ course: stored, plan: 'updated', warnings: { assessments: [], fix: null } });
+      },
+      'POST /upload': () => ok({ ...UNREVIEWED, flaggedModules: ['Arrays'] }),
+      'POST /upload/supplement': () => ok({ ...UNREVIEWED, flaggedModules: [] }),
+      'POST /chat': () => ok({ message: 'Which days?' }),
+    };
+    const fetchMock = vi.fn(async (url, options) => {
+      const path = url.slice(API_BASE.length).split('?')[0];
+      const route = routes[`${options?.method ?? 'GET'} ${path}`];
+      const body = typeof options?.body === 'string' ? JSON.parse(options.body) : undefined;
+      return route ? route(body) : { ok: false, status: 404, json: async () => ({}) };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    window.HTMLElement.prototype.scrollIntoView = vi.fn(); // jsdom lacks it; the chat calls it
+    return fetchMock;
+  }
+
+  const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
+  const nameField = () => screen.getByLabelText('Course name');
+  const rename = (value) => fireEvent.change(nameField(), { target: { value } });
+  const chatBody = (fetchMock) =>
+    JSON.parse(fetchMock.mock.calls.find(([url]) => url.endsWith('/chat'))[1].body);
+
+  async function openEditor(options) {
+    const fetchMock = stubCourse(REVIEWED, options);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit CS 1' }));
+    await screen.findByRole('heading', { name: 'Edit course' });
+    await screen.findByRole('button', { name: 'Revisit setup' });
+    return fetchMock;
+  }
+
+  it.each([
+    ['a sidebar link', 'Settings', 'Settings'],
+    ['Add course', 'Add course', 'Add a Course'],
+    ['the setup link', 'Revisit setup', 'Study Setup'],
+    ['the provider banner', 'Open Settings', 'Settings'],
+    ['Cancel', 'Cancel', 'Courses'],
+  ])('asks before %s discards changes', async (_, buttonName, heading) => {
+    await openEditor({ ready: false });
+    if (buttonName === 'Open Settings') await screen.findByText(BANNER);
+    rename('CS 2');
+    click(buttonName);
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: PANEL }));
+
+    click('Keep editing');
+    expect(screen.queryByText(PANEL)).toBeNull();
+    expect(nameField().value).toBe('CS 2');
+
+    click(buttonName);
+    click('Discard changes');
+    expect(screen.queryByText(PANEL)).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Edit course' })).toBeNull();
+    await screen.findByRole('heading', { name: heading });
+  });
+
+  it('leaves at once when nothing was changed', async () => {
+    await openEditor();
+    click('Cancel');
+    expect(screen.queryByText(PANEL)).toBeNull();
+    await screen.findByRole('heading', { name: 'Courses' });
+  });
+
+  it('stops the tab from closing only while there are unsaved changes', async () => {
+    const closes = () =>
+      window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    await openEditor();
+    expect(closes()).toBe(true);
+    rename('CS 2');
+    expect(closes()).toBe(false);
+    rename('CS 1');
+    expect(closes()).toBe(true);
+    rename('CS 2');
+    click('Cancel');
+    click('Discard changes');
+    expect(closes()).toBe(true);
+  });
+
+  it('stays in the editor after a save and updates the sidebar', async () => {
+    await openEditor();
+    rename('CS 2');
+    click('Save and update plan');
+    await screen.findByText('Saved. Your plan was updated.');
+    await screen.findByRole('button', { name: 'CS 2' });
+    click('Cancel');
+    expect(screen.queryByText(PANEL)).toBeNull();
+  });
+
+  it('does not tie Revisit setup to a course that was only edited', async () => {
+    const fetchMock = await openEditor();
+    click('Cancel');
+    click('Revisit setup');
+    await screen.findByText('Which days?');
+    expect(chatBody(fetchMock).course).toBeNull();
+  });
+
+  it('opens the setup chat for the course after finishing its review', async () => {
+    const fetchMock = stubCourse(UNREVIEWED);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish review of CS 1' }));
+    await screen.findByRole('heading', { name: 'Review your course' });
+    rename('CS 2');
+    click('Save and continue');
+    await screen.findByText('Which days?');
+    expect(chatBody(fetchMock).course).toEqual({ id: 'cs', name: 'CS 2' });
+    expect(screen.queryByText(PANEL)).toBeNull();
+  });
+
+  it('does not pull the student back when they left while the review was being saved', async () => {
+    const fetchMock = stubCourse(UNREVIEWED);
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Finish review of CS 1' }));
+    await screen.findByRole('heading', { name: 'Review your course' });
+    let finish;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    click('Save and continue');
+    click('Settings');
+    await screen.findByRole('heading', { name: 'Settings' });
+    finish({
+      ok: true,
+      json: async () => ({ course: REVIEWED, plan: 'updated', warnings: { assessments: [], fix: null } }),
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    screen.getByRole('heading', { name: 'Settings' });
+  });
+
+  it('goes from upload through extra material to the review', async () => {
+    stubCourse(null);
+    const { container } = render(<App />);
+    await screen.findByRole('heading', { name: 'Add a Course' });
+    fireEvent.change(container.querySelector('input[type="text"]'), { target: { value: 'CS 1' } });
+    click('Paste text');
+    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Week 1: arrays' } });
+    fireEvent.submit(container.querySelector('form'));
+    await screen.findByText(/modules had no concepts/);
+    click('Paste text');
+    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Sorting' } });
+    fireEvent.submit(container.querySelector('form'));
+    await screen.findByRole('heading', { name: 'Review your course' });
+    screen.getByDisplayValue('Sorting');
+  });
+
+  it('keeps unsaved edits when an upload started earlier finishes', async () => {
+    const fetchMock = stubCourse(REVIEWED);
+    const { container } = render(<App />);
+    await screen.findByRole('button', { name: 'Edit CS 1' });
+    click('Add course');
+    click('Paste text');
+    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Week 1: cells' } });
+    let finish;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    fireEvent.submit(container.querySelector('form'));
+
+    click('Courses');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit CS 1' }));
+    await screen.findByRole('heading', { name: 'Edit course' });
+    rename('CS 2');
+    finish({
+      ok: true,
+      json: async () => ({ ...UNREVIEWED, courseId: 'bio', name: 'BIO 110', flaggedModules: ['Cells'] }),
+    });
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(nameField().value).toBe('CS 2');
+  });
+});

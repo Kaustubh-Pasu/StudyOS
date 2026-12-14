@@ -5,13 +5,14 @@ import { perCourseProgress } from '../lib/dashboard';
 import { courseDotColor } from '../lib/courseColor';
 import { formatDate, pluralize } from '../lib/format';
 
-export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
+export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit }) {
   const [courses, setCourses] = useState(null);
   const [schedule, setSchedule] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
+  const [openingId, setOpeningId] = useState(null);
 
   function fetchAll(signal) {
     setLoading(true);
@@ -44,6 +45,19 @@ export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
     fetchAll(controller.signal);
     return () => controller.abort();
   }, []);
+
+  // Opening replaces this screen, unless the course can't be loaded.
+  async function handleEdit(course) {
+    setActionError(null);
+    setOpeningId(course.id);
+    try {
+      await onEdit(course.id);
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setOpeningId(null);
+    }
+  }
 
   async function handleDelete(course) {
     const confirmed = window.confirm(
@@ -146,6 +160,14 @@ export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
                   />
                   <span className="course-card-name">{course.name}</span>
                   <button
+                    className="btn-secondary btn-secondary--small"
+                    onClick={() => handleEdit(course)}
+                    disabled={openingId !== null || deletingId === course.id}
+                    aria-label={`${course.confirmedAt ? 'Edit' : 'Finish review of'} ${course.name}`}
+                  >
+                    {course.confirmedAt ? 'Edit' : 'Finish review'}
+                  </button>
+                  <button
                     className="btn-delete"
                     onClick={() => handleDelete(course)}
                     disabled={deletingId === course.id}
@@ -160,6 +182,8 @@ export default function CoursesView({ onAddCourse, onChanged = () => {} }) {
                   {pluralize(course.conceptCount, 'concept')} ·{' '}
                   {pluralize(course.assessmentCount, 'assessment')}
                 </span>
+
+                {!course.confirmedAt && <span className="course-card-meta">Not reviewed yet</span>}
 
                 {p && p.total > 0 && (
                   <div className="course-card-progress">
