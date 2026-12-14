@@ -169,7 +169,7 @@ ${ADDITIONAL_SCHEMA}
 Rules:
 - List every topic the material teaches, including the ones the course already has
 - "match" a topic that means the same as an existing one, even if it is worded differently
-- Never match two things only because they are related. If you are not sure, use null
+- Never match two things only because they are related. A specific method, rule or example is not the same topic as the broader one it belongs to. If you are not sure, use null
 - Put each topic in the existing module where it fits. Prefer modules marked "(no topics yet)" when the material covers them
 - Add a new module only when no existing one fits
 - difficulty must be an integer from 1 to 5
