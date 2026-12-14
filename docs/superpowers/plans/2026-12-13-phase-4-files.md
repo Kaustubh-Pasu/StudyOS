@@ -261,6 +261,8 @@ Names are compared after trimming, joining repeated spaces and lower-casing. Bla
 
 A new module with the name of an existing or earlier new one is that module. One that ends up with no suggested topic is dropped, and its links with it. `add-…` numbers follow the final list.
 
+Dates are handled in this order: no match or the same name, then another name of the same type, then another type. A wrong match then can't take the place of the right one.
+
 | Date from the model | Result |
 |---|---|
 | Matched, and the same day or no real date | In `matchedDates` if the file names it differently, else nothing |

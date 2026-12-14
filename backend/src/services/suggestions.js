@@ -186,13 +186,14 @@ function suggestDates(existing, found, moduleKeys) {
     description: tidy(description),
     modules: moduleKeys(Array.isArray(modules) ? modules : []),
   }));
-  const paired = read.map((date) => ({ date, known: date.labelled ?? sameAssessment(existing, read, date) }));
-  const mismatched = ({ date, known }) => known !== undefined && typeDiffers(date, known);
+  // The surest matches come first, so that a wrongly matched quiz can't take the place of
+  // the real one, or of the final.
+  const paired = read
+    .map((date) => ({ date, known: date.labelled ?? sameAssessment(existing, read, date) }))
+    .sort((a, b) => matchDoubt(a) - matchDoubt(b));
 
-  // Doubtful matches come last, so that a quiz wrongly matched to the final can't take the
-  // place of the final itself.
   const result = { dates: [], matchedDates: [] };
-  for (const { date, known } of [...paired.filter((p) => !mismatched(p)), ...paired.filter(mismatched)]) {
+  for (const { date, known } of paired) {
     const handled = known !== undefined && suggestDay(result, known, date);
     if (!handled) suggestNewDate(result, existing, date);
   }
@@ -210,6 +211,12 @@ const isNamedDifferently = (found, other) =>
   ['type', 'description'].some(
     (field) => normalize(found[field]) !== '' && normalize(found[field]) !== normalize(other[field])
   );
+
+// 0: no match, or nothing speaks against it. 1: another name. 2: another type.
+function matchDoubt({ date, known }) {
+  if (known === undefined || !isNamedDifferently(date, known)) return 0;
+  return typeDiffers(date, known) ? 2 : 1;
+}
 
 // The existing assessment an unmatched one clearly is. Several with one name, such as
 // weekly homework, are different assessments.

@@ -419,6 +419,28 @@ describe('dates matched to one with another name', () => {
     ]);
   });
 
+  describe('two quizzes matched to the same one', () => {
+    const quiz3 = { match: 'D1', type: 'quiz', date: '2027-02-03', description: 'Quiz 3', modules: ['M1'] };
+    const quiz4 = { ...quiz3, date: '2027-03-03', description: 'Quiz 4' };
+    const course = (day) => ({
+      modules: [{ key: 'm1', name: 'A', concepts: [] }],
+      dates: [{ key: 'D1', type: 'quiz', date: day, description: 'Quiz 3', modules: ['m1'] }],
+    });
+
+    test.each([
+      ['fill', 'first', null, [quiz3, quiz4]],
+      ['fill', 'last', null, [quiz4, quiz3]],
+      ['conflict', 'first', '2027-02-01', [quiz3, quiz4]],
+      ['conflict', 'last', '2027-02-01', [quiz4, quiz3]],
+    ])('the one with the same name gets the %s when it comes %s', (kind, _place, day, dates) => {
+      const result = build({ dates }, course(day)).dates;
+      expect(result.map((d) => [d.kind, d.description, d.date])).toEqual([
+        [kind, 'Quiz 3', '2027-02-03'],
+        ['new', 'Quiz 4', '2027-03-03'],
+      ]);
+    });
+  });
+
   // Every combination of type, description, day and match, alone and in pairs. What the
   // file says about a date must be in one suggestion, one listed match or one of yours.
   test('no date disappears', () => {
