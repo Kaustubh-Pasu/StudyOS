@@ -94,7 +94,13 @@ test('describes the outline with labels by position', () => {
 describe('topics', () => {
   test('a matched topic is listed with its name in the file and the draft key', () => {
     const result = build({ topics: [topic({ match: 'T2', name: 'Big-O' })] });
-    expect(result).toEqual({ matched: [{ name: 'Big-O', concept: 'c2' }], modules: [], concepts: [], dates: [] });
+    expect(result).toEqual({
+      matched: [{ name: 'Big-O', concept: 'c2' }],
+      modules: [],
+      concepts: [],
+      dates: [],
+      matchedDates: [],
+    });
   });
 
   test('a topic with the same name in its module is matched', () => {
@@ -185,7 +191,7 @@ describe('new modules', () => {
 describe('dates', () => {
   test('labels follow positions, not draft keys', () => {
     expect(datesFor(date({ match: 'D1', date: '2027-02-17' }))).toEqual([
-      { kind: 'conflict', key: 'D2', date: '2027-02-17' },
+      { kind: 'conflict', key: 'D2', date: '2027-02-17', type: 'exam', description: 'Exam 2', typeDiffers: true },
     ]);
   });
 
@@ -204,7 +210,7 @@ describe('dates', () => {
 
   test('an undated date is filled for the modules the file names', () => {
     expect(datesFor(date({ match: 'D2', date: '2027-05-08', modules: ['M2', 'M3'] }))).toEqual([
-      { kind: 'fill', key: 'D3', date: '2027-05-08', modules: ['m2'] },
+      expect.objectContaining({ kind: 'fill', key: 'D3', date: '2027-05-08', modules: ['m2'] }),
     ]);
   });
 
@@ -215,7 +221,7 @@ describe('dates', () => {
 
   test('a fill for a date with one module always names it', () => {
     expect(datesFor(date({ match: 'D3', modules: [] }))).toEqual([
-      { kind: 'fill', key: 'new-2', date: '2027-03-01', modules: ['m1'] },
+      expect.objectContaining({ kind: 'fill', key: 'new-2', date: '2027-03-01', modules: ['m1'] }),
     ]);
   });
 
@@ -233,7 +239,7 @@ describe('dates', () => {
 
     test('are one when the day is the same', () => {
       expect(datesFor(fill('2027-05-01', ['M1']), fill('2027-05-01', ['M2']))).toEqual([
-        { kind: 'fill', key: 'D3', date: '2027-05-01', modules: ['m1', 'm2'] },
+        expect.objectContaining({ kind: 'fill', key: 'D3', date: '2027-05-01', modules: ['m1', 'm2'] }),
       ]);
     });
 
@@ -299,8 +305,154 @@ describe('dates', () => {
   });
 });
 
+// A wrong match must be visible: the student sees the file's own name for the date.
+describe('dates matched to one with another name', () => {
+  const outline = () => ({
+    modules: [{ key: 'm1', name: 'A', concepts: [] }, { key: 'm2', name: 'B', concepts: [] }],
+    dates: [
+      { key: 'D1', type: 'midterm', date: '2027-02-10', description: '', modules: ['m1'] },
+      { key: 'D2', type: 'final', date: null, description: '', modules: ['m1'] },
+      { key: 'D3', type: 'quiz', date: '2027-02-01', description: 'Quiz 1', modules: ['m1'] },
+    ],
+  });
+  const QUIZ = { type: 'quiz', description: 'Quiz 4', modules: ['M1'] };
+  const buildDates = (...dates) => build({ dates }, outline());
+
+  test('a filled or changed date carries the name in the file', () => {
+    const own = { date: '2027-03-03', type: 'quiz', description: 'Quiz 4', typeDiffers: true };
+    expect(buildDates({ ...QUIZ, match: 'D2', date: '2027-03-03' })).toMatchObject({
+      dates: [{ kind: 'fill', key: 'D2', modules: ['m1'], ...own }],
+      matchedDates: [],
+    });
+    expect(buildDates({ ...QUIZ, match: 'D1', date: '2027-03-03' })).toMatchObject({
+      dates: [{ kind: 'conflict', key: 'D1', ...own }],
+      matchedDates: [],
+    });
+  });
+
+  test.each([
+    ['Final', false],
+    [' ', false],
+    [null, false],
+    ['exam', true],
+  ])('the type %j differs from final: %j', (type, typeDiffers) => {
+    expect(buildDates({ ...QUIZ, type, match: 'D2', date: '2027-03-03' }).dates[0].typeDiffers).toBe(typeDiffers);
+  });
+
+  test('an existing date without a type has none to differ from', () => {
+    const untyped = outline();
+    untyped.dates[1].type = null;
+    const { dates } = build({ dates: [{ ...QUIZ, match: 'D2', date: '2027-03-03' }] }, untyped);
+    expect(dates[0].typeDiffers).toBe(false);
+  });
+
+  test.each([
+    ['no day', null, null],
+    ['a day that is not real', 'week 9', null],
+    ['the same day', '2027-02-10', '2027-02-10'],
+  ])('one with %s is listed instead of disappearing', (_what, day, shown) => {
+    expect(buildDates({ ...QUIZ, match: 'D1', date: day })).toMatchObject({
+      dates: [],
+      matchedDates: [{ key: 'D1', type: 'quiz', date: shown, description: 'Quiz 4' }],
+    });
+  });
+
+  test('one matched to an undated one without giving a day is listed', () => {
+    expect(buildDates({ ...QUIZ, match: 'D2', date: null }).matchedDates).toHaveLength(1);
+  });
+
+  test('one ignored because of its type and day is listed when it has its own description', () => {
+    const found = { match: null, type: 'midterm', date: '2027-02-10', description: 'Lab midterm', modules: [] };
+    expect(buildDates(found)).toMatchObject({
+      dates: [],
+      matchedDates: [{ key: 'D1', type: 'midterm', date: '2027-02-10', description: 'Lab midterm' }],
+    });
+  });
+
+  test.each([
+    ['the same name', { type: 'QUIZ', description: ' quiz  1 ' }],
+    ['no description', { type: 'quiz', description: '' }],
+    ['no type', { type: null, description: 'Quiz 1' }],
+    ['nothing but a day', { type: null, description: null }],
+  ])('one with %s is not listed, because it says nothing else', (_what, name) => {
+    expect(buildDates({ match: 'D3', date: '2027-02-01', modules: [], ...name })).toMatchObject({
+      dates: [],
+      matchedDates: [],
+    });
+  });
+
+  test('the same one twice is listed once', () => {
+    const found = { ...QUIZ, match: 'D1', date: null };
+    expect(buildDates(found, { ...found, description: 'quiz 4' }).matchedDates).toHaveLength(1);
+  });
+
+  describe('two names for one day', () => {
+    const midterm = { match: 'D1', type: 'midterm', date: '2027-03-03', description: '', modules: ['M1'] };
+    const final = { match: 'D2', type: 'final', date: '2027-03-03', description: '', modules: ['M1'] };
+    const quizFor = (match) => ({ ...QUIZ, match, date: '2027-03-03' });
+
+    test.each([
+      ['conflict', 'the right one first', [midterm, quizFor('D1')]],
+      ['conflict', 'the wrong one first', [quizFor('D1'), midterm]],
+      ['fill', 'the right one first', [final, quizFor('D2')]],
+      ['fill', 'the wrong one first', [quizFor('D2'), final]],
+    ])('the right type gets the %s and the quiz is new, with %s', (kind, _order, dates) => {
+      expect(buildDates(...dates).dates).toEqual([
+        expect.objectContaining({ kind, typeDiffers: false }),
+        { kind: 'new', type: 'quiz', date: '2027-03-03', description: 'Quiz 4', modules: ['m1'], sameDayAs: null },
+      ]);
+    });
+
+    test('one that adds no name is joined', () => {
+      expect(buildDates(midterm, { ...midterm, description: ' ' }).dates).toHaveLength(1);
+    });
+  });
+
+  test('a wrongly matched quiz does not take the place of the final', () => {
+    const { dates } = buildDates(
+      { ...QUIZ, match: 'D2', date: '2027-03-03' },
+      { match: 'D2', type: 'final', date: '2027-05-08', description: '', modules: ['M1'] }
+    );
+    expect(dates.map((d) => [d.kind, d.type, d.date])).toEqual([
+      ['fill', 'final', '2027-05-08'],
+      ['new', 'quiz', '2027-03-03'],
+    ]);
+  });
+
+  // Every combination of type, description, day and match, alone and in pairs. What the
+  // file says about a date must be in one suggestion, one listed match or one of yours.
+  test('no date disappears', () => {
+    const all = [];
+    for (const match of [null, 'D1', 'D2', 'D3', 'D9']) {
+      for (const day of [null, '2027-02-10', '2027-02-01', '2027-03-03']) {
+        for (const type of ['quiz', 'midterm', 'final', null]) {
+          for (const description of ['Quiz 4', 'Review test', '']) {
+            all.push({ match, date: day, type, description, modules: ['M1', 'M2'] });
+          }
+        }
+      }
+    }
+    const plain = (text) => (text ?? '').trim().toLowerCase();
+    const lost = [];
+    const check = (found, { dates, matchedDates }) => {
+      const isIn = (date) =>
+        ['type', 'description', 'date'].every((field) => !found[field] || plain(found[field]) === plain(date[field]));
+      if (![...dates, ...matchedDates, ...outline().dates].some(isIn)) lost.push(found);
+    };
+    for (const a of all) {
+      check(a, buildDates(a));
+      for (const b of all) {
+        const result = buildDates(a, b);
+        check(a, result);
+        check(b, result);
+      }
+    }
+    expect(lost).toEqual([]);
+  });
+});
+
 test('an answer with nothing in it gives empty lists', () => {
-  expect(build({})).toEqual({ matched: [], modules: [], concepts: [], dates: [] });
+  expect(build({})).toEqual({ matched: [], modules: [], concepts: [], dates: [], matchedDates: [] });
 });
 
 test('the outline and the answer are not changed', () => {

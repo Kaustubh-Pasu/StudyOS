@@ -107,7 +107,7 @@ function buildSuggestions(outline, answer) {
   const keys = new Map(used.map((mod, i) => [mod, `add-${i + 1}`]));
   const keyOf = (mod) => mod.key ?? keys.get(mod);
 
-  const dates = suggestDates(outline.dates, answer.dates.filter(isObject), (labels) =>
+  const { dates, matchedDates } = suggestDates(outline.dates, answer.dates.filter(isObject), (labels) =>
     unique(labels.map(modules.find).filter(Boolean).map(keyOf).filter(Boolean))
   );
   return {
@@ -115,6 +115,7 @@ function buildSuggestions(outline, answer) {
     modules: used.map((mod) => ({ key: keyOf(mod), name: mod.name })),
     concepts: concepts.map((concept) => ({ ...concept, module: keyOf(concept.module) })),
     dates,
+    matchedDates,
   };
 }
 
@@ -173,27 +174,42 @@ function suggestConcepts(outline, topics, modules) {
 
 // ── dates ────────────────────────────────────────────────────────────────────
 
+// What the file says about a date must never end in nothing: it becomes a suggestion, or
+// it is listed in `matchedDates`, or your date already says the same.
+//
 // `moduleKeys` turns the AI's module labels into keys.
 function suggestDates(existing, found, moduleKeys) {
-  const dates = found.map(({ match, type, date, description, modules }) => ({
+  const read = found.map(({ match, type, date, description, modules }) => ({
     labelled: byLabel(existing, 'D', match),
     type: tidy(type) || null,
     date: isValidDate(date) ? date : null,
     description: tidy(description),
     modules: moduleKeys(Array.isArray(modules) ? modules : []),
   }));
+  const paired = read.map((date) => ({ date, known: date.labelled ?? sameAssessment(existing, read, date) }));
+  const mismatched = ({ date, known }) => known !== undefined && typeDiffers(date, known);
 
-  const suggestions = [];
-  for (const date of dates) {
-    const known = date.labelled ?? sameAssessment(existing, dates, date);
-    const handled = known !== undefined && suggestDay(suggestions, known, date);
-    if (!handled) suggestNewDate(suggestions, existing, date);
+  // Doubtful matches come last, so that a quiz wrongly matched to the final can't take the
+  // place of the final itself.
+  const result = { dates: [], matchedDates: [] };
+  for (const { date, known } of [...paired.filter((p) => !mismatched(p)), ...paired.filter(mismatched)]) {
+    const handled = known !== undefined && suggestDay(result, known, date);
+    if (!handled) suggestNewDate(result, existing, date);
   }
-  return suggestions;
+  return result;
 }
 
 const isSameKind = (a, b) =>
   normalize(a.type) === normalize(b.type) && normalize(a.description) === normalize(b.description);
+
+const typeDiffers = (a, b) =>
+  Boolean(normalize(a.type) && normalize(b.type)) && normalize(a.type) !== normalize(b.type);
+
+// True when the file's date has a type or description that the other one doesn't have.
+const isNamedDifferently = (found, other) =>
+  ['type', 'description'].some(
+    (field) => normalize(found[field]) !== '' && normalize(found[field]) !== normalize(other[field])
+  );
 
 // The existing assessment an unmatched one clearly is. Several with one name, such as
 // weekly homework, are different assessments.
@@ -204,15 +220,31 @@ function sameAssessment(existing, dates, found) {
   return yours.length === 1 && theirs.length === 1 ? yours[0] : undefined;
 }
 
+// Lists a match that changes nothing, so the student can notice a wrong one.
+function listMatch({ matchedDates }, known, found) {
+  if (!isNamedDifferently(found, known)) return;
+  const { type, date, description } = found;
+  const listed = matchedDates.some(
+    (other) => other.key === known.key && other.date === date && isSameKind(other, found)
+  );
+  if (!listed) matchedDates.push({ key: known.key, type, date, description });
+}
+
 // Suggests a day for an assessment the course already has. Returns false when the day
 // must belong to another assessment.
-function suggestDay(suggestions, known, { date, modules }) {
-  if (date === null || date === known.date) return true;
-  const earlier = suggestions.filter((suggestion) => suggestion.key === known.key);
+function suggestDay(result, known, found) {
+  const { type, date, description, modules } = found;
+  if (date === null || date === known.date) {
+    listMatch(result, known, found);
+    return true;
+  }
+  const details = { key: known.key, date, type, description, typeDiffers: typeDiffers(found, known) };
+  const earlier = result.dates.filter((suggestion) => suggestion.key === known.key);
   const sameDay = earlier.find((suggestion) => suggestion.date === date);
+  if (sameDay && isNamedDifferently(found, sameDay)) return false;
 
   if (isValidDate(known.date)) {
-    if (earlier.length === 0) suggestions.push({ kind: 'conflict', key: known.key, date });
+    if (earlier.length === 0) result.dates.push({ kind: 'conflict', ...details });
     return earlier.length === 0 || sameDay !== undefined;
   }
 
@@ -226,27 +258,32 @@ function suggestDay(suggestions, known, { date, modules }) {
   }
   const unclear = earlier.some((suggestion) => suggestion.modules.length === 0);
   if (earlier.length > 0 && (unclear || free.length === 0)) return false;
-  suggestions.push({ kind: 'fill', key: known.key, date, modules: free });
+  result.dates.push({ kind: 'fill', ...details, modules: free });
   return true;
 }
 
-function suggestNewDate(suggestions, existing, found) {
+function suggestNewDate(result, existing, found) {
   const { type, date, description, modules } = found;
   if (!type && !date && !description) return;
 
   const sameDay = existing.filter(
     (other) => date !== null && other.date === date && normalize(other.type) === normalize(type)
   );
-  const isKnown = (other) => !description || !tidy(other.description) || isSameKind(other, found);
-  if (sameDay.some(isKnown)) return;
+  const known =
+    sameDay.find((other) => isSameKind(other, found)) ??
+    sameDay.find((other) => !description || !tidy(other.description));
+  if (known) {
+    listMatch(result, known, found);
+    return;
+  }
 
-  const twin = suggestions.find((s) => s.kind === 'new' && s.date === date && isSameKind(s, found));
+  const twin = result.dates.find((s) => s.kind === 'new' && s.date === date && isSameKind(s, found));
   if (twin) {
     twin.modules = unique([...twin.modules, ...modules]);
     return;
   }
   const sameDayAs = sameDay[0]?.key ?? null;
-  suggestions.push({ kind: 'new', type, date, description, modules, sameDayAs });
+  result.dates.push({ kind: 'new', type, date, description, modules, sameDayAs });
 }
 
 module.exports = { parsePreviewOutline, describeOutline, buildSuggestions };

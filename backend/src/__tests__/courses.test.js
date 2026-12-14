@@ -499,7 +499,10 @@ describe('POST /courses/:id/files/preview', () => {
         { module: arrays.id, name: 'Hashing', difficulty: 4, alsoIn: null },
         { module: 'add-1', name: 'Breadth-first search', difficulty: 4, alsoIn: null },
       ],
-      dates: [{ kind: 'conflict', key: 'D1', date: '2099-12-08' }],
+      dates: [
+        { kind: 'conflict', key: 'D1', date: '2099-12-08', type: 'exam', description: 'Midterm', typeDiffers: false },
+      ],
+      matchedDates: [],
     });
     expect(everyTable()).toEqual(before);
     const [outlineText, documentText] = parseAdditionalFile.mock.calls[0];
