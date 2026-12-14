@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { dateWithYear } from '../lib/dashboard';
-import { pluralize } from '../lib/format';
+import { isSameName, pluralize } from '../lib/format';
 import { coveredModules, dateName } from '../lib/outline';
 import {
   choiceProblems,
@@ -54,30 +54,51 @@ function CheckBox({ checked, partly = false, onChange, children }) {
   );
 }
 
-// The file's topics that the course already has, for information only.
+// The file's topics that the course already has. The model can match different topics by
+// mistake, so a pair with different names is always shown.
 function MatchedTopics({ matched, draft }) {
   const [shown, setShown] = useState(false);
-  if (matched.length === 0) return null;
   const concepts = draft.modules.flatMap((m) => m.concepts);
-  const nameOf = (key) => concepts.find((c) => c.key === key)?.name.trim() || 'a topic without a name';
-  const one = matched.length === 1;
+  const pairs = matched.map(({ name, concept }) => ({
+    name,
+    yours: concepts.find((c) => c.key === concept)?.name.trim() || 'a topic without a name',
+  }));
+  const same = pairs.filter((p) => isSameName(p.name, p.yours));
+  const renamed = pairs.filter((p) => !isSameName(p.name, p.yours));
+  const one = same.length === 1;
   return (
-    <div>
-      <div className="suggestion-row">
-        <p>
-          {pluralize(matched.length, 'topic')} {one ? 'is' : 'are'} already in your course. Nothing
-          changes for {one ? 'it' : 'them'}.
-        </p>
-        <ShowButton what="matched topics" shown={shown} onChange={setShown} />
-      </div>
-      {shown && (
-        <ul className="suggestion-list">
-          {matched.map(({ name, concept }, i) => (
-            <li key={i}>{`"${name}" → ${nameOf(concept)}`}</li>
-          ))}
-        </ul>
+    <>
+      {same.length > 0 && (
+        <div>
+          <div className="suggestion-row">
+            <p>
+              {pluralize(same.length, 'topic')} {one ? 'is' : 'are'} already in your course. Nothing
+              changes for {one ? 'it' : 'them'}.
+            </p>
+            <ShowButton what="matched topics" shown={shown} onChange={setShown} />
+          </div>
+          {shown && <MatchList pairs={same} />}
+        </div>
       )}
-    </div>
+      {renamed.length > 0 && (
+        <div>
+          <p>Matched under another name. Check these:</p>
+          <MatchList pairs={renamed} />
+          <p className="suggestion-hint">
+            If one of them is a different topic, type it in after you close this panel.
+          </p>
+        </div>
+      )}
+    </>
+  );
+}
+
+// What the file says, and what it was matched to in the draft.
+function MatchList({ pairs }) {
+  return (
+    <ul className="suggestion-list">
+      {pairs.map(({ name, yours }, i) => <li key={i}>{`"${name}" → ${yours}`}</li>)}
+    </ul>
   );
 }
 

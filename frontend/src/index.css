@@ -1969,6 +1969,10 @@ input[type='file'] {
   overflow-wrap: anywhere;
 }
 
+.suggestion-hint {
+  margin-top: var(--space-2);
+}
+
 .suggestion-modules {
   display: flex;
   flex-direction: column;

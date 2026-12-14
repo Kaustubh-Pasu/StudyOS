@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { NO_DOCUMENT, addDocument, documentProblem } from './documents';
+import { NO_DOCUMENT, addDocument, documentProblem, hasDocument } from './documents';
 
 const FILE = new File(['%PDF'], 'week5.pdf');
 
@@ -25,5 +25,14 @@ describe('addDocument', () => {
   it('sends only what the student can see', () => {
     expect(fields({ mode: 'pdf', file: FILE, text: 'Week 5' })).toEqual(['syllabus']);
     expect(fields({ mode: 'text', file: FILE, text: 'Week 5' })).toEqual(['syllabusText']);
+  });
+});
+
+describe('hasDocument', () => {
+  it('counts a file or text in either field, but not spaces', () => {
+    expect(hasDocument(NO_DOCUMENT)).toBe(false);
+    expect(hasDocument({ mode: 'pdf', file: null, text: ' \n' })).toBe(false);
+    expect(hasDocument({ mode: 'text', file: FILE, text: '' })).toBe(true);
+    expect(hasDocument({ mode: 'pdf', file: null, text: 'Week 5' })).toBe(true);
   });
 });

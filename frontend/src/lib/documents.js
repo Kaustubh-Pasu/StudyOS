@@ -12,3 +12,8 @@ export function addDocument(formData, { mode, file, text }) {
   if (mode === 'pdf') formData.append('syllabus', file);
   else formData.append('syllabusText', text);
 }
+
+// Whether anything was chosen at all, also in the field that isn't shown.
+export function hasDocument({ file, text }) {
+  return file !== null || text.trim() !== '';
+}

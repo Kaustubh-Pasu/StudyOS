@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDate, joinNames, pluralize } from './format';
+import { formatBytes, formatDate, isSameName, joinNames, pluralize } from './format';
 
 describe('formatBytes', () => {
   it.each([
@@ -32,4 +32,11 @@ describe('joinNames', () => {
     [['Arrays', 'Trees'], 'Arrays and Trees'],
     [['Arrays', 'Trees', 'Graphs'], 'Arrays, Trees and Graphs'],
   ])('%j', (names, text) => expect(joinNames(names)).toBe(text));
+});
+
+describe('isSameName', () => {
+  it('ignores capitals and extra spaces only', () => {
+    expect(isSameName(' chain  Rule', 'Chain rule')).toBe(true);
+    expect(isSameName('Chain rule', 'Chain rules')).toBe(false);
+  });
 });

@@ -43,7 +43,7 @@ const pasteText = (value) => {
 };
 
 function open(draft = toDraft(COURSE)) {
-  const props = { courseId: 'cs 1', draft, onReading: vi.fn(), onSuggestions: vi.fn(), onClose: vi.fn() };
+  const props = { courseId: 'cs 1', draft, onReading: vi.fn(), onChosen: vi.fn(), onSuggestions: vi.fn(), onClose: vi.fn() };
   const view = render(<AddFile {...props} />);
   return { ...props, ...view, rerenderWith: (changes) => view.rerender(<AddFile {...props} {...changes} />) };
 }

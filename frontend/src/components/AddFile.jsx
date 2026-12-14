@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestJSON } from '../lib/api';
-import { NO_DOCUMENT, addDocument, documentProblem } from '../lib/documents';
+import { NO_DOCUMENT, addDocument, documentProblem, hasDocument } from '../lib/documents';
 import { mayMoveFocus } from '../lib/focus';
 import { toPreviewOutline } from '../lib/outline';
 import DocumentInput from './DocumentInput';
 
 // Chooses one document and asks what it would add to the course. Nothing is stored.
 // `onReading(bool)` says when a read starts, and when it stops without suggestions.
-export default function AddFile({ courseId, draft, disabled, onReading, onSuggestions, onClose }) {
+// `onChosen(bool)` says whether the panel holds a file or text.
+export default function AddFile({ courseId, draft, disabled, onReading, onChosen, onSuggestions, onClose }) {
   const [chosen, setChosen] = useState(NO_DOCUMENT);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState(null);
@@ -22,6 +23,12 @@ export default function AddFile({ courseId, draft, disabled, onReading, onSugges
     headingRef.current.focus();
     return () => request.current?.abort();
   }, []);
+
+  const holdsDocument = hasDocument(chosen);
+  useEffect(() => {
+    onChosen(holdsDocument);
+    return () => onChosen(false);
+  }, [holdsDocument]);
 
   // Read and Stop replace each other, which would otherwise lose keyboard focus.
   useLayoutEffect(() => {

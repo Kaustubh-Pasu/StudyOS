@@ -568,6 +568,35 @@ describe('adding a file', () => {
     screen.getByText('The AI service is busy.');
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
     expect(screen.getByLabelText('Course name').matches(':disabled')).toBe(false);
+  });
+
+  it.each([
+    ['file', () => fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [new File(['%PDF'], 'a.pdf')] } })],
+    ['text', () => type('Text', 'Week 5')],
+  ])('does not save past a chosen %s that was not read', (_, choose) => {
+    open();
+    click('Add files');
+    expect(button('Save and update plan').disabled).toBe(false);
+    choose();
+    screen.getByText('Read the file or close the panel first.');
+    expect(button('Save and update plan').disabled).toBe(true);
+    expect(screen.getByLabelText('Course name').matches(':disabled')).toBe(false);
+    click('Close');
+    expect(screen.queryByText('Read the file or close the panel first.')).toBeNull();
+    expect(button('Save and update plan').disabled).toBe(false);
+    click('Add files');
+    expect(screen.getByLabelText('PDF file').files).toHaveLength(0);
+    expect(screen.getByLabelText('Text').value).toBe('');
+    expect(button('Save and update plan').disabled).toBe(false);
+  });
+
+  it('still asks for the file after a failed read, and not after its suggestions were added', async () => {
+    open();
+    await startRead()(refuse(502, 'The AI service is busy.'));
+    screen.getByText('Read the file or close the panel first.');
+    click('Close');
+    await read();
+    click('Add to draft');
     expect(button('Save and update plan').disabled).toBe(false);
   });
 

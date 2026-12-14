@@ -38,23 +38,38 @@ const group = (name) => within(screen.getByRole('group', { name }));
 const added = ({ onAdd }) => { click('Add to draft'); return onAdd.mock.calls[0][0]; };
 
 describe('topics', () => {
-  it('shows what the file was matched to, under the name in the draft', () => {
-    open({ matched: [{ name: 'Big-O', concept: 'c1' }, { name: 'Recap', concept: 'c2' }], concepts: [topic('Memoization')] });
+  const OTHER_NAME = 'Matched under another name. Check these:';
+
+  it('keeps topics with the same name behind Show', () => {
+    open({
+      matched: [{ name: ' asymptotic  Analysis', concept: 'c1' }, { name: 'REVIEW', concept: 'c2' }],
+      concepts: [topic('Memoization')],
+    });
     screen.getByText('2 topics are already in your course. Nothing changes for them.');
-    expect(screen.queryByText(/Asymptotic/)).toBeNull();
+    expect(screen.queryByText(OTHER_NAME)).toBeNull();
+    expect(screen.queryByText(/→/)).toBeNull();
     click('Show matched topics');
-    screen.getByText('"Big-O" → Asymptotic analysis');
-    screen.getByText('"Recap" → Review');
+    screen.getByText('"REVIEW" → Review');
     click('Hide matched topics');
-    expect(screen.queryByText(/Asymptotic/)).toBeNull();
+    expect(screen.queryByText(/→/)).toBeNull();
   });
 
-  it('counts one match, and says nothing about none', () => {
-    open({ matched: [{ name: 'Big-O', concept: 'c1' }], concepts: [topic('Memoization')] });
+  it('always shows topics matched under another name, with the name in the draft', () => {
+    open({
+      matched: [{ name: 'Big-O', concept: 'c1' }, { name: 'Review', concept: 'c2' }],
+      concepts: [topic('Memoization')],
+    });
     screen.getByText('1 topic is already in your course. Nothing changes for it.');
-    cleanup();
+    screen.getByText(OTHER_NAME);
+    screen.getByText('"Big-O" → Asymptotic analysis');
+    expect(screen.queryByText('"Review" → Review')).toBeNull();
+    screen.getByText('If one of them is a different topic, type it in after you close this panel.');
+  });
+
+  it('says nothing about matches when there are none', () => {
     open({ concepts: [topic('Memoization')] });
     expect(screen.queryByText(/already in your course/)).toBeNull();
+    expect(screen.queryByText(OTHER_NAME)).toBeNull();
   });
 
   it('ticks all new topics with one box, or each by itself', () => {
@@ -164,7 +179,6 @@ describe('finishing', () => {
   it('offers only Close when nothing is new', () => {
     const { onDiscard } = open({ matched: [{ name: 'Big-O', concept: 'c1' }] });
     screen.getByText('Nothing new was found in week5-slides.pdf.');
-    click('Show matched topics');
     screen.getByText('"Big-O" → Asymptotic analysis');
     expect(screen.queryByRole('button', { name: 'Add to draft' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();

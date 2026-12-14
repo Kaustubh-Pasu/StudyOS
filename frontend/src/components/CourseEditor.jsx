@@ -94,6 +94,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
   const [result, setResult] = useState(null); // { text, plan?, warnings? } of the last request
   const [addingFile, setAddingFile] = useState(false); // the panel to choose a file is open
   const [reading, setReading] = useState(false);
+  const [fileWaiting, setFileWaiting] = useState(false); // chosen in the panel, not read yet
   const [suggestions, setSuggestions] = useState(null); // from the file just read
   const focusIds = useRef([]);
   const filePanelRef = useRef(null);
@@ -110,6 +111,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
     : [
         ...problems(draft),
         ...unfinishedDates.map((d) => `Finish setting the date of ${quotedDateName(d)}.`),
+        ...(fileWaiting ? ['Read the file or close the panel first.'] : []),
       ];
   const removed = removals(draft);
   const keptModules = draft.modules
@@ -240,6 +242,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
             draft={draft}
             disabled={busy || confirming}
             onReading={setReading}
+            onChosen={setFileWaiting}
             onSuggestions={showSuggestions}
             onClose={closeFilePanel}
           />
