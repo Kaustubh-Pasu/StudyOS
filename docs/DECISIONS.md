@@ -160,7 +160,7 @@ dev servers meanwhile.
   marking work done never blocks an open editor.
 - **The AI matches topics by label, and code also compares names** — comparing names alone would
   add "Big-O" beside "Asymptotic analysis". The trade-off is that a weaker model matches some
-  topics wrongly, so the review lists each match.
+  topics or dates wrongly, so the review shows what each was matched to.
 - **File names in exports without a new format version** — the field is optional, so old exports
   still import and older versions of StudyOS can read new ones. A higher number would make them
   refuse the whole file.

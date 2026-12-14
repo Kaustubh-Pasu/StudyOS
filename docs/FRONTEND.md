@@ -85,7 +85,7 @@ with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px
 | `CourseEditor` | `src/components/CourseEditor.jsx` | Corrects a course: the review after an upload, and any later edit. Holds the draft, saves it with `PUT /courses/:id/outline`, asks before deleting finished topics or dates, and shows the result or the conflict. Reports unsaved changes through `onDirtyChange`. |
 | `EditorDates` / `EditorModule` / `EditorControls` | `src/components/…` | The editor's dates list, one module with its topics, and the move and remove buttons they share. Setting a date on an undated assessment from the syllabus that covers several modules asks which ones it is for. |
 | `AddFile` | `src/components/AddFile.jsx` | The editor's **Add files** panel: chooses one document and reads it with `POST /courses/:id/files/preview`. Stop, Cancel and leaving abort the read, and an answer that arrives later is ignored. |
-| `FileSuggestions` | `src/components/FileSuggestions.jsx` | What the file would add, for the student to choose: modules, topics, dates, and which topics were matched to which. |
+| `FileSuggestions` | `src/components/FileSuggestions.jsx` | What the file would add, for the student to choose: modules, topics and dates. Topics and dates the file names differently from the course are always shown with what they were matched to, so a wrong match can be noticed. A day for an assessment of another type starts unticked. |
 | `ConfirmPanel` | `src/components/ConfirmPanel.jsx` | A confirmation inside the page, used instead of browser dialogs. Focuses its heading when it appears. |
 | `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary, followed by the `warnings` the response carries (via `PlanWarning`). |
 
@@ -112,7 +112,8 @@ editor clears `courseData`, so a later setup chat isn't tied to that course. A r
 finishes after the student went to another screen doesn't pull them back.
 
 While a file is read and while its suggestions are open, the editor is locked and counts as
-having unsaved changes, because the suggestions refer to the draft that was sent.
+having unsaved changes, because the suggestions refer to the draft that was sent. Save also
+waits while the panel holds a file or text that hasn't been read.
 
 `refresh()` re-checks `GET /preferences` + `GET /settings` on mount, after course
 deletions and after an import or delete in Settings, to gate the setup
@@ -131,13 +132,13 @@ link, the setup prompt and the "Choose an AI provider" banner (`ready` is false)
 - `outline.js` — **pure** functions for the editor's draft: every edit, what blocks saving,
   what will be removed, and the request body. Unit-tested.
 - `suggestions.js` — **pure** functions for a file's suggestions: what is ticked, what has to
-  be answered, and adding the choices to the draft. Unit-tested.
+  be answered, `isNamedDifferently`, and adding the choices to the draft. Unit-tested.
 - `documents.js` — **pure** helpers for one chosen document and its form fields. Unit-tested.
 - `focus.js` — `mayMoveFocus(panel)`: after a long request, focus moves only if it is still in
   the panel or nowhere.
 - `theme.js` — the `useTheme()` hook (above).
 - `exportData.js` — `downloadExport()`, saves the export as `studyos-YYYY-MM-DD.json`.
-- `format.js` — **pure** `pluralize`, `formatDate` and `formatBytes`. Unit-tested.
+- `format.js` — **pure** `pluralize`, `formatDate`, `formatBytes` and `isSameName`. Unit-tested.
 - `dashboard.js` — **pure** dashboard helpers (`toDateStr`, `daysUntil`, `isRealDate`,
   `upcomingAssessments`, which leaves out assessments without a real date,
   `computeStreak`, `perCourseProgress`, `dayLabel`, `shortDate`), unit-tested in

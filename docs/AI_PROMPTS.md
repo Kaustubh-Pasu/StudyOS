@@ -108,6 +108,9 @@ missing `newModules` and `dates` as empty and corrects `difficulty` as for a syl
 **The answer can't change anything.** It has no way to express a removal or a rename, and
 `buildSuggestions` in `services/suggestions.js` checks it: an unknown label counts as no match,
 names are compared as well, and dates are sorted into conflicts, missing days and new ones.
+A wrong match can't be detected, only shown: matched topics are listed, and so is the file's own
+name for a date. No date the file mentions may end in nothing (`suggestions.test.js` tries every
+combination).
 Labels are positions in that outline. A draft's date key can look the same (`D3`) and mean
 another date, so labels are always turned into keys first.
 

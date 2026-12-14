@@ -38,12 +38,24 @@ Nothing is changed when a file is refused. The checks are in `backend/src/lib/up
 Buffers together in shared memory.
 **Fix:** Give it a plain `Uint8Array`, as `readPdf` in `backend/src/lib/uploads.js` does.
 
+### A date from a file is offered for the wrong assessment
+**Symptom:** The review offers the day of a quiz for the final, or lists "Quiz 4" beside another
+assessment.
+**Cause:** The model matched two different assessments. The review shows the file's own name, and
+a date of another type isn't ticked.
+**Fix:** Leave it unticked, or keep your date. Add the assessment with **+ Add a date**.
+
+### `Read the file or close the panel first.`
+**Symptom:** Save is disabled in the course editor.
+**Cause:** The **Add files** panel holds a file or text that hasn't been read, which a save would
+leave out.
+**Fix:** Choose **Read**, or **Close** to drop it.
+
 ### A topic from a file isn't suggested
-**Symptom:** The review says a new topic is already in the course.
+**Symptom:** A new topic is under "Matched under another name" in the review.
 **Cause:** The model matched it to another topic. Smaller models do this more often, mostly with
 a specific topic and the broader one it belongs to.
-**Fix:** Choose **Show** beside "already in your course" to see each match. Type the missing topic
-in after closing the panel.
+**Fix:** Type the topic in after closing the panel.
 
 ### The model wraps its JSON answer in markdown fences or reasoning
 **Symptom:** Parsing the model response would throw `JSON.parse` errors.

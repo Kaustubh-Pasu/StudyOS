@@ -418,10 +418,11 @@ have no modules, because a draft may be half finished.
   "modules": [{ "key": "add-1", "name": "Graphs" }],
   "concepts": [{ "module": "add-1", "name": "Breadth-first search", "difficulty": 4, "alsoIn": null }],
   "dates": [
-    { "kind": "conflict", "key": "D2", "date": "2027-02-17" },
-    { "kind": "fill", "key": "D1", "date": "2027-05-08", "modules": ["6f0c…-uuid"] },
+    { "kind": "conflict", "key": "D2", "date": "2027-02-17", "type": "midterm", "description": "Midterm exam", "typeDiffers": false },
+    { "kind": "fill", "key": "D1", "date": "2027-05-08", "modules": ["6f0c…-uuid"], "type": "final", "description": "", "typeDiffers": false },
     { "kind": "new", "type": "quiz", "date": null, "description": "Quiz 4", "modules": ["add-1"], "sameDayAs": null }
-  ]
+  ],
+  "matchedDates": [{ "key": "D2", "type": "quiz", "date": null, "description": "Quiz 4" }]
 }
 ```
 - `matched` pairs a topic's name in the file with the concept the course already has for it.
@@ -432,6 +433,13 @@ have no modules, because a draft may be half finished.
   a date without one. Several can fill one `key`, for different modules. `modules` is empty
   when the date covers several and the file didn't say which. `new`: an assessment the course
   doesn't have. `sameDayAs` is an existing one of the same type on the same day.
+- `type` and `description` are always what the file says. The editor shows them when they
+  differ from the student's, because a wrong match would otherwise give one assessment the day
+  of another. `typeDiffers` is true when both types are known and differ; the editor then
+  leaves a `fill` unticked.
+- `matchedDates` lists the dates that were matched to `key` and change nothing, but which the
+  file names differently: its type or description isn't blank and isn't the one of `key`.
+  `date` is the file's day, or `null`. It is for information only.
 - Nothing in the response can remove or rename anything.
 
 **Errors:** nothing is stored in any case.
