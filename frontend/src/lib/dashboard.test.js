@@ -99,16 +99,23 @@ describe('perCourseProgress', () => {
   it('counts distinct completed concepts over conceptCount', () => {
     const schedule = {
       '2026-07-01': [
-        { courseId: 'cs', conceptName: 'Arrays', completed: true },
-        { courseId: 'cs', conceptName: 'Arrays', completed: true }, // duplicate -> once
+        { id: 'a', courseId: 'cs', conceptName: 'Arrays', completed: true },
+        { id: 'a', courseId: 'cs', conceptName: 'Arrays', completed: true }, // duplicate -> once
       ],
       '2026-07-02': [
-        { courseId: 'cs', conceptName: 'Trees', completed: true },
-        { courseId: 'cs', conceptName: 'Hashing', completed: false },
+        { id: 'b', courseId: 'cs', conceptName: 'Trees', completed: true },
+        { id: 'c', courseId: 'cs', conceptName: 'Hashing', completed: false },
       ],
     };
     const [p] = perCourseProgress(schedule, [{ id: 'cs', name: 'CS', conceptCount: 8 }]);
     expect(p).toMatchObject({ done: 2, total: 8, pct: 25 });
+  });
+
+  it('counts two topics with the same name separately', () => {
+    const review = (id) => ({ id, courseId: 'cs', conceptName: 'Review', completed: true });
+    const schedule = { '2026-07-01': [review('a')], '2026-07-02': [review('b')] };
+    const [p] = perCourseProgress(schedule, [{ id: 'cs', name: 'CS', conceptCount: 2 }]);
+    expect(p).toMatchObject({ done: 2, total: 2, pct: 100 });
   });
 
   it('guards division when conceptCount is 0 (no NaN)', () => {
