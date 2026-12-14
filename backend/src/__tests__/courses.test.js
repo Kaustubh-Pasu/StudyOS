@@ -5,12 +5,13 @@ const { createCourse, getCourse } = require('../db/courses');
 const { getPreferences, savePreferences } = require('../db/preferences');
 const { getPlan, getSchedule, completeConcept } = require('../db/plan');
 const { rebuildPlan } = require('../services/planner');
+const { getDb } = require('../db');
 const { useTempData } = require('./helpers/tempData');
 
 useTempData();
 
+// Mounted before any JSON parser, as in index.js.
 const app = express();
-app.use(express.json());
 app.use('/courses', coursesRouter);
 
 const TODAY = '2026-07-06'; // a Monday
@@ -310,5 +311,107 @@ describe('DELETE /courses/:id', () => {
 
     expect(res.status).toBe(200);
     expect(getSchedule()).toBeNull();
+  });
+});
+
+// ── PUT /courses/:id/outline ─────────────────────────────────────────────────
+
+describe('PUT /courses/:id/outline', () => {
+  const load = async () => (await request(app).get('/courses/cs101')).body;
+  const put = (body, id = 'cs101') => request(app).put(`/courses/${id}/outline`).send(body);
+
+  async function makeBody() {
+    const { version, name, modules, dates } = await load();
+    return {
+      version,
+      today: TODAY,
+      name,
+      modules: modules.map(({ id, name: moduleName, concepts }) => ({ id, name: moduleName, concepts })),
+      dates,
+      removedConcepts: [],
+      removedDates: [],
+    };
+  }
+
+  it('saves the outline, updates the plan and returns what GET then returns', async () => {
+    createCourse(COURSE_A);
+    setPrefs();
+    const body = await makeBody();
+    body.modules[0].concepts.push({ key: 'new-1', name: 'Hashing', difficulty: 1 });
+    body.dates[0].date = '2099-12-02';
+
+    const res = await put(body);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      course: await load(),
+      plan: 'updated',
+      warnings: { assessments: [], fix: null },
+    });
+    expect(res.body.course.modules[0].concepts[2].name).toBe('Hashing');
+    expect(res.body.course.dates[0].date).toBe('2099-12-02');
+    expect(getPlan()).toHaveLength(4);
+  });
+
+  it('refuses a save that leaves out a topic, and changes nothing', async () => {
+    createCourse(COURSE_A);
+    const before = getCourse('cs101');
+    const res = await put({ ...(await makeBody()), modules: [], dates: [], removedDates: ['D1'] });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('"Dynamic arrays" is missing from this save. Nothing was changed.');
+    expect(getCourse('cs101')).toEqual(before);
+  });
+
+  it('answers 409 for an old version', async () => {
+    createCourse(COURSE_A);
+    const body = await makeBody();
+    await put({ ...body, name: 'Renamed' });
+    const res = await put({ ...body, name: 'Old tab' });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/changed somewhere else/);
+    expect(getCourse('cs101').name).toBe('Renamed');
+  });
+
+  it('answers 404 for a course that does not exist', async () => {
+    const res = await put({ version: 'x', today: TODAY }, 'missing');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'Course not found.' });
+  });
+
+  it('answers 400 for an unsafe id, a bad date and a body that is not JSON', async () => {
+    createCourse(COURSE_A);
+    expect((await put({}, '..%2f..%2fpreferences')).body).toEqual({ error: 'Invalid course id.' });
+
+    const badToday = await put({ ...(await makeBody()), today: '2026-02-30' });
+    expect(badToday.status).toBe(400);
+    expect(badToday.body.error).toMatch(/today/);
+
+    const malformed = await request(app)
+      .put('/courses/cs101/outline')
+      .set('Content-Type', 'application/json')
+      .send('{ nope');
+    expect(malformed.status).toBe(400);
+    expect(malformed.body).toEqual({ error: 'Could not read this request.' });
+  });
+
+  it('answers 400 when the body is not sent as JSON', async () => {
+    createCourse(COURSE_A);
+    const res = await request(app).put('/courses/cs101/outline').type('text/plain').send('hello');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'Could not read this request.' });
+  });
+
+  it('hides an unexpected error behind a generic message', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    createCourse(COURSE_A);
+    const body = await makeBody();
+    getDb().exec('PRAGMA query_only = ON'); // every write now fails inside SQLite
+
+    const res = await put(body);
+
+    getDb().exec('PRAGMA query_only = OFF');
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'Failed to save this course. Nothing was changed.' });
+    jest.restoreAllMocks();
   });
 });

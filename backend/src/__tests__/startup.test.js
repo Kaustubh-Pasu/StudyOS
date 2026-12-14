@@ -98,6 +98,36 @@ describe('server startup', () => {
       expect(res.status).toBe(200);
     });
 
+    describe('saving a course outline', () => {
+      const putOutline = (body) =>
+        fetch(`http://127.0.0.1:${port}/courses/big/outline`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+      it('reads one larger than the usual 100 KB limit', async () => {
+        const res = await putOutline({ name: 'x'.repeat(300 * 1024) });
+        expect(res.status).toBe(404); // read in full; there is just no such course
+        expect(await res.json()).toEqual({ error: 'Course not found.' });
+      });
+
+      it('refuses one over 1 MB with a readable error', async () => {
+        const res = await putOutline({ name: 'x'.repeat(1100 * 1024) });
+        expect(res.status).toBe(413);
+        expect(await res.json()).toEqual({ error: 'This course is too big to save.' });
+      });
+
+      it('is not open to another website', async () => {
+        const res = await send('OPTIONS', '/courses/big/outline', {
+          Origin: 'http://evil.example',
+          'Access-Control-Request-Method': 'PUT',
+        });
+        expect(res.headers['access-control-allow-origin']).not.toBe('http://evil.example');
+        expect(res.headers['access-control-allow-origin']).not.toBe('*');
+      });
+    });
+
     it('does not let another website delete the data', async () => {
       const res = await send('OPTIONS', '/data', {
         Origin: 'http://evil.example',

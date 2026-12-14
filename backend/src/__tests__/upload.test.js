@@ -6,8 +6,8 @@ const { parseSyllabus, parseModuleSupplement } = require('../services/ai');
 const { ProviderError } = require('../services/providers/errors');
 const uploadRouter = require('../routes/upload');
 const { createCourse, getCourse, listCourses, updateModules, deleteCourse } = require('../db/courses');
+const { saveOutline } = require('../services/courseEditor');
 const { useTempData } = require('./helpers/tempData');
-const { getDb } = require('../db');
 
 useTempData();
 
@@ -46,8 +46,34 @@ describe('POST /upload', () => {
     expect(res.body.id).toBe(res.body.courseId);
     expect(res.body.name).toBe('Test Course');
     expect(res.body.modules[0].concepts[0]).toMatchObject({ id: expect.any(String), name: 'C1' });
+    expect(res.body.version).toMatch(/^[0-9a-f]{64}$/);
+    expect(res.body.dates).toEqual([
+      {
+        id: 'D1',
+        type: 'quiz',
+        date: '2026-09-01',
+        description: 'Quiz 1',
+        modules: [res.body.modules[0].id],
+      },
+    ]);
+    expect(res.body.finishedIds).toEqual([]);
     expect(getCourse(res.body.courseId).modules[0].assessmentDates).toEqual([
       { type: 'quiz', date: '2026-09-01', description: 'Quiz 1' },
+    ]);
+  });
+
+  it('stores assessment values that are not text instead of failing', async () => {
+    parseSyllabus.mockResolvedValueOnce({
+      modules: [
+        { name: 'M', concepts: [], assessmentDates: [null, { type: 'quiz', date: 20261010, description: 7 }] },
+      ],
+    });
+
+    const res = await upload();
+
+    expect(res.status).toBe(200);
+    expect(res.body.modules[0].assessmentDates).toEqual([
+      { type: 'quiz', date: '20261010', description: '7' },
     ]);
   });
 
@@ -109,147 +135,9 @@ describe('POST /upload', () => {
   });
 });
 
-describe('PATCH /upload/confirm/:courseId', () => {
-  function makeCourse() {
-    return createCourse({
-      id: 'bio-1',
-      name: 'Biology',
-      modules: [
-        {
-          name: 'Cells',
-          concepts: [
-            { name: 'Membrans', difficulty: 2 },
-            { name: 'Organelles', difficulty: 4 },
-          ],
-        },
-      ],
-    });
-  }
-
-  it('returns 400 for a path-traversal id', async () => {
-    const res = await request(app)
-      .patch('/upload/confirm/..%2f..%2fpreferences')
-      .send({ modules: [] });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Invalid course id.');
-  });
-
-  it('returns 400 when modules is not an array', async () => {
-    makeCourse();
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: 'nope' });
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('modules must be an array.');
-  });
-
-  it('returns 404 for an unknown course', async () => {
-    const res = await request(app).patch('/upload/confirm/missing').send({ modules: [] });
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe('Course not found.');
-  });
-
-  it('saves the edited modules and stamps confirmedAt', async () => {
-    makeCourse();
-    const edited = [{ name: 'Cell biology', concepts: [{ name: 'Membranes', difficulty: 3 }], assessmentDates: [] }];
-
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true });
-    const saved = getCourse('bio-1');
-    expect(saved.modules.map((m) => m.name)).toEqual(['Cell biology']);
-    expect(saved.confirmedAt).toEqual(expect.any(String));
-  });
-
-  it('returns 400 for a module without a name and leaves the course unchanged', async () => {
-    makeCourse();
-    const edited = [{ concepts: [{ name: 'Membranes', difficulty: 3 }], assessmentDates: [] }];
-
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Every module needs a name.');
-    expect(getCourse('bio-1').modules.map((m) => m.name)).toEqual(['Cells']);
-  });
-
-  it('returns 400 for a concept without a name and leaves the course unchanged', async () => {
-    makeCourse();
-    const edited = [{ name: 'Cells', concepts: [{ name: '  ', difficulty: 3 }], assessmentDates: [] }];
-
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Every concept needs a name.');
-    expect(getCourse('bio-1').modules[0].concepts.map((c) => c.name)).toEqual([
-      'Membrans',
-      'Organelles',
-    ]);
-  });
-
-  it('hides an unexpected error behind a generic message', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    makeCourse();
-    // Any write now fails inside SQLite with its own raw message.
-    getDb().exec('PRAGMA query_only = ON');
-    const edited = [{ name: 'Cells', concepts: [] }];
-
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    getDb().exec('PRAGMA query_only = OFF');
-    expect(res.status).toBe(500);
-    expect(res.body).toEqual({ error: 'Failed to save modules.' });
-    jest.restoreAllMocks();
-  });
-
-  it('stores assessment values that are not text instead of failing', async () => {
-    makeCourse();
-    const edited = [
-      {
-        name: 'Cells',
-        concepts: [],
-        assessmentDates: [null, { type: 'quiz', date: 20261010, description: 7 }],
-      },
-    ];
-
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    expect(res.status).toBe(200);
-    expect(getCourse('bio-1').modules[0].assessmentDates).toEqual([
-      { type: 'quiz', date: '20261010', description: '7' },
-    ]);
-  });
-
-  it('rejects a module whose concepts are not a list', async () => {
-    makeCourse();
-    const edited = [{ name: 'Cells', concepts: { name: 'Membranes' } }];
-
-    const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: "Every module's concepts must be a list." });
-    expect(getCourse('bio-1').modules[0].concepts).toHaveLength(2);
-  });
-
-  it('renaming concepts on confirm keeps their ids', async () => {
-    const course = makeCourse();
-    const [mod] = course.modules;
-    const edited = [
-      {
-        ...mod,
-        concepts: [
-          { ...mod.concepts[0], name: 'Membranes' },
-          { ...mod.concepts[1], name: 'Organelles and their jobs' },
-        ],
-      },
-    ];
-
-    await request(app).patch('/upload/confirm/bio-1').send({ modules: edited });
-
-    const saved = getCourse('bio-1').modules[0];
-    expect(saved.id).toBe(mod.id);
-    expect(saved.concepts.map((c) => c.id)).toEqual(mod.concepts.map((c) => c.id));
-    expect(saved.concepts.map((c) => c.name)).toEqual(['Membranes', 'Organelles and their jobs']);
-  });
+it('no longer has the confirm route, which could delete topics without saying so', async () => {
+  const res = await request(app).patch('/upload/confirm/bio-1').send({ modules: [] });
+  expect(res.status).toBe(404);
 });
 
 describe('POST /upload/supplement', () => {
@@ -292,6 +180,24 @@ describe('POST /upload/supplement', () => {
     const filled = res.body.modules.find((m) => m.name === flaggedModule);
     expect(filled.concepts).toEqual([{ id: expect.any(String), name: 'New Concept', difficulty: 2 }]);
     expect(res.body.flaggedModules).toEqual([]);
+  });
+
+  it('returns a version the editor can save with', async () => {
+    parseModuleSupplement.mockResolvedValueOnce({
+      modules: [{ name: flaggedModule, concepts: [{ name: 'New Concept', difficulty: 2 }], assessmentDates: [] }],
+    });
+
+    const { body } = await supplement([flaggedModule]);
+    const outline = {
+      version: body.version,
+      name: 'Renamed',
+      modules: body.modules,
+      dates: body.dates,
+      removedConcepts: [],
+      removedDates: [],
+    };
+
+    expect(saveOutline(courseId, outline, '2026-07-06').course.name).toBe('Renamed');
   });
 
   it('does not overwrite a module that already has concepts', async () => {
