@@ -107,7 +107,8 @@ Names may be blank and `modules` of a date may be empty, because a draft can be 
 - `matched` lists the file's topics that the course already has: `name` is the file's name for it, `concept` the draft key it was matched to. Each topic from the file appears once. Two differently named ones can share a `concept`. It is for information only.
 - `module`, `modules`, `alsoIn` and `sameDayAs` hold keys from the request, or `add-…` keys from this answer. `alsoIn` is another module that has a topic with that name.
 - `type` and `description` are always the file's own, so the student can see what was matched to their date. `typeDiffers` is true only when both types are known and differ. **The server works it out; the frontend starts such a `fill` unticked.** A `conflict` always starts on the student's date.
-- `matchedDates` lists each date from the file that was matched to `key` and led to no suggestion, but whose type or description differs from that date's. `date` is the file's day or `null`. A date that is the same in both isn't listed. No date from the file may end in nothing in any other way, unless it has no type, day or description.
+- `matchedDates` lists each date from the file that was matched to `key` and led to no suggestion, but which the file names differently. `date` is the file's day or `null`. A date that is the same in both isn't listed. No date from the file may end in nothing in any other way, unless it has no type, day or description.
+- **Named differently** means the file gives a type or a description that isn't blank and isn't equal to that date's, after trimming, joining spaces and lower-casing. So "Quiz 4" for a quiz without a description counts, and a bare "quiz" for "Quiz 1" doesn't. The screen uses the same rule for `The file calls this …`.
 - `sameDayAs` is an existing date of the same type on the same day with a different description.
 - `fill.modules` is a subset of that date's modules. When the date covers exactly one module in the request, it is always that one, so it is empty only when there is a real choice and the model didn't say. `new.modules` can be empty too. Several `fill`s can name one `key`; their modules never overlap.
 
@@ -262,12 +263,12 @@ A new module with the name of an existing or earlier new one is that module. One
 
 | Date from the model | Result |
 |---|---|
-| Matched, and the same day or no real date | In `matchedDates` if the type or description differs, else nothing |
+| Matched, and the same day or no real date | In `matchedDates` if the file names it differently, else nothing |
 | Matched, on a different real day | `conflict`. A second different day for the same `key` is `new` |
 | Matched to one without a real date (`null`, "TBD", 2026-02-30) | `fill`, with the model's modules that the date covers. If it covers only one, that one |
-| A later `fill` for the same `key` | Same day, type and description: joined with the earlier one. Same day but another type or description: `new`. Another day: only modules no earlier `fill` took. None left, or an earlier one is empty: `new` |
+| A later `fill` for the same `key` | Same day, and not named differently from the earlier one: joined with it. Same day but named differently: `new`. Another day: only modules no earlier `fill` took. None left, or an earlier one is empty: `new` |
 | No valid match, but exactly one existing date and exactly one unmatched date in the answer have that type and description | As if matched. Weekly dates all called "Homework" are therefore not matched to one of yours. If both descriptions are blank, only for `midterm` and `final` |
-| No match, same type and real day, and the descriptions are equal or one is blank | In `matchedDates` if the description differs, else nothing |
+| No match, same type and real day, and the descriptions are equal or one is blank | In `matchedDates` if the file names it differently, else nothing |
 | No match, same type and real day, different descriptions | `new` with `sameDayAs` |
 | No type, day or description | Nothing |
 | Otherwise | `new`. Equal new ones are joined, with the modules of both |
