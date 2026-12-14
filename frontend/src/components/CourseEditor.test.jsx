@@ -266,6 +266,17 @@ describe('setting the date of a shared undated assessment', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
   });
 
+  it('asks before removing a date that was split off from a stored one', () => {
+    open(makeCourse({ dates: [undatedQuiz()] }));
+    type('Date of Quiz 1', '2027-02-10');
+    fireEvent.click(screen.getByLabelText('1. Arrays'));
+    click('Use for the ticked modules');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Remove Quiz 1' })[1]);
+    save();
+    screen.getByText('1 date will be removed: Quiz 1, Feb 10.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('does not ask while a year is half typed, or when changing a date that was set', async () => {
     open();
     type('Date of final', '0002-05-08');
@@ -313,13 +324,20 @@ describe('saving', () => {
     expect(screen.getByLabelText('Course name').matches(':disabled')).toBe(false);
   });
 
+  it('sends the date at the moment of saving, also after midnight', async () => {
+    open();
+    type('Course name', 'CS 2');
+    localToday.mockReturnValue('2026-12-14');
+    expect((await savedBody()).today).toBe('2026-12-14');
+  });
+
   it('shows why a save failed and keeps the edits', async () => {
     const { onSaved } = open();
     type('Course name', 'CS 2');
-    fetchMock.mockRejectedValueOnce(new Error('Failed to fetch'));
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     save();
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Failed to fetch');
+    expect(alert.textContent).toBe("Can't reach StudyOS. Check that it is running, then try again.");
     expect(screen.getByLabelText('Course name').value).toBe('CS 2');
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'Load the latest version' })).toBeNull();
@@ -346,6 +364,9 @@ describe('saving', () => {
     await waitFor(() => expect(screen.getByLabelText('Course name').value).toBe('CS 101'));
     expect(fetchMock.mock.calls[1][0]).toMatch(/\/courses\/cs-1$/);
     expect(screen.queryByText(CONFLICT)).toBeNull();
+    const message = screen.getByText('Latest version loaded.');
+    expect(document.activeElement.contains(message)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
 
     answerSave();
     save();

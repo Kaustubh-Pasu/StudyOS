@@ -57,7 +57,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null); // { message, conflict }
-  const [result, setResult] = useState(null); // { plan, warnings } of the last save
+  const [result, setResult] = useState(null); // { text, plan?, warnings? } of the last request
   const focusIds = useRef([]);
 
   const today = localToday();
@@ -126,10 +126,10 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
   function save() {
     setConfirming(false);
     run(async () => {
-      const body = toRequest(draft, course.version, today);
+      const body = toRequest(draft, course.version, localToday()); // it may be past midnight by now
       const saved = await sendJSON(`${coursePath}/outline`, 'PUT', body, 'Failed to save this course.');
       showCourse(saved.course);
-      setResult({ plan: saved.plan, warnings: saved.warnings });
+      setResult({ text: SAVED_TEXT[saved.plan], plan: saved.plan, warnings: saved.warnings });
       onSaved(saved.course, { firstReview });
     });
   }
@@ -142,6 +142,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
   function loadLatest() {
     run(async () => {
       showCourse(await requestJSON(coursePath, undefined, 'Failed to load this course.'));
+      setResult({ text: 'Latest version loaded.' });
     });
   }
 
@@ -209,7 +210,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
               Load the latest version
             </button>
           )}
-          {result && <p className="success" role="status">{SAVED_TEXT[result.plan]}</p>}
+          {result && <p className="success" role="status">{result.text}</p>}
           {result?.plan === 'needs_setup' && (
             <button type="button" className="btn-secondary" onClick={onSetup}>
               Finish setup

@@ -25,7 +25,9 @@ const VIEWS = Object.freeze({
 });
 
 export default function App() {
-  const [view, setView] = useState(null); // null while the initial landing is decided
+  // A new object for every visit to a screen. `view` is null while the first is decided.
+  const [visit, setVisit] = useState({ view: null });
+  const { view } = visit;
   const [courseData, setCourseData] = useState(null);
   const [setupDone, setSetupDone] = useState(null); // null until known
   const [revisiting, setRevisiting] = useState(false);
@@ -34,9 +36,13 @@ export default function App() {
   const [unsaved, setUnsaved] = useState(false); // the course editor has unsaved changes
   const [leaving, setLeaving] = useState(null); // { action, focused } waiting for an answer about them
   const mainRef = useRef(null);
-  const viewRef = useRef(view); // the current screen, for requests that finish later
-  viewRef.current = view;
+  const visitRef = useRef(visit); // the current visit, for requests that finish later
+  visitRef.current = visit;
   const { theme, cycle, setTheme } = useTheme();
+
+  function setView(next) {
+    setVisit((current) => (current.view === next ? current : { view: next }));
+  }
 
   // Re-checks whether saved preferences (setup) exist and an AI provider is
   // ready, syncing the flags that gate the sidebar's setup link and the
@@ -65,18 +71,19 @@ export default function App() {
 
     // Decide where to land on first load: the dashboard if a schedule exists,
     // else the course list if any course exists, else the create flow.
+    const land = (next) => setVisit((current) => (current.view === null ? { view: next } : current));
     (async () => {
       try {
         const res = await fetch(`${API_BASE}/schedule`, { signal: controller.signal });
         if (res.ok) {
-          setView(VIEWS.DASHBOARD);
+          land(VIEWS.DASHBOARD);
           return;
         }
         const cRes = await fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal });
         const list = cRes.ok ? await cRes.json() : [];
-        setView(Array.isArray(list) && list.length > 0 ? VIEWS.COURSES : VIEWS.CREATE);
+        land(Array.isArray(list) && list.length > 0 ? VIEWS.COURSES : VIEWS.CREATE);
       } catch (err) {
-        if (err.name !== 'AbortError') setView(VIEWS.CREATE);
+        if (err.name !== 'AbortError') land(VIEWS.CREATE);
       }
     })();
 
@@ -113,22 +120,23 @@ export default function App() {
     setLeaving(null);
   }
 
-  // A request can finish after the student went to another screen. The result is stored
-  // by then, so only the sidebar changes and they stay where they are.
-  function continueFrom(screen, action) {
-    if (viewRef.current === screen) action();
+  // Handlers passed to a screen belong to the visit they were rendered in. A request can
+  // finish after the student left, even if they came back to the same screen since. Its
+  // result is stored by then, so only the sidebar changes and they stay where they are.
+  function continueVisit(action) {
+    if (visitRef.current === visit) action();
     else reloadSidebar();
   }
 
   function handleUploadSuccess(data) {
-    continueFrom(VIEWS.CREATE, () => {
+    continueVisit(() => {
       setCourseData(data);
       setView(data.flaggedModules?.length > 0 ? VIEWS.SUPPLEMENT : VIEWS.REVIEW);
     });
   }
 
   function handleSupplementSuccess(data) {
-    continueFrom(VIEWS.SUPPLEMENT, () => {
+    continueVisit(() => {
       setCourseData(data);
       setView(VIEWS.REVIEW);
     });
@@ -138,7 +146,7 @@ export default function App() {
   async function handleEditCourse(courseId) {
     const path = `/courses/${encodeURIComponent(courseId)}`;
     const course = await requestJSON(path, undefined, 'Failed to load this course.');
-    continueFrom(VIEWS.COURSES, () => {
+    continueVisit(() => {
       setCourseData(course);
       setView(VIEWS.REVIEW);
     });
@@ -146,7 +154,7 @@ export default function App() {
 
   function handleCourseSaved(course, { firstReview }) {
     reloadSidebar();
-    if (viewRef.current !== VIEWS.REVIEW) return;
+    if (visitRef.current !== visit) return;
     setLeaving(null);
     if (!firstReview) return;
     setCourseData(course);
@@ -156,7 +164,7 @@ export default function App() {
 
   function handleSetupComplete() {
     setSetupDone(true);
-    continueFrom(VIEWS.CHAT, () => {
+    continueVisit(() => {
       setRevisiting(false);
       setCourseData(null);
       setView(VIEWS.DASHBOARD);
@@ -191,7 +199,9 @@ export default function App() {
   // Settings imported data, or a delete stopped partway: what was loaded before
   // can be out of date.
   function handleDataChanged() {
-    setCourseData(null);
+    // An open course may hold unsaved edits, and its save checks for changes itself.
+    const courseOpen = [VIEWS.SUPPLEMENT, VIEWS.REVIEW].includes(visitRef.current.view);
+    if (!courseOpen) setCourseData(null);
     reloadSidebar();
     refresh();
   }
@@ -200,6 +210,8 @@ export default function App() {
   // moves to the new screen.
   function handleDataDeleted() {
     handleDataChanged();
+    setCourseData(null);
+    setLeaving(null);
     setTheme('system');
     setView(VIEWS.CREATE);
     mainRef.current.focus();

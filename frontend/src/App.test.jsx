@@ -192,6 +192,15 @@ describe('editing a course', () => {
       'POST /upload': () => ok({ ...UNREVIEWED, flaggedModules: ['Arrays'] }),
       'POST /upload/supplement': () => ok({ ...UNREVIEWED, flaggedModules: [] }),
       'POST /chat': () => ok({ message: 'Which days?' }),
+      'GET /data': () => ok({
+        folder: '/data', inDocker: false, files: [], environmentKeys: [],
+        counts: { courses: 1, concepts: 1, finished: 0 },
+      }),
+      'POST /data/import/preview': () => ok({
+        exportedAt: null,
+        hasPreferences: false,
+        courses: [{ id: 'bio', name: 'BIO 110', conceptCount: 1, finishedCount: 0, status: 'new' }],
+      }),
     };
     const fetchMock = vi.fn(async (url, options) => {
       const path = url.slice(API_BASE.length).split('?')[0];
@@ -350,5 +359,88 @@ describe('editing a course', () => {
     });
     await new Promise((resolve) => setTimeout(resolve));
     expect(nameField().value).toBe('CS 2');
+  });
+
+  // Holds back the next answer until the returned function is called with it.
+  function holdNextAnswer(fetchMock) {
+    let answer;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    return async (body) => {
+      answer({ ok: true, status: 200, json: async () => body });
+      await new Promise((resolve) => setTimeout(resolve));
+    };
+  }
+
+  it('keeps edits in a reopened editor when the first review save finishes late', async () => {
+    const fetchMock = stubCourse(UNREVIEWED);
+    const openReview = async () => {
+      fireEvent.click(await screen.findByRole('button', { name: 'Finish review of CS 1' }));
+      await screen.findByRole('heading', { name: 'Review your course' });
+    };
+    render(<App />);
+    await openReview();
+    const answerSave = holdNextAnswer(fetchMock);
+    click('Save and continue');
+    click('Courses');
+    await openReview();
+    rename('CS 2');
+    const sidebarLoads = () => fetchMock.mock.calls.filter(([url]) => url.includes('/courses?')).length;
+    const before = sidebarLoads();
+    await answerSave({ course: REVIEWED, plan: 'updated', warnings: { assessments: [], fix: null } });
+    expect(nameField().value).toBe('CS 2');
+    expect(sidebarLoads()).toBe(before + 1);
+  });
+
+  it('keeps a second syllabus being typed when the first upload finishes', async () => {
+    const fetchMock = stubCourse(null);
+    const { container } = render(<App />);
+    const typeSyllabus = (value) => {
+      click('Paste text');
+      fireEvent.change(container.querySelector('textarea'), { target: { value } });
+    };
+    await screen.findByRole('heading', { name: 'Add a Course' });
+    typeSyllabus('Week 1: arrays');
+    const answerUpload = holdNextAnswer(fetchMock);
+    fireEvent.submit(container.querySelector('form'));
+    click('Courses');
+    click('Add course');
+    typeSyllabus('Week 1: cells');
+    await answerUpload({ ...UNREVIEWED, flaggedModules: [] });
+    expect(container.querySelector('textarea').value).toBe('Week 1: cells');
+  });
+
+  it('keeps unsaved edits when an import started earlier finishes', async () => {
+    const fetchMock = stubCourse(REVIEWED);
+    render(<App />);
+    await screen.findByRole('button', { name: 'Edit CS 1' });
+    click('Settings');
+    const file = new File(['{}'], 'a.json');
+    file.text = async () => '{}'; // jsdom doesn't implement it
+    fireEvent.change(await screen.findByLabelText('Export file to import'), { target: { files: [file] } });
+    const addButton = await screen.findByRole('button', { name: 'Add 1 course' });
+    const answerImport = holdNextAnswer(fetchMock);
+    fireEvent.click(addButton);
+    click('Courses');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit CS 1' }));
+    await screen.findByRole('heading', { name: 'Edit course' });
+    rename('CS 2');
+    await answerImport({ courseCount: 1, planned: true });
+    expect(nameField().value).toBe('CS 2');
+  });
+
+  it('keeps the screen the student chose before the first one was decided', async () => {
+    const fetchMock = stubCourse(REVIEWED);
+    const serve = fetchMock.getMockImplementation();
+    let answerSchedule;
+    fetchMock.mockImplementation((url, options) =>
+      url.endsWith('/schedule') && !answerSchedule
+        ? new Promise((resolve) => { answerSchedule = resolve; })
+        : serve(url, options));
+    render(<App />);
+    click('Courses');
+    await screen.findByRole('button', { name: 'Edit CS 1' });
+    answerSchedule({ ok: true, json: async () => ({}) });
+    await new Promise((resolve) => setTimeout(resolve));
+    screen.getByRole('heading', { name: 'Courses' });
   });
 });

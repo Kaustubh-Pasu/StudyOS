@@ -201,6 +201,11 @@ describe('removing and undoing', () => {
   });
 });
 
+it('still names a finished topic whose name was cleared before it was removed', () => {
+  const draft = updateConcept(draftOf(), 'c1', { name: ' ', removed: true });
+  expect(removals(draft).finished).toEqual(['a topic without a name']);
+});
+
 describe('dates and the modules they cover', () => {
   it('a new module joins a final that covers every module, but not a quiz that covers one', () => {
     const quiz = { id: 'D2', type: 'quiz', date: null, description: 'Quiz 1', modules: ['m1'] };
@@ -223,7 +228,7 @@ describe('dates and the modules they cover', () => {
 
   it('a new date starts as an exam without a date or modules', () => {
     expect(addDate(draftOf()).dates[1]).toEqual({
-      key: 'new-1', type: 'exam', date: null, description: '', modules: [], removed: false,
+      key: 'new-1', type: 'exam', date: null, description: '', modules: [], removed: false, fromStored: false,
     });
   });
 
@@ -281,6 +286,20 @@ describe('dates and the modules they cover', () => {
       { key: 'new-1', type: 'quiz', date: '2027-02-03', description: 'Quiz', modules: ['m2'] },
     ]);
     expect(request(draft).removedDates).toEqual([]);
+  });
+
+  it('names a date split off from a stored one when it is removed, but sends no unknown id', () => {
+    const split = setDateFor(
+      draftOf({ modules: THREE_MODULES, dates: [UNDATED] }), 'D1', '2027-02-03', ['m2'],
+    );
+    const draft = updateDate(split, 'new-1', { removed: true });
+    expect(removals(draft).dates).toEqual(['Quiz, Feb 3']);
+    expect(request(draft)).toMatchObject({ dates: [{ ...UNDATED, modules: ['m1', 'm3'] }], removedDates: [] });
+  });
+
+  it('does not name a date that was added and removed here', () => {
+    const draft = updateDate(addDate(draftOf()), 'new-1', { removed: true });
+    expect(removals(draft).dates).toEqual([]);
   });
 
   it('dating all covered modules updates the date itself', () => {

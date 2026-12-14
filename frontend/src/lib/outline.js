@@ -4,7 +4,9 @@
 //
 // draft   = { name, modules, dates, nextKey }
 // module  = { key, id?, name, removed, concepts: [{ key, id?, name, difficulty, finished, removed }] }
-// date    = { key, id?, type, date, description, modules: [moduleKey], removed }
+// date    = { key, id?, type, date, description, modules: [moduleKey], removed, fromStored }
+//
+// `fromStored` is true for a stored date and for one split off from it.
 //
 // `key` is the stored id, or new-1, new-2… for something added here. Removed items
 // stay in the draft so they can be shown crossed out and brought back.
@@ -33,7 +35,7 @@ export function toDraft(course) {
       removed: false,
     })),
   }));
-  const dates = course.dates.map((d) => ({ key: d.id, ...d, removed: false }));
+  const dates = course.dates.map((d) => ({ key: d.id, ...d, removed: false, fromStored: true }));
   return { name: course.name, modules, dates, nextKey: 1 };
 }
 
@@ -119,7 +121,7 @@ export function moveConcept(draft, key, moduleKey) {
 
 export function addDate(draft) {
   const { key, nextKey } = takeKey(draft);
-  const date = { key, type: 'exam', date: null, description: '', modules: [], removed: false };
+  const date = { key, type: 'exam', date: null, description: '', modules: [], removed: false, fromStored: false };
   return { ...draft, nextKey, dates: [...draft.dates, date] };
 }
 
@@ -135,8 +137,8 @@ export function setDateFor(draft, key, date, moduleKeys) {
   if (coversAll) return updateDate(draft, key, { date });
 
   const { key: newKey, nextKey } = takeKey(draft);
-  const { type, description } = original;
-  const split = { key: newKey, type, date, description, modules: moduleKeys, removed: false };
+  const { id: _id, ...fields } = original;
+  const split = { ...fields, key: newKey, date, modules: moduleKeys };
   const rest = { ...original, modules: original.modules.filter((m) => !moduleKeys.includes(m)) };
   return {
     ...draft,
@@ -196,17 +198,15 @@ function removedConcepts(draft) {
   return draft.modules.flatMap((m) => m.concepts.filter((c) => c.id && (m.removed || c.removed)));
 }
 
-function removedDates(draft) {
-  return draft.dates.filter((d) => d.id && d.removed);
-}
-
+// What the student is asked to confirm. A date split off from a stored one has no id
+// for the server, but removing it still loses something that was stored.
 export function removals(draft) {
   const concepts = removedConcepts(draft);
   const finished = concepts.filter((c) => c.finished);
   return {
-    finished: finished.map((c) => c.name),
+    finished: finished.map((c) => (isBlank(c.name) ? 'a topic without a name' : c.name)),
     unfinishedCount: concepts.length - finished.length,
-    dates: removedDates(draft).map(removedDateLabel),
+    dates: draft.dates.filter((d) => d.fromStored && d.removed).map(removedDateLabel),
   };
 }
 
@@ -235,7 +235,7 @@ export function toRequest(draft, version, today) {
       modules: coveredModules(draft, d),
     })),
     removedConcepts: removedConcepts(draft).map(({ id, finished }) => ({ id, finished })),
-    removedDates: removedDates(draft).map(({ id }) => id),
+    removedDates: draft.dates.filter((d) => d.id && d.removed).map(({ id }) => id),
   };
 }
 
