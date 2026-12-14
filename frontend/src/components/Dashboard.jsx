@@ -63,7 +63,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
     warningsRequest.current?.abort();
     const controller = new AbortController();
     warningsRequest.current = controller;
-    fetch(`${API_BASE}/schedule/warnings?today=${todayStr}`, { signal: controller.signal })
+    fetch(`${API_BASE}/schedule/warnings?today=${localToday()}`, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error('Failed to load warnings.');
         return r.json();
@@ -102,7 +102,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
       const res = await fetch(`${API_BASE}/schedule/complete`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: todayStr, taskId, today: todayStr }),
+        body: JSON.stringify({ date: todayStr, taskId, today: localToday() }),
       });
       if (!res.ok) throw new Error('Failed to mark complete.');
       setSchedule((prev) => ({

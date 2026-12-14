@@ -181,6 +181,20 @@ describe('Dashboard', () => {
     expect(options.method).toBe('PATCH');
     expect(JSON.parse(options.body)).toEqual({ date: TODAY, taskId: 't1', today: TODAY });
   });
+
+  it('records work finished after midnight on the new day', async () => {
+    const fetchMock = stubApi();
+    render(<Dashboard onAddCourse={() => {}} />);
+    const complete = await screen.findByRole('button', { name: 'Mark "Recursion" complete' });
+
+    vi.setSystemTime(new Date('2026-07-07T00:05:00'));
+    fireEvent.click(complete);
+
+    await waitFor(() => expect(callsTo(fetchMock, '/schedule/warnings')).toHaveLength(2));
+    const [, options] = callsTo(fetchMock, '/schedule/complete')[0];
+    expect(JSON.parse(options.body)).toEqual({ date: TODAY, taskId: 't1', today: '2026-07-07' });
+    expect(callsTo(fetchMock, '/schedule/warnings')[1][0]).toContain('today=2026-07-07');
+  });
 });
 
 describe('when study days and hours are not set', () => {
