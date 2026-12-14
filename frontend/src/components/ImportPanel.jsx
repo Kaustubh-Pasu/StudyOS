@@ -39,7 +39,7 @@ function CourseChoice({ course, checked, onToggle }) {
         <span>
           {course.name}
           <span className="choice__note">
-            {pluralize(course.conceptCount, 'concept')}
+            {pluralize(course.conceptCount, 'topic')}
             {note && ` · ${note}`}
           </span>
         </span>

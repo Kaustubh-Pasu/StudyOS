@@ -31,7 +31,7 @@ describe('PlanWarning', () => {
   it('announces the items and advice as a status', () => {
     render(<PlanWarning warnings={WARNINGS} />);
     const status = screen.getByRole('status');
-    expect(status.textContent).toContain("12 concepts won't fit before your CS 101 exam Jul 10.");
+    expect(status.textContent).toContain("12 topics won't fit before your CS 101 exam Jul 10.");
     expect(status.textContent).toContain('3.5 h/day would cover them.');
     expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull();
   });
@@ -42,7 +42,7 @@ describe('PlanWarning', () => {
     const { container } = render(<PlanWarning warnings={merged} />);
     const items = container.querySelectorAll('.plan-warning__item');
     expect(items).toHaveLength(1);
-    expect(items[0].textContent).toBe("12 concepts won't fit before your CS 101 exam Jul 10.");
+    expect(items[0].textContent).toBe("12 topics won't fit before your CS 101 exam Jul 10.");
   });
 
   it('offers a Reschedule button when given a handler', () => {

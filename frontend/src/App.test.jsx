@@ -321,7 +321,7 @@ describe('editing a course', () => {
     click('Paste text');
     fireEvent.change(container.querySelector('textarea'), { target: { value: 'Week 1: arrays' } });
     fireEvent.submit(container.querySelector('form'));
-    await screen.findByText(/modules had no concepts/);
+    await screen.findByText(/modules had no topics/);
     click('Paste text');
     fireEvent.change(container.querySelector('textarea'), { target: { value: 'Sorting' } });
     fireEvent.submit(container.querySelector('form'));

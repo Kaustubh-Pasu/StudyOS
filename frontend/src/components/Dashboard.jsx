@@ -199,7 +199,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
                 <ProgressRing value={pct} done={done === tasks.length && tasks.length > 0}>
                   {done}/{tasks.length}
                 </ProgressRing>
-                <span className="stat-tile__sub">Concepts today</span>
+                <span className="stat-tile__sub">Topics today</span>
               </div>
             </div>
 
@@ -326,7 +326,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
                 {courseProgress.map((c) => (
                   <div className="course-progress__card" key={c.id}>
                     <div className="course-progress__name">{c.name}</div>
-                    <div className="course-progress__meta">{c.done} / {c.total} concepts</div>
+                    <div className="course-progress__meta">{c.done} / {c.total} topics</div>
                     <div
                       className="progress-bar"
                       role="progressbar"

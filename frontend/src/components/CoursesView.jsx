@@ -181,7 +181,7 @@ export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit 
 
                 <span className="course-card-meta">
                   {pluralize(course.moduleCount, 'module')} ·{' '}
-                  {pluralize(course.conceptCount, 'concept')} ·{' '}
+                  {pluralize(course.conceptCount, 'topic')} ·{' '}
                   {pluralize(course.assessmentCount, 'assessment')}
                 </span>
 
@@ -203,7 +203,7 @@ export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit 
                       />
                     </div>
                     <span className="course-card-progress-label">
-                      {p.done} / {p.total} concepts
+                      {p.done} / {p.total} topics
                     </span>
                   </div>
                 )}

@@ -14,7 +14,7 @@ function assessment(overrides = {}) {
 }
 
 const REDUCE_ADVICE =
-  "Adding hours alone won't fit them all. Add study days or focus on the most important concepts.";
+  "Adding hours alone won't fit them all. Add study days or focus on the most important topics.";
 
 describe('warningLines', () => {
   it('returns null when no assessment is affected', () => {
@@ -33,7 +33,7 @@ describe('warningLines', () => {
     });
     expect(lines).toEqual({
       items: [
-        { key: 'c1|exam|2026-07-10', text: "3 concepts aren't planned before your CS 101 exam Jul 10." },
+        { key: 'c1|exam|2026-07-10', text: "3 topics aren't planned before your CS 101 exam Jul 10." },
       ],
       advice: 'Reschedule to fit them in.',
     });
@@ -45,7 +45,7 @@ describe('warningLines', () => {
       fix: { action: 'increase_hours', dailyHours: 3.5 },
     });
     expect(lines).toEqual({
-      items: [{ key: 'c1|exam|2026-07-10', text: "12 concepts won't fit before your CS 101 exam Jul 10." }],
+      items: [{ key: 'c1|exam|2026-07-10', text: "12 topics won't fit before your CS 101 exam Jul 10." }],
       advice: '3.5 h/day would cover them.',
     });
   });
@@ -64,12 +64,12 @@ describe('warningLines', () => {
       fix: { action: 'reduce_work' },
     });
     expect(lines).toEqual({
-      items: [{ key: 'c1|exam|2026-07-10', text: "12 concepts won't fit before your CS 101 exam Jul 10." }],
+      items: [{ key: 'c1|exam|2026-07-10', text: "12 topics won't fit before your CS 101 exam Jul 10." }],
       advice: REDUCE_ADVICE,
     });
   });
 
-  it('uses singular wording for one concept', () => {
+  it('uses singular wording for one topic', () => {
     const planned = warningLines({
       assessments: [assessment({ conceptCount: 1 })],
       fix: { action: 'reschedule' },
@@ -79,9 +79,9 @@ describe('warningLines', () => {
       fix: { action: 'reduce_work' },
     });
     expect(planned.items.map((i) => i.text)).toEqual([
-      "1 concept isn't planned before your CS 101 exam Jul 10.",
+      "1 topic isn't planned before your CS 101 exam Jul 10.",
     ]);
-    expect(fit.items.map((i) => i.text)).toEqual(["1 concept won't fit before your CS 101 exam Jul 10."]);
+    expect(fit.items.map((i) => i.text)).toEqual(["1 topic won't fit before your CS 101 exam Jul 10."]);
   });
 
   it('lists one item per assessment in order', () => {
@@ -93,8 +93,8 @@ describe('warningLines', () => {
       fix: { action: 'increase_hours', dailyHours: 4 },
     });
     expect(lines.items.map((i) => i.text)).toEqual([
-      "12 concepts won't fit before your CS 101 exam Jul 10.",
-      "1 concept won't fit before your Bio 200 quiz Jul 12.",
+      "12 topics won't fit before your CS 101 exam Jul 10.",
+      "1 topic won't fit before your Bio 200 quiz Jul 12.",
     ]);
     expect(lines.advice).toBe('4 h/day would cover them.');
   });
@@ -109,8 +109,8 @@ describe('warningLines', () => {
       fix: { action: 'increase_hours', dailyHours: 4 },
     });
     expect(lines.items).toEqual([
-      { key: 'c1|exam|2026-07-10', text: "12 concepts won't fit before your CS 101 exam Jul 10." },
-      { key: 'c1|quiz|2026-07-12', text: "1 concept won't fit before your Bio 200 quiz Jul 12." },
+      { key: 'c1|exam|2026-07-10', text: "12 topics won't fit before your CS 101 exam Jul 10." },
+      { key: 'c1|quiz|2026-07-12', text: "1 topic won't fit before your Bio 200 quiz Jul 12." },
     ]);
   });
 
@@ -137,7 +137,7 @@ describe('warningLines', () => {
         assessments: [assessment({ type, conceptCount: 2 })],
         fix: { action: 'reduce_work' },
       });
-      expect(lines.items[0].text).toBe("2 concepts won't fit before your CS 101 assessment Jul 10.");
+      expect(lines.items[0].text).toBe("2 topics won't fit before your CS 101 assessment Jul 10.");
     }
   });
 });

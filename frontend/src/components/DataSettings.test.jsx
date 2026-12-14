@@ -89,7 +89,7 @@ const typeConfirmation = (value) =>
 describe('what is stored', () => {
   it('shows the counts, files and folder', async () => {
     await renderData();
-    screen.getByText('Stored on this computer: 3 courses, 84 concepts, 31 finished');
+    screen.getByText('Stored on this computer: 3 courses, 84 topics, 31 finished');
     screen.getByText('studyos.db');
     screen.getByText('120 KB');
     screen.getByText(STORAGE.folder);
@@ -380,7 +380,7 @@ describe('deleting everything', () => {
     reply('GET /data', { ...STORAGE, counts: { courses: 0, concepts: 0, finished: 0 } });
     click('Delete permanently');
     expect((await screen.findByRole('alert')).textContent).toBe("Couldn't remove settings.json.");
-    await screen.findByText(/0 courses, 0 concepts, 0 finished/);
+    await screen.findByText(/0 courses, 0 topics, 0 finished/);
     expect(onDeleted).not.toHaveBeenCalled();
     expect(onChanged).toHaveBeenCalledTimes(1); // the courses may already be gone
     expect(button('Delete permanently').disabled).toBe(false);

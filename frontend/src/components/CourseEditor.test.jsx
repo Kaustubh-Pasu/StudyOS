@@ -375,7 +375,7 @@ describe('saving', () => {
     const assessment = { courseId: 'cs-1', courseName: 'CS 1', type: 'final', date: '2027-05-08', conceptCount: 2 };
     answerSave({ warnings: { assessments: [assessment], fix: { action: 'increase_hours', dailyHours: 3 } } });
     save();
-    await screen.findByText("2 concepts won't fit before your CS 1 final May 8.");
+    await screen.findByText("2 topics won't fit before your CS 1 final May 8.");
   });
 
   it('reports unsaved changes until they are saved', async () => {
