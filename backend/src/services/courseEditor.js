@@ -1,5 +1,5 @@
 const { transaction } = require('../db');
-const { getCourse, updateModules } = require('../db/courses');
+const { getCourse, updateModules, addCourseFiles } = require('../db/courses');
 const { getFinished } = require('../db/plan');
 const { rebuildIfPossible, getWarnings } = require('./planner');
 const { outlineVersion, groupDates, checkOutline, needsReplan } = require('./outline');
@@ -37,9 +37,11 @@ function saveOutline(courseId, body, today) {
     if (!before) throw new RequestError('Course not found.', 404);
     if (body?.version !== outlineVersion(before)) throw new RequestError(OUT_OF_DATE, 409);
 
-    const { name, modules } = checkOutline(before, new Set(finishedIdsOf(before)), body);
+    const { name, modules, newFiles } = checkOutline(before, new Set(finishedIdsOf(before)), body);
     const firstSave = !before.confirmedAt;
-    const confirmedAt = firstSave ? new Date().toISOString() : undefined;
+    const now = new Date().toISOString();
+    const confirmedAt = firstSave ? now : undefined;
+    addCourseFiles(courseId, newFiles.map((fileName) => ({ name: fileName, addedAt: now })));
     const after = updateModules(courseId, modules, { name, confirmedAt });
 
     const plan = firstSave || needsReplan(before, after) ? updatePlan(today) : 'unchanged';

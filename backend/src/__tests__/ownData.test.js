@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { createCourse, getCourse, listCourses } = require('../db/courses');
+const { createCourse, addCourseFiles, getCourse, listCourses } = require('../db/courses');
 const { getPreferences, savePreferences } = require('../db/preferences');
 const { getPlan, getFinished, completeConcept } = require('../db/plan');
 const { replaceEverything, addCourses, clearEverything } = require('../db/backup');
@@ -271,6 +271,47 @@ it('refuses an unknown import mode', () => {
   expect(() => importData({ mode: 'merge', file })).toThrow(expect.objectContaining({ status: 400 }));
 });
 
+// ── files ────────────────────────────────────────────────────────────────────
+
+describe('the files of a course', () => {
+  const FILES = [
+    { name: 'Übung 1.pdf', addedAt: '2026-12-01T00:00:00.000Z' },
+    { name: 'Pasted text', addedAt: '2026-12-09T00:00:00.000Z' },
+  ];
+
+  it.each(['replace', 'add'])('come back in order with %s', (mode) => {
+    makeCourse('cs', 'CS 101', ['Arrays']);
+    addCourseFiles('cs', FILES);
+    const file = exportFile();
+    clearEverything();
+
+    importData({ mode, file, courseIds: ['cs'], today: TODAY });
+    expect(getCourse('cs').files).toEqual(FILES);
+  });
+
+  // Exported by the release before files were stored. Never change that file.
+  const oldExport = () =>
+    JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'export-v1.json'), 'utf8'));
+
+  it('are empty after replacing everything with an older export, which is restored in full', () => {
+    const file = oldExport();
+    expect(importData({ mode: 'replace', file })).toEqual({ courseCount: 2, planned: true });
+
+    expect(listCourses().map((c) => c.files)).toEqual([[], []]);
+    const { courses, preferences } = exportFile();
+    expect(preferences).toEqual(file.preferences);
+    expect(courses).toEqual(file.courses.map((course) => ({ ...course, files: [] })));
+  });
+
+  it('are empty after adding a course from an older export', () => {
+    seed();
+    const file = oldExport();
+    expect(add(file, ['cs-v1'], { includeFinished: true })).toEqual({ courseCount: 1, planned: true });
+    expect(getCourse('cs-v1').files).toEqual([]);
+    expect(finishedIds()).toContain(conceptsOf('cs-v1')[0].id);
+  });
+});
+
 // ── delete everything ────────────────────────────────────────────────────────
 
 describe('deleteEverything', () => {
@@ -310,6 +351,7 @@ describe('deleteEverything', () => {
 
   it('leaves no deleted text inside the database file', () => {
     makeCourse('cs', 'Distinctive course name', ['Arrays']);
+    addCourseFiles('cs', [{ name: 'Distinctive file name.pdf', addedAt: '2026-12-01T00:00:00.000Z' }]);
     expect(fs.readFileSync(databasePath()).includes('Distinctive course name')).toBe(true);
     deleteEverything();
     expect(fs.readFileSync(databasePath()).includes('Distinctive course name')).toBe(false);

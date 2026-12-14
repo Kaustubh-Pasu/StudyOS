@@ -13,6 +13,7 @@ function sampleData() {
         mode: 'ahead',
         createdAt: '2026-12-01T00:00:00.000Z',
         confirmedAt: null,
+        files: [{ name: 'Übung 1.pdf', addedAt: '2026-12-01T00:00:00.000Z' }],
         modules: [
           {
             name: 'Recursion',
@@ -77,6 +78,13 @@ describe('buildBackup and parseBackup', () => {
   it('accepts a file with no preferences and no courses', () => {
     const file = JSON.parse(JSON.stringify(buildBackup({ preferences: null, courses: [] }, EXPORTED_AT)));
     expect(parseBackup(file)).toEqual({ exportedAt: EXPORTED_AT, preferences: null, courses: [] });
+  });
+
+  it.each([[undefined], [null]])('reads a course whose files are %j, as in older exports', (files) => {
+    const file = sampleFile();
+    file.courses[0].files = files;
+    expect(file.formatVersion).toBe(1);
+    expect(parseBackup(file).courses[0].files).toEqual([]);
   });
 
   it('drops fields it does not know', () => {
@@ -148,6 +156,10 @@ describe('parseBackup refusals', () => {
     ['an impossible planned date', (f) => { firstConcepts(f)[1].planned.date = '2026-02-30'; }],
     ['an impossible finish date', (f) => { firstConcepts(f)[0].finished.finishedOn = 'soon'; }],
     ['a negative position', (f) => { firstConcepts(f)[1].planned.position = -1; }],
+    ['files that are text', (f) => { f.courses[0].files = 'syllabus.pdf'; }],
+    ['a file that is null', (f) => { f.courses[0].files = [null]; }],
+    ['a file with a numeric name', (f) => { f.courses[0].files[0].name = 7; }],
+    ['a file without its date', (f) => { delete f.courses[0].files[0].addedAt; }],
     ['a concept both planned and finished', (f) => {
       firstConcepts(f)[0].planned = { date: '2026-12-14', position: 0 };
     }],

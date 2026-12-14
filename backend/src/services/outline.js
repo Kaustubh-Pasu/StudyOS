@@ -54,7 +54,7 @@ function groupDates(course) {
 
 // ── checking a save ──────────────────────────────────────────────────────────
 
-// Returns the name and modules to store, or throws a RequestError. Nothing that
+// Returns the name, modules and new file names to store, or throws a RequestError. Nothing that
 // is stored can disappear unless the save lists it as removed.
 function checkOutline(course, finishedIds, body) {
   const stored = {
@@ -77,6 +77,7 @@ function checkOutline(course, finishedIds, body) {
 
   return {
     name,
+    newFiles: checkNewFiles(body.newFiles),
     modules: modules.map(({ ref, ...mod }) => ({ ...mod, assessmentDates: rowsFor(ref, dates) })),
   };
 }
@@ -96,6 +97,14 @@ function isTextOrNull(value) {
 function checkName(name) {
   requireThat(typeof name === 'string' && name.trim() !== '', NAME_NEEDED);
   return name.trim();
+}
+
+function checkNewFiles(names = []) {
+  requireThat(Array.isArray(names), UNREADABLE);
+  return names.map((name) => {
+    requireThat(typeof name === 'string' && name.trim() !== '', UNREADABLE);
+    return name.trim();
+  });
 }
 
 // Tracks which stored ids and new keys a save has used. `claim` returns the

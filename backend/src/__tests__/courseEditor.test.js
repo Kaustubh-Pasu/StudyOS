@@ -286,3 +286,40 @@ test('saving a deleted course is 404 and creates nothing', () => {
   expect(() => save(body)).toThrow(expect.objectContaining({ status: 404, message: 'Course not found.' }));
   expect(listCourses()).toEqual([]);
 });
+
+describe('new files', () => {
+  const names = (course) => course.files.map((file) => file.name);
+
+  test('are stored after the ones already there', () => {
+    makePlannedCourse();
+    const first = save({ ...makeBody(), newFiles: ['week5-slides.pdf'] });
+    const second = save({ ...makeBody(), newFiles: [' Übung 1.pdf ', 'Pasted text'] });
+
+    expect(names(first.course)).toEqual(['week5-slides.pdf']);
+    expect(names(second.course)).toEqual(['week5-slides.pdf', 'Übung 1.pdf', 'Pasted text']);
+    expect(names(getCourse('cs-1'))).toEqual(names(second.course));
+    const { addedAt } = second.course.files[0];
+    expect(new Date(addedAt).toISOString()).toBe(addedAt);
+  });
+
+  test('change neither the version nor the plan on their own', () => {
+    makePlannedCourse();
+    const body = makeBody();
+    const planBefore = getPlan();
+    const { course, plan } = save({ ...body, newFiles: ['notes.pdf'] });
+
+    expect(course.version).toBe(body.version);
+    expect(plan).toBe('unchanged');
+    expect(getPlan()).toEqual(planBefore);
+  });
+
+  test('are not stored by a refused save', () => {
+    makePlannedCourse();
+    const body = { ...makeBody(), newFiles: ['notes.pdf'] };
+    body.modules[0].concepts.pop(); // not listed as removed
+    const before = everything();
+
+    expect(() => save(body)).toThrow('is missing from this save');
+    expect(everything()).toEqual(before);
+  });
+});

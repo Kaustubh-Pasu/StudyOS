@@ -108,7 +108,7 @@ describe('checkOutline', () => {
   test('returns an unchanged outline ready to store', () => {
     const course = makeCourse({ m1: [UNDATED_QUIZ, UNDATED_QUIZ] });
     const { id, mode, ...outline } = course;
-    expect(check(course, makeBody(course))).toEqual(outline);
+    expect(check(course, makeBody(course))).toEqual({ ...outline, newFiles: [] });
   });
 
   test('trims names and leaves ids off new items', () => {
@@ -267,6 +267,22 @@ describe('checkOutline', () => {
     const error = refusal(course, body);
     expect(error).toMatchObject({ name: 'RequestError', status: 400, message: expect.any(String) });
     if (message) expect(error.message).toBe(message);
+  });
+});
+
+describe('new files', () => {
+  const withFiles = (newFiles) => ({ ...makeBody(makeCourse()), newFiles });
+
+  test('are trimmed, and empty when the save has none', () => {
+    expect(check(makeCourse(), withFiles([' a.pdf ', 'a.pdf'])).newFiles).toEqual(['a.pdf', 'a.pdf']);
+    expect(check(makeCourse(), withFiles(undefined)).newFiles).toEqual([]);
+  });
+
+  test.each([['a.pdf'], [null], [[7]], [[' ']], [[null]]])('are refused as %j', (newFiles) => {
+    expect(refusal(makeCourse(), withFiles(newFiles))).toMatchObject({
+      status: 400,
+      message: "This course couldn't be read. Nothing was changed.",
+    });
   });
 });
 

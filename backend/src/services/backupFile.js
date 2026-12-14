@@ -106,8 +106,19 @@ function parseCourse(course, index, seenIds) {
     mode: course.mode ?? null,
     createdAt: course.createdAt ?? null,
     confirmedAt: course.confirmedAt ?? null,
+    files: parseFiles(course.files, check),
     modules: course.modules.map((mod) => parseModule(mod, check)),
   };
+}
+
+// Exports made before StudyOS kept file names have no list.
+function parseFiles(files, check) {
+  const list = files ?? [];
+  check(
+    Array.isArray(list) && list.every((f) => isObject(f) && isText(f.name) && isText(f.addedAt)),
+    'its list of files is not valid'
+  );
+  return list.map(({ name, addedAt }) => ({ name, addedAt }));
 }
 
 function parseModule(mod, check) {
