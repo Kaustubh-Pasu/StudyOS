@@ -4,7 +4,7 @@ StudyOS turns a course syllabus into a day-by-day study plan — it tells you
 exactly what to study today, not just what's due and when.
 
 It's a personal tool: upload a syllabus, and the AI model you choose, hosted or
-local, extracts every module and concept. StudyOS weights them by difficulty
+local, extracts every module and topic. StudyOS weights them by difficulty
 and how close they are to a quiz or exam, and lays them out across the days
 you're actually free to study. No accounts, no cloud service — your data lives
 in a single SQLite file next to the backend code.
@@ -16,17 +16,21 @@ in a single SQLite file next to the backend code.
 - **Bring your own AI** — Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio
   or any OpenAI-compatible server.
 - **Syllabus upload & parsing** — PDF or pasted text, per course. The AI
-  returns structured modules, concepts, difficulty scores, and assessment
+  returns structured modules, topics, difficulty scores, and assessment
   dates.
+- **Fix what the AI gets wrong** — correct names, difficulty and exam dates, and
+  add, move or remove topics and modules, right after the upload or any time
+  later. The plan updates when you save, and finished work is only deleted if
+  you confirm it.
 - **Ambiguous-syllabus supplement** — if a module comes back with no
-  concepts (e.g. the syllabus just lists textbook chapters), StudyOS flags
-  it and lets you upload a textbook excerpt or notes to extract concepts
+  topics (e.g. the syllabus just lists textbook chapters), StudyOS flags
+  it and lets you upload a textbook excerpt or notes to extract topics
   from instead.
 - **Setup chat** — a short conversation with the assistant collects your
   available days, daily study hours, and per-course mode (On Pace vs.
   Ahead) before generating a plan. Revisitable any time.
 - **Schedule generation** — a day-by-day plan across every course,
-  prioritizing concepts closest to their next assessment. Every concept is
+  prioritizing topics closest to their next assessment. Every topic is
   placed, and if work won't fit in your daily hours before a quiz or exam,
   StudyOS says which one and what would fix it.
 - **Progress you can trust** — finished work is stored apart from the plan, so
@@ -41,7 +45,7 @@ in a single SQLite file next to the backend code.
   one file, restore it or add courses from someone else's, and delete everything,
   all from Settings.
 - **Multi-course management** — see every course you've added with
-  module/concept counts, add another from the Courses view or the
+  module/topic counts, add another from the Courses view or the
   schedule's empty state, and remove one when a semester ends.
 
 ---
@@ -299,6 +303,8 @@ studyos/
 │   │   │   ├── providers/         # one adapter per kind of AI provider
 │   │   │   ├── scheduler.js       # pure scheduling logic
 │   │   │   ├── planner.js         # loads data, runs the scheduler, saves the plan
+│   │   │   ├── outline.js         # pure: rules for editing a course
+│   │   │   ├── courseEditor.js    # saves an edited course and replans
 │   │   │   ├── backupFile.js      # pure: builds and checks the export file
 │   │   │   └── ownData.js         # export, import and delete everything
 │   │   ├── db/                    # SQLite storage, schema versions, one-time JSON import
@@ -308,7 +314,7 @@ studyos/
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx                 # view-state routing
-│   │   ├── components/             # CourseCreation, SupplementUpload, ConceptReview,
+│   │   ├── components/             # CourseCreation, SupplementUpload, CourseEditor,
 │   │   │                           # SetupChat, ScheduleView, CalendarView,
 │   │   │                           # RescheduleModal, CoursesView, Sidebar, Settings,
 │   │   │                           # DataSettings, ImportPanel, DeleteDataPanel

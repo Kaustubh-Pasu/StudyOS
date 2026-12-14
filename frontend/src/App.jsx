@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import CourseCreation from './components/CourseCreation';
-import ConceptReview from './components/ConceptReview';
+import CourseEditor from './components/CourseEditor';
+import ConfirmPanel from './components/ConfirmPanel';
 import SupplementUpload from './components/SupplementUpload';
 import SetupChat from './components/SetupChat';
 import ScheduleView from './components/ScheduleView';
@@ -9,7 +10,7 @@ import Settings from './components/Settings';
 import Dashboard from './components/Dashboard';
 import Sidebar from './components/Sidebar';
 import { useTheme } from './lib/theme';
-import { API_BASE } from './lib/api';
+import { API_BASE, requestJSON } from './lib/api';
 import { localToday } from './lib/today';
 
 const VIEWS = Object.freeze({
@@ -24,14 +25,24 @@ const VIEWS = Object.freeze({
 });
 
 export default function App() {
-  const [view, setView] = useState(null); // null while the initial landing is decided
+  // A new object for every visit to a screen. `view` is null while the first is decided.
+  const [visit, setVisit] = useState({ view: null });
+  const { view } = visit;
   const [courseData, setCourseData] = useState(null);
   const [setupDone, setSetupDone] = useState(null); // null until known
   const [revisiting, setRevisiting] = useState(false);
   const [aiReady, setAiReady] = useState(true);
-  const [dataVersion, setDataVersion] = useState(0); // bumped when Settings changes stored data
+  const [dataVersion, setDataVersion] = useState(0); // bumped when stored data changes outside the sidebar
+  const [unsaved, setUnsaved] = useState(false); // the course editor has unsaved changes
+  const [leaving, setLeaving] = useState(null); // { action, focused } waiting for an answer about them
   const mainRef = useRef(null);
+  const visitRef = useRef(visit); // the current visit, for requests that finish later
+  visitRef.current = visit;
   const { theme, cycle, setTheme } = useTheme();
+
+  function setView(next) {
+    setVisit((current) => (current.view === next ? current : { view: next }));
+  }
 
   // Re-checks whether saved preferences (setup) exist and an AI provider is
   // ready, syncing the flags that gate the sidebar's setup link and the
@@ -60,57 +71,125 @@ export default function App() {
 
     // Decide where to land on first load: the dashboard if a schedule exists,
     // else the course list if any course exists, else the create flow.
+    const land = (next) => setVisit((current) => (current.view === null ? { view: next } : current));
     (async () => {
       try {
         const res = await fetch(`${API_BASE}/schedule`, { signal: controller.signal });
         if (res.ok) {
-          setView(VIEWS.DASHBOARD);
+          land(VIEWS.DASHBOARD);
           return;
         }
         const cRes = await fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal });
         const list = cRes.ok ? await cRes.json() : [];
-        setView(Array.isArray(list) && list.length > 0 ? VIEWS.COURSES : VIEWS.CREATE);
+        land(Array.isArray(list) && list.length > 0 ? VIEWS.COURSES : VIEWS.CREATE);
       } catch (err) {
-        if (err.name !== 'AbortError') setView(VIEWS.CREATE);
+        if (err.name !== 'AbortError') land(VIEWS.CREATE);
       }
     })();
 
     return () => controller.abort();
   }, []);
 
+  // The browser asks before closing or reloading the tab.
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const askFirst = (e) => e.preventDefault();
+    window.addEventListener('beforeunload', askFirst);
+    return () => window.removeEventListener('beforeunload', askFirst);
+  }, [unsaved]);
+
+  function reloadSidebar() {
+    setDataVersion((version) => version + 1);
+  }
+
+  // Every change of screen the student starts goes through here, so that the course
+  // editor can ask about unsaved changes first.
+  function leave(action) {
+    if (unsaved) setLeaving({ action, focused: document.activeElement });
+    else finishLeaving(action);
+  }
+
+  function finishLeaving(action) {
+    if (view === VIEWS.REVIEW) setCourseData(null); // later screens aren't about this course
+    setLeaving(null);
+    action();
+  }
+
+  function keepEditing() {
+    leaving.focused?.focus();
+    setLeaving(null);
+  }
+
+  // Handlers passed to a screen belong to the visit they were rendered in. A request can
+  // finish after the student left, even if they came back to the same screen since. Its
+  // result is stored by then, so only the sidebar changes and they stay where they are.
+  function continueVisit(action) {
+    if (visitRef.current === visit) action();
+    else reloadSidebar();
+  }
+
   function handleUploadSuccess(data) {
-    setCourseData(data);
-    setView(data.flaggedModules?.length > 0 ? VIEWS.SUPPLEMENT : VIEWS.REVIEW);
+    continueVisit(() => {
+      setCourseData(data);
+      setView(data.flaggedModules?.length > 0 ? VIEWS.SUPPLEMENT : VIEWS.REVIEW);
+    });
   }
 
   function handleSupplementSuccess(data) {
-    setCourseData(data);
-    setView(VIEWS.REVIEW);
+    continueVisit(() => {
+      setCourseData(data);
+      setView(VIEWS.REVIEW);
+    });
   }
 
-  function handleConfirm() {
+  // Rejects when the course can't be loaded; the course card shows why.
+  async function handleEditCourse(courseId) {
+    const path = `/courses/${encodeURIComponent(courseId)}`;
+    const course = await requestJSON(path, undefined, 'Failed to load this course.');
+    continueVisit(() => {
+      setCourseData(course);
+      setView(VIEWS.REVIEW);
+    });
+  }
+
+  function handleCourseSaved(course, { firstReview }) {
+    reloadSidebar();
+    if (visitRef.current !== visit) return;
+    setLeaving(null);
+    if (!firstReview) return;
+    setCourseData(course);
     setRevisiting(false);
     setView(VIEWS.CHAT);
   }
 
   function handleSetupComplete() {
     setSetupDone(true);
-    setRevisiting(false);
-    setCourseData(null);
-    setView(VIEWS.DASHBOARD);
+    continueVisit(() => {
+      setRevisiting(false);
+      setCourseData(null);
+      setView(VIEWS.DASHBOARD);
+    });
   }
 
   // Opens the setup chat outside the wizard, to change saved study hours or to set
   // them for the first time. courseData can be null here; SetupChat handles both.
   function handleSetup() {
-    setRevisiting(Boolean(setupDone));
-    setView(VIEWS.CHAT);
+    leave(() => {
+      setRevisiting(Boolean(setupDone));
+      setView(VIEWS.CHAT);
+    });
   }
 
   // Sidebar destinations map 1:1 to top-level views.
   function handleNavigate(target) {
-    setRevisiting(false);
-    setView(target);
+    leave(() => {
+      setRevisiting(false);
+      setView(target);
+    });
+  }
+
+  function handleAddCourse() {
+    leave(() => setView(VIEWS.CREATE));
   }
 
   function handleSettingsSaved() {
@@ -120,8 +199,10 @@ export default function App() {
   // Settings imported data, or a delete stopped partway: what was loaded before
   // can be out of date.
   function handleDataChanged() {
-    setCourseData(null);
-    setDataVersion((version) => version + 1);
+    // An open course may hold unsaved edits, and its save checks for changes itself.
+    const courseOpen = [VIEWS.SUPPLEMENT, VIEWS.REVIEW].includes(visitRef.current.view);
+    if (!courseOpen) setCourseData(null);
+    reloadSidebar();
     refresh();
   }
 
@@ -129,6 +210,8 @@ export default function App() {
   // moves to the new screen.
   function handleDataDeleted() {
     handleDataChanged();
+    setCourseData(null);
+    setLeaving(null);
     setTheme('system');
     setView(VIEWS.CREATE);
     mainRef.current.focus();
@@ -141,7 +224,7 @@ export default function App() {
         dataVersion={dataVersion}
         setupDone={setupDone}
         onNavigate={handleNavigate}
-        onAddCourse={() => setView(VIEWS.CREATE)}
+        onAddCourse={handleAddCourse}
         onSetup={handleSetup}
         theme={theme}
         onCycleTheme={cycle}
@@ -150,7 +233,7 @@ export default function App() {
         {!aiReady && view !== VIEWS.SETTINGS && (
           <div className="settings-banner">
             <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
-            <button className="btn-primary" onClick={() => setView(VIEWS.SETTINGS)}>
+            <button className="btn-primary" onClick={() => leave(() => setView(VIEWS.SETTINGS))}>
               Open Settings
             </button>
           </div>
@@ -164,7 +247,7 @@ export default function App() {
           )}
           {view === VIEWS.DASHBOARD && (
             <Dashboard
-              onAddCourse={() => setView(VIEWS.CREATE)}
+              onAddCourse={handleAddCourse}
               needsSetup={setupDone === false}
               onSetup={handleSetup}
             />
@@ -174,7 +257,25 @@ export default function App() {
             <SupplementUpload courseData={courseData} onSuccess={handleSupplementSuccess} />
           )}
           {view === VIEWS.REVIEW && courseData && (
-            <ConceptReview courseData={courseData} onConfirm={handleConfirm} />
+            <>
+              {leaving && (
+                <ConfirmPanel
+                  title="You have unsaved changes."
+                  confirmLabel="Discard changes"
+                  cancelLabel="Keep editing"
+                  danger
+                  onConfirm={() => finishLeaving(leaving.action)}
+                  onCancel={keepEditing}
+                />
+              )}
+              <CourseEditor
+                course={courseData}
+                onSaved={handleCourseSaved}
+                onClose={() => handleNavigate(VIEWS.COURSES)}
+                onDirtyChange={setUnsaved}
+                onSetup={handleSetup}
+              />
+            </>
           )}
           {view === VIEWS.CHAT && (
             <SetupChat
@@ -184,10 +285,14 @@ export default function App() {
             />
           )}
           {view === VIEWS.SCHEDULE && (
-            <ScheduleView onAddCourse={() => setView(VIEWS.CREATE)} />
+            <ScheduleView onAddCourse={handleAddCourse} />
           )}
           {view === VIEWS.COURSES && (
-            <CoursesView onAddCourse={() => setView(VIEWS.CREATE)} onChanged={refresh} />
+            <CoursesView
+              onAddCourse={handleAddCourse}
+              onChanged={refresh}
+              onEdit={handleEditCourse}
+            />
           )}
           {view === VIEWS.SETTINGS && (
             <Settings

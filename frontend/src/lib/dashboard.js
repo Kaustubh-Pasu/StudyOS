@@ -62,15 +62,15 @@ export function computeStreak(schedule, todayStr) {
   return streak;
 }
 
-// Per-course completion: distinct completed conceptNames for a course (across
-// the whole schedule) over its total conceptCount. Division guarded so a
-// zero-concept course yields 0%, never NaN.
+// Per-course completion: distinct completed concepts for a course (across the whole
+// schedule) over its total conceptCount. Counted by id, because two concepts can have
+// the same name. Division guarded so a zero-concept course yields 0%, never NaN.
 export function perCourseProgress(schedule, courses) {
   const done = {};
   Object.values(schedule)
     .flat()
     .forEach((t) => {
-      if (t.completed) (done[t.courseId] ??= new Set()).add(t.conceptName);
+      if (t.completed) (done[t.courseId] ??= new Set()).add(t.id);
     });
   return courses.map((c) => {
     const d = done[c.id]?.size || 0;

@@ -34,11 +34,13 @@ A personal web application that ingests a course syllabus, extracts every module
 - User uploads a PDF or pastes syllabus text per course
 - The chosen AI model parses the syllabus and returns structured JSON: modules, concepts per module, quiz/exam dates, and due dates
 - If the syllabus lacks clearly defined concepts (e.g. only lists textbook chapters), the chatbot prompts the user to upload the relevant textbook or outside material, which is then used as the source for concept extraction
+- User reviews what was found, and can reopen the same editor at any time to correct names, dates, modules and concepts
+- Saving an edit updates the plan; renaming or moving a concept keeps its progress, and finished work is deleted only after the user confirms it
 
 ### 2. Concept Weighting
 - After parsing, the model is prompted to return a structured JSON object assigning each concept a difficulty score and an assessment proximity score
 - Output is deterministically parseable — no freeform text in the weight response
-- User can manually override weights in the UI
+- User can override each concept's difficulty in the course editor
 
 ### 3. Setup Conversation & Schedule Generation
 - After syllabus upload, the user enters a one-time setup conversation with the chatbot
@@ -75,7 +77,7 @@ A personal web application that ingests a course syllabus, extracts every module
 3. If concepts are unclear → chatbot requests additional material (textbook, notes)
 4. User enters setup conversation → provides availability, study hours, and per-course mode
 5. System generates daily study schedule
-6. User views daily plan → marks concepts complete
+6. User views daily plan → marks concepts complete, and corrects the course if something is wrong
 7. If behind or preferences change → reopen chatbot → describe situation → schedule updates
 
 ---

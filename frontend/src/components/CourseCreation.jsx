@@ -40,7 +40,7 @@ export default function CourseCreation({ onSuccess }) {
   return (
     <div className="screen screen--narrow">
       <h1>Add a Course</h1>
-      <p className="subtitle">Upload a syllabus and we&rsquo;ll extract its modules and concepts.</p>
+      <p className="subtitle">Upload a syllabus and we&rsquo;ll extract its modules and topics.</p>
       <form onSubmit={handleSubmit}>
         <label>
           Course name

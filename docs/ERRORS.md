@@ -50,7 +50,7 @@ the backend environment. See `ALLOWED_ORIGINS` in `backend/src/index.js`.
 
 ### `Open StudyOS at localhost or 127.0.0.1. …`
 **Symptom:** The backend answers `403` with that message. In the app, screens show
-"Failed to fetch" instead, because the browser hides the message.
+`Can't reach StudyOS. …` or "Failed to fetch" instead, because the browser hides the message.
 **Cause:** StudyOS was opened by a name or address it doesn't know, such as
 `192.168.…` or a server's name. There is no login, so by default it only answers
 `localhost`, `127.0.0.1` and `[::1]`. This protects against other websites reaching
@@ -132,13 +132,37 @@ in Docker).
 date" in `docs/API.md`. Check API clients you've written yourself.
 
 ### The dashboard says work won't fit before an assessment
-**Symptom:** A banner such as "12 concepts won't fit before your CS 101 exam".
-**Cause:** The unfinished concepts for that module need more time than the daily
+**Symptom:** A banner such as "12 topics won't fit before your CS 101 exam".
+**Cause:** The unfinished topics for that module need more time than the daily
 hours leave before the date, or days were missed.
 **Fix:** Follow the banner's advice: reschedule, raise the daily hours to the
 number shown, or, when it says adding hours alone won't help, add study days or
-focus on the most important concepts. See `GET /schedule/warnings` in
+focus on the most important topics. See `GET /schedule/warnings` in
 `docs/API.md`.
+
+### `Can't reach StudyOS. Check that it is running, then try again.`
+**Symptom:** This message appears after an action, such as saving a course. Screens that
+don't use the helpers in `frontend/src/lib/api.js` show "Failed to fetch" instead.
+**Cause:** The browser got no readable answer from the backend. It is stopped, still
+starting, on another address, or refused the address StudyOS was opened at (see above).
+**Fix:** Start the backend (`npm run dev`, or `docker compose up`) and try again. Unsaved
+edits stay on the editor screen, so don't reload the page.
+
+### A course won't save
+Nothing is changed when a save is refused. The rules are in
+`backend/src/services/outline.js`.
+
+| Message | Cause and fix |
+|---|---|
+| `This course was changed somewhere else.` (409) | It was saved in another tab after this one opened it. Choose **Load the latest version**, then make the changes again. |
+| `"…" was finished after you opened this page.` (409) | A topic being removed was finished in another tab. Load the latest version and decide again. |
+| `This course is too big to save.` (413) | The course is over 1 MB. Split it into two courses. |
+| `"…" is missing from this save.` | An API client left out a topic without listing it in `removedConcepts`. See `PUT /courses/:id/outline` in `docs/API.md`. |
+
+### A module's topics are planned last
+**Symptom:** The editor says "No upcoming date covers this module".
+**Cause:** Only real dates after today count. The module has none, or only "TBD" or past dates.
+**Fix:** Set the date, or add the module to a date that covers it, such as the final.
 
 ### A file won't import
 Nothing is changed when a file is refused. The checks are in

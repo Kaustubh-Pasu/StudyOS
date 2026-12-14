@@ -52,7 +52,7 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
     <div className="screen screen--narrow">
       <h1>{current.name}</h1>
       <p className="subtitle">
-        The following modules had no concepts extracted from the syllabus:
+        The following modules had no topics extracted from the syllabus:
       </p>
 
       <ul className="flagged-list">
@@ -63,7 +63,7 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
 
       <p className="subtitle">
         Upload a textbook or outside material and we'll extract the missing
-        concepts. You can upload multiple documents — submit one at a time.
+        topics. You can upload multiple documents — submit one at a time.
       </p>
 
       <form onSubmit={handleSubmit}>
@@ -105,7 +105,7 @@ export default function SupplementUpload({ courseData: initialData, onSuccess })
 
         <div className="confirm-row">
           <button type="submit" className="btn-primary" disabled={loading}>
-            {loading ? 'Processing…' : 'Extract Concepts'}
+            {loading ? 'Processing…' : 'Extract Topics'}
           </button>
           <button
             type="button"

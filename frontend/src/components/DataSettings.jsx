@@ -42,7 +42,7 @@ function StorageSummary({ storage, busy, onCopy }) {
   return (
     <div className="data-summary">
       <p>
-        {`Stored on this computer: ${pluralize(counts.courses, 'course')}, ${pluralize(counts.concepts, 'concept')}, ${counts.finished} finished`}
+        {`Stored on this computer: ${pluralize(counts.courses, 'course')}, ${pluralize(counts.concepts, 'topic')}, ${counts.finished} finished`}
       </p>
       <ul className="data-files">
         {files.map(({ name, bytes }) => (

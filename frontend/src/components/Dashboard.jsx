@@ -63,7 +63,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
     warningsRequest.current?.abort();
     const controller = new AbortController();
     warningsRequest.current = controller;
-    fetch(`${API_BASE}/schedule/warnings?today=${todayStr}`, { signal: controller.signal })
+    fetch(`${API_BASE}/schedule/warnings?today=${localToday()}`, { signal: controller.signal })
       .then((r) => {
         if (!r.ok) throw new Error('Failed to load warnings.');
         return r.json();
@@ -102,7 +102,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
       const res = await fetch(`${API_BASE}/schedule/complete`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: todayStr, taskId, today: todayStr }),
+        body: JSON.stringify({ date: todayStr, taskId, today: localToday() }),
       });
       if (!res.ok) throw new Error('Failed to mark complete.');
       setSchedule((prev) => ({
@@ -199,7 +199,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
                 <ProgressRing value={pct} done={done === tasks.length && tasks.length > 0}>
                   {done}/{tasks.length}
                 </ProgressRing>
-                <span className="stat-tile__sub">Concepts today</span>
+                <span className="stat-tile__sub">Topics today</span>
               </div>
             </div>
 
@@ -326,7 +326,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
                 {courseProgress.map((c) => (
                   <div className="course-progress__card" key={c.id}>
                     <div className="course-progress__name">{c.name}</div>
-                    <div className="course-progress__meta">{c.done} / {c.total} concepts</div>
+                    <div className="course-progress__meta">{c.done} / {c.total} topics</div>
                     <div
                       className="progress-bar"
                       role="progressbar"

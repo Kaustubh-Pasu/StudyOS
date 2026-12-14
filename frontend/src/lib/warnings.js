@@ -7,16 +7,16 @@ function pluralize(count, noun) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
 
-// "3 concepts aren't planned before your CS 101 exam Jul 10." — the fix
+// "3 topics aren't planned before your CS 101 exam Jul 10." — the fix
 // `reschedule` means the plan simply wasn't rebuilt; otherwise the work can't fit.
 function itemText(assessment, fix) {
   const { conceptCount, courseName, type, date } = assessment;
   const kind = type || 'assessment';
-  const concepts = pluralize(conceptCount, 'concept');
+  const topics = pluralize(conceptCount, 'topic');
   const unplanned = fix?.action === 'reschedule';
   let verb = "won't fit";
   if (unplanned) verb = conceptCount === 1 ? "isn't planned" : "aren't planned";
-  return `${concepts} ${verb} before your ${courseName} ${kind} ${shortDate(date)}.`;
+  return `${topics} ${verb} before your ${courseName} ${kind} ${shortDate(date)}.`;
 }
 
 function adviceText(fix) {
@@ -26,7 +26,7 @@ function adviceText(fix) {
     case 'increase_hours':
       return `${fix.dailyHours} h/day would cover them.`;
     default:
-      return "Adding hours alone won't fit them all. Add study days or focus on the most important concepts.";
+      return "Adding hours alone won't fit them all. Add study days or focus on the most important topics.";
   }
 }
 

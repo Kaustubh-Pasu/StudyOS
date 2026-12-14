@@ -113,7 +113,7 @@ function parseCourse(course, index, seenIds) {
 function parseModule(mod, check) {
   check(isObject(mod) && isText(mod.name), 'a module has no name');
   check(Array.isArray(mod.assessments), `module "${mod.name}" has no list of assessments`);
-  check(Array.isArray(mod.concepts), `module "${mod.name}" has no list of concepts`);
+  check(Array.isArray(mod.concepts), `module "${mod.name}" has no list of topics`);
   return {
     name: mod.name,
     assessments: mod.assessments.map((assessment) => parseAssessment(assessment, check)),
@@ -136,7 +136,7 @@ function parseAssessment(assessment, check) {
 }
 
 function parseConcept(concept, check) {
-  check(isObject(concept) && isText(concept.name), 'a concept has no name');
+  check(isObject(concept) && isText(concept.name), 'a topic has no name');
   const { name, difficulty, planned, finished } = concept;
   check(
     Number.isInteger(difficulty) && difficulty >= 1 && difficulty <= 5,

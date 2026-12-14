@@ -21,14 +21,15 @@ const ALLOWED_ORIGINS = process.env.FRONTEND_URL
 app.use(localOnly);
 app.use(cors({ origin: ALLOWED_ORIGINS }));
 app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
-app.use('/data', dataRouter); // before express.json(): it accepts larger bodies
+// Before express.json(): these accept larger bodies.
+app.use('/data', dataRouter);
+app.use('/courses', coursesRouter);
 app.use(express.json());
 app.get('/health', (_req, res) => res.json({ ok: true }));
 app.use('/upload', uploadRouter);
 app.use('/chat', chatRouter);
 app.use('/preferences', preferencesRouter);
 app.use('/schedule', scheduleRouter);
-app.use('/courses', coursesRouter);
 app.use('/settings', settingsRouter);
 
 // Packaged (desktop) mode: FRONTEND_DIST points at the built React app.

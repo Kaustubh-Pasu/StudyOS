@@ -74,13 +74,16 @@ with a hamburger (≤639px). Form/chat screens wrap in `.screen--narrow` (~640px
 | `ProgressRing` | `src/components/ProgressRing.jsx` | Reusable SVG donut (value 0–100, `done` recolors to success). |
 | `ScheduleView` | `src/components/ScheduleView.jsx` | Day list + Calendar toggle, task complete, opens `RescheduleModal`. |
 | `CalendarView` | `src/components/CalendarView.jsx` | Month grid (via `lib/calendar.js`); today = solid accent, has-work = accent tint, done = success tint. |
-| `CoursesView` | `src/components/CoursesView.jsx` | Course **card grid** with per-course progress (reuses `lib/dashboard`), delete, empty/skeleton states. |
+| `CoursesView` | `src/components/CoursesView.jsx` | Course **card grid** with per-course progress (reuses `lib/dashboard`), **Edit** (or **Finish review** for a course that was never reviewed), delete, empty/skeleton states. |
 | `Settings` | `src/components/Settings.jsx` | Appearance (theme) card, `AiProviderSettings` and `DataSettings`, in a narrow column. |
 | `AiProviderSettings` | `src/components/AiProviderSettings.jsx` | Provider, server URL, API key and model. Shows only the fields the provider uses; **Load models** (`POST /settings/models`) also tests the connection. |
 | `DataSettings` | `src/components/DataSettings.jsx` | The "Your data" section: what is stored and where (`GET /data`; a folder path, or an explanation of the volume in Docker), export, import and delete. Opens the two panels below, runs one action at a time and shows its result. Calls `onChanged` when stored data changed (also after a failed delete, which can be partial), `onDeleted` when all of it is gone, and `onSetup` for "Finish setup". |
 | `ImportPanel` | `src/components/ImportPanel.jsx` | Choices for one checked file: add courses or replace everything. Starts on **Add**, or on **Replace** when no courses are stored. Not a `<form>`, so Enter on a radio or checkbox can't start an import. |
 | `DeleteDataPanel` | `src/components/DeleteDataPanel.jsx` | Confirms deleting everything: the button works only after `delete` is typed. Names API keys set in the environment, which stay. |
-| `CourseCreation` / `SupplementUpload` / `ConceptReview` / `SetupChat` | `src/components/…` | The setup wizard (create → supplement → review → chat), in `.screen--narrow`. |
+| `CourseCreation` / `SupplementUpload` / `SetupChat` | `src/components/…` | The setup wizard, with `CourseEditor` as its review step (create → supplement → editor → chat), in `.screen--narrow`. |
+| `CourseEditor` | `src/components/CourseEditor.jsx` | Corrects a course: the review after an upload, and any later edit. Holds the draft, saves it with `PUT /courses/:id/outline`, asks before deleting finished topics or dates, and shows the result or the conflict. Reports unsaved changes through `onDirtyChange`. |
+| `EditorDates` / `EditorModule` / `EditorControls` | `src/components/…` | The editor's dates list, one module with its topics, and the move and remove buttons they share. Setting a date on an undated assessment from the syllabus that covers several modules asks which ones it is for. |
+| `ConfirmPanel` | `src/components/ConfirmPanel.jsx` | A confirmation inside the page, used instead of browser dialogs. Focuses its heading when it appears. |
 | `RescheduleModal` | `src/components/RescheduleModal.jsx` | Modal chat (`POST /chat`, `mode:"reschedule"`) with a diff summary, followed by the `warnings` the response carries (via `PlanWarning`). |
 
 `Nav.jsx` was removed — the sidebar replaces it.
@@ -97,7 +100,14 @@ by an AbortController-guarded mount effect (`view` is `null` briefly, showing a
 skeleton). The sidebar navigates via `onNavigate(view)`.
 
 The wizard path is linear: `CourseCreation` → (if a module parsed with zero
-concepts) `SupplementUpload` → `ConceptReview` → `SetupChat` → generate → `DASHBOARD`.
+concepts) `SupplementUpload` → `CourseEditor` → `SetupChat` → generate → `DASHBOARD`.
+`REVIEW` shows the editor. Courses opens it too; after a later edit it stays open.
+
+Every change of screen the student starts goes through `leave()`, which asks first when the
+editor has unsaved changes. `beforeunload` covers closing or reloading the tab. Leaving the
+editor clears `courseData`, so a later setup chat isn't tied to that course. A request that
+finishes after the student went to another screen doesn't pull them back.
+
 `refresh()` re-checks `GET /preferences` + `GET /settings` on mount, after course
 deletions and after an import or delete in Settings, to gate the setup
 link, the setup prompt and the "Choose an AI provider" banner (`ready` is false).
@@ -108,9 +118,12 @@ link, the setup prompt and the "Choose an AI provider" banner (`ready` is false)
 
 - `api.js` — exports `API_BASE` (`import.meta.env.VITE_API_BASE ?? 'http://localhost:3001'`).
   Also `requestJSON` and `sendJSON`, which call the backend and throw its error message.
+  The error's `status` is the HTTP status.
   The desktop build leaves `VITE_API_BASE` empty, so calls are same-origin; Docker
   sets it to the backend's published address.
 - `calendar.js` — pure month-grid + cell-state helpers for `CalendarView` (unit-tested).
+- `outline.js` — **pure** functions for the editor's draft: every edit, what blocks saving,
+  what will be removed, and the request body. Unit-tested.
 - `theme.js` — the `useTheme()` hook (above).
 - `exportData.js` — `downloadExport()`, saves the export as `studyos-YYYY-MM-DD.json`.
 - `format.js` — **pure** `pluralize`, `formatDate` and `formatBytes`. Unit-tested.

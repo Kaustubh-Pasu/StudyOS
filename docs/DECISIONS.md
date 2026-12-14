@@ -57,6 +57,13 @@ every unfinished concept (there is no cutoff); missed days simply move forward.
 Work finished today counts against today's hours. A concept longer than the daily
 hours gets a day to itself, the one case where a day exceeds the limit.
 
+**A course is edited as a draft and saved whole.**
+One editor is used for the first review and for later corrections. Nothing is stored until
+Save, which sends the whole outline to `PUT /courses/:id/outline`; the edit and the new plan
+are one transaction. Removed topics and dates must be listed, and a save made from an old
+version is refused, so an old tab or a faulty request can't delete finished work. The design
+is in `docs/superpowers/specs/2026-12-13-phase-4-files-and-editing-design.md`.
+
 **The student's hours are kept, and impossible plans are reported.**
 If the work before an assessment won't fit in the daily hours, the plan doesn't
 quietly exceed them. `GET /schedule/warnings` names the assessments affected and a
@@ -138,6 +145,12 @@ dev servers meanwhile.
   upgraded on first start without anyone doing anything, and the originals stay
   as a fallback. If an old file can't be read, startup stops and names it,
   because skipping it could lose a course unnoticed.
+- **One whole save over a route per edit** — the student sees every change before it
+  counts, and the plan is rebuilt once instead of after each edit. The trade-off is that
+  the save has to check for old versions and missing topics.
+- **A hash as the course version, not a counter column** — it needs no schema change and
+  can't get out of step with what is stored. Finishing a topic doesn't change it, so
+  marking work done never blocks an open editor.
 - **JSON export over a copy of `studyos.db`** — it is readable, can hold a single
   course to add, and can be checked field by field. Opening a database file someone
   else sent is harder to do safely. The trade-off is keeping our own checks.

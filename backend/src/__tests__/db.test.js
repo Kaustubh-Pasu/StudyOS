@@ -178,6 +178,12 @@ describe('listCourses and getCourse', () => {
 });
 
 describe('updateModules', () => {
+  test('renames the course only when given a name', () => {
+    const { modules } = makeCourse();
+    expect(updateModules('bio-1', modules, { name: 'Life science' }).name).toBe('Life science');
+    expect(updateModules('bio-1', modules).name).toBe('Life science');
+  });
+
   test('keeps concept ids when concepts are renamed and reordered', () => {
     const original = makeCourse();
     const [cells, genetics] = original.modules;
