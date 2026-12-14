@@ -28,9 +28,14 @@ function buildCourse(row) {
       assessmentDates: assessments.all(mod.id).map((a) => ({ ...a })),
     }));
 
+  const files = db
+    .prepare('SELECT name, added_at AS addedAt FROM course_files WHERE course_id = ? ORDER BY position')
+    .all(row.id)
+    .map((file) => ({ ...file }));
+
   const course = { id: row.id, name: row.name, createdAt: row.created_at };
   if (row.confirmed_at) course.confirmedAt = row.confirmed_at;
-  return { ...course, mode: row.mode, modules };
+  return { ...course, mode: row.mode, files, modules };
 }
 
 function listCourses() {
@@ -45,14 +50,30 @@ function getCourse(id) {
 
 // ── writing ──────────────────────────────────────────────────────────────────
 
-function createCourse({ id, name, mode, createdAt, confirmedAt, modules }) {
+function createCourse({ id, name, mode, createdAt, confirmedAt, files = [], modules }) {
   transaction(() => {
     getDb()
       .prepare('INSERT INTO courses (id, name, mode, created_at, confirmed_at) VALUES (?, ?, ?, ?, ?)')
       .run(id, name, mode ?? null, createdAt ?? null, confirmedAt ?? null);
     syncModules(id, modules);
+    addCourseFiles(id, files);
   });
   return getCourse(id);
+}
+
+// Adds to the course's list of files, after the ones already there. `files` holds
+// { name, addedAt }; the files themselves are never stored.
+function addCourseFiles(courseId, files) {
+  transaction(() => {
+    const db = getDb();
+    const { next } = db
+      .prepare('SELECT COALESCE(MAX(position) + 1, 0) AS next FROM course_files WHERE course_id = ?')
+      .get(courseId);
+    const insert = db.prepare(
+      'INSERT INTO course_files (course_id, position, name, added_at) VALUES (?, ?, ?, ?)'
+    );
+    files.forEach(({ name, addedAt }, i) => insert.run(courseId, next + i, name, addedAt));
+  });
 }
 
 // Also sets the name and confirmedAt when they are given. Returns null when the
@@ -177,4 +198,11 @@ function syncAssessments(moduleId, assessments) {
     });
 }
 
-module.exports = { createCourse, listCourses, getCourse, updateModules, deleteCourse };
+module.exports = {
+  createCourse,
+  addCourseFiles,
+  listCourses,
+  getCourse,
+  updateModules,
+  deleteCourse,
+};

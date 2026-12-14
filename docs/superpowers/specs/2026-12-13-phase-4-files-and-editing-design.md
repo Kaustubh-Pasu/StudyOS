@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-13
 **Status:** Approved by the user on 2026-12-13, with automatic HEIC conversion added at approval
+**Corrected:** 2026-12-13, while planning the files PR against the merged editor. The user's decisions are unchanged; see [Corrections](#corrections-made-while-planning-the-files-pr)
 
 Items marked **(call)** are the author's or the coordinating session's proposals.
 
@@ -186,7 +187,8 @@ MODULE 1  [Recursion            ]                       [↑] [↓] [Remove]
 
 ```
 week5-slides.pdf
-  9 topics are already in your course. Nothing changes for them.
+  9 topics are already in your course. Nothing changes for them.   [Show]
+      "Big-O" → Asymptotic analysis
   [x] 4 new topics                                        [Show]
   [ ] "Review" is also in Module 2. Add it here too?
   Midterm:   (•) Keep Feb 10     ( ) Use Feb 17 from this file
@@ -215,23 +217,26 @@ Nothing is stored until the student presses Save.
 | Topic also in the file | Yours stays as it is: name, difficulty, place and progress |
 | Topic missing from the file | Stays. A file never removes anything |
 | New topic | Added at the end of its module, unfinished |
-| New module | Added at the end, with its topics. Joins the dates that cover every module |
+| New module | Added at the end, with its topics. Joins the dates that cover every module. Not suggested if it has no new topics |
 | Same name in the matched module | Treated as the same topic |
 | Same name in another module | Suggested but unticked. "Review" can be a different topic in each |
-| Same assessment and date | Ignored |
+| Same assessment and date | Ignored. Listed as matched if the file names it differently |
 | Same assessment, different date | Both are shown. Yours is selected |
-| Assessment without a real date | The file's date is suggested and ticked, after asking which modules it covers |
+| Assessment without a real date | The file's date is suggested and ticked, after asking which modules it covers. Not ticked if the file gives another type. Several dates can fill one undated group if their modules don't overlap; the rest are new |
+| Same type and day, different description | Suggested but unticked. Two assignments can be due on one day |
 | New assessment | Added, linked to the modules the AI matched. With no match, the student chooses |
 | Finished work | Never changed. The course percentage falls, because there is more to do |
 | The same file again | Usually nothing is suggested. The AI can still suggest topics, including ones the student deleted |
 
 **One document at a time (call):** choose, read, review, add to the draft, then choose
 the next. A document is one PDF, pasted text, or a set of images. The editor is locked
-while a document is read, with a Cancel button, so a suggestion can't refer to something
-that has changed. If reading fails, the draft is untouched.
+while a document is read and while its suggestions are open, so a suggestion can't refer to
+something that has changed. Reading has a Stop button. Both states count as unsaved changes. If
+reading fails or is stopped, the draft is untouched.
 
 The first upload is one document too. Its review screen has the same **Add files**
-button.
+button. It opens straight after the upload, and names any modules without topics, in place of
+the old screen for them.
 
 ---
 
@@ -352,10 +357,14 @@ be converted. Export it as a JPEG and add that instead." The other photos stay.
 Their pages would first have to be turned into images. That needs a PDF renderer, such
 as `pdfjs-dist` at 38 MB unpacked, plus page limits. Sending the PDF itself isn't an
 option for every provider. Today a scanned PDF gives "Syllabus appears to be empty"
-(checked: its text comes back blank). The message becomes: "This PDF has no readable
+(checked: its text comes back blank). In the files PR the message becomes "This PDF has no
+readable text. Paste the text instead." The images PR changes it to: "This PDF has no readable
 text. Add photos or screenshots of its pages instead."
 
 ### Privacy
+
+Adding a file also sends the names and dates in the course, because matching needs them. Settings
+and the README say so from the files PR.
 
 Settings and the README say that hosted providers receive *text*
 (`AiProviderSettings.jsx:125`, `README.md:118`). Both will mention images. The upload
@@ -415,7 +424,7 @@ or the plan is rebuilt.
 
 | Route | Change |
 |---|---|
-| `POST /upload` | Returns the editor's course shape. Files PR: records the file name. Images PR: accepts `images` |
+| `POST /upload` | Returns the editor's course shape. Files PR: records the file name, and no longer returns `flaggedModules`. Images PR: accepts `images` |
 | `GET /courses/:id` | Editor's course shape: adds `courseId` (the setup chat needs it), `version`, `dates`, `finishedIds`, and later `files` |
 | `PUT /courses/:id/outline` | **New.** Saves the editor and updates the plan |
 | `PATCH /upload/confirm/:courseId` | **Removed** in the editor PR |
@@ -467,20 +476,31 @@ POST /courses/:id/files/preview      multipart/form-data
 ```json
 → 200 {
   "fileNames": ["week5-slides.pdf"],
-  "matchedCount": 9,
+  "matched": [{ "name": "Big-O", "concept": "c4-uuid" }],
   "concepts": [{ "module": "m-uuid", "name": "Memoization", "difficulty": 4, "alsoIn": null }],
   "modules":  [{ "key": "add-1", "name": "Graphs" }],
   "dates": [
-    { "kind": "conflict", "key": "D1", "date": "2027-02-17" },
-    { "kind": "fill", "key": "D3", "date": "2027-05-08", "modules": ["m-uuid"] },
-    { "kind": "new", "type": "quiz", "date": null, "description": "Quiz 4", "modules": ["add-1"] }
+    { "kind": "conflict", "key": "D1", "date": "2027-02-17", "type": "midterm", "description": "Midterm exam", "typeDiffers": false },
+    { "kind": "fill", "key": "D3", "date": "2027-05-08", "modules": ["m-uuid"], "type": "final", "description": "", "typeDiffers": false },
+    { "kind": "new", "type": "quiz", "date": null, "description": "Quiz 4", "modules": ["add-1"], "sameDayAs": null }
   ],
+  "matchedDates": [{ "key": "D2", "type": "quiz", "date": null, "description": "Quiz 4" }],
   "unreadableImages": []
 }
 ```
 
 `module` is a draft key or an `add-…` key from the same response, which the editor replaces
-with its own. `alsoIn` names a module that already has a topic with that name.
+with its own. `matched` pairs the file's name for a topic with the draft key it was matched to, and
+lists each topic from the file once. `alsoIn` is the key of another module that has a topic with that name, and
+`sameDayAs` the key of a date of the same type on the same day. `unreadableImages` comes with the
+images PR.
+
+A `conflict` or `fill` carries the file's own type and description. `typeDiffers` is true when both
+types are known and differ; such a `fill` starts unticked. `matchedDates` lists the dates that were
+matched without a suggestion but are named differently in the file, so a wrong match can be noticed.
+
+`newFiles` is optional. The version hash doesn't cover files, so adding only a file name doesn't
+change the version.
 
 - A new or changed date must be a real `YYYY-MM-DD` date or empty. Text already
   stored for the course, such as "TBD", is accepted unchanged, so it never blocks
@@ -490,6 +510,7 @@ with its own. `alsoIn` names a module that already has a topic with that name.
 - Uploads get a 20 MB limit **(call)**. There is none today.
 - Oversized uploads and outlines return 413 with `{ "error": "…" }`. Without this, the
   upload library's limit gives an HTML 500 page (checked).
+- A PDF that can't be opened returns 400 with advice. It is a generic 500 today (checked).
 - File names are decoded as UTF-8. "Übung 1.pdf" arrives garbled today (checked).
 
 ## Schema and export
@@ -503,7 +524,8 @@ CREATE TABLE course_files (id INTEGER PRIMARY KEY,
 ```
 
 - Only the name and the time are kept, not the content. Each image in a set is
-  listed. Pasted text is listed as "Pasted text". Courses from before this version have an empty list.
+  listed. Pasted text is listed as "Pasted text". An added file is listed only if something from it
+  was added to the draft. Courses from before this version have an empty list.
 - **The JSON import must move.** For a new database, every migration runs first, then
   `importJson()`, all in one transaction. A bad old file still rolls everything
   back. The shipped version 1 SQL isn't edited.
@@ -529,7 +551,10 @@ backend/src/
 └── routes/courses.js         # + preview, + outline
 frontend/src/
 ├── components/CourseEditor.jsx      # replaces ConceptReview and SupplementUpload
-├── components/FileSuggestions.jsx
+├── components/AddFile.jsx          # choose and read one document
+├── components/FileSuggestions.jsx  # choose what to add
+├── components/DocumentInput.jsx    # PDF or text; also used for the first upload
+├── lib/suggestions.js              # pure: what is ticked, and what it does to the draft
 ├── lib/images.js                    # convert to JPEG, shrink, spot HEIC
 ├── lib/outline.js                   # pure: draft edits, new keys, removals
 └── lib/dashboard.js                 # count progress by topic ID, not name
@@ -625,10 +650,29 @@ DECISIONS and ERRORS. The images PR also adds the converter's licence and source
 
 ## Known limits
 
-- Matching depends on the model. Missed matches appear as new topics to untick.
+- Matching depends on the model. Missed matches appear as new topics to untick. A wrong match
+  keeps a new topic out of the suggestions. The review lists what was matched to what, so the
+  student can notice and type the topic in.
+- Stopping a read doesn't stop the provider's work, which may still be charged for.
 - Long textbooks won't fit in a local model, which is limited to about 32,000 tokens
   (`services/providers/ollama.js:7`). The existing "too long" message appears.
 - A local model may fit only a few photos at once, for the same reason.
 - Small or handwritten text may be misread. The review is the safeguard.
 - Two assessments with different descriptions aren't recognised as one exam unless
   the AI links them.
+
+## Corrections made while planning the files PR
+
+Checked against the merged editor and a scratch copy. Each is also made in its section above.
+
+| Correction | Why |
+|---|---|
+| The message for a PDF without text mentions photos only from the images PR | The files PR can't read photos |
+| A PDF that can't be read gets its own 400 | `pdf-parse` throws, which is a generic 500 today (checked) |
+| Suggestions, not only reading, lock the editor and count as unsaved | They refer to the draft that was sent |
+| Rules for several dates in one undated group, and for two assessments on one day | The design didn't cover them |
+| `alsoIn` is a key; `sameDayAs` is new | The screen shows the module's number |
+| `matched` replaces `matchedCount`, and the review can list it | A count gives no way to notice a wrong match |
+| Suggested dates carry the file's type and description, and `matchedDates` lists the rest | A quiz wrongly matched to the final was saved as the final, or disappeared (found in review) |
+| `flaggedModules` is removed | Only the removed screen used it |
+| Hosted providers also receive the course's topic names and dates | Matching needs them. Settings and the README will say so |

@@ -244,7 +244,7 @@ export default function DataSettings({
 
           <ActionRow
             title="Export"
-            description="Save a copy of your courses, plan, progress and study hours. API keys are not included."
+            description="Save a copy of your courses, plan, progress and study hours. File names are included, but not the files. API keys are not included."
           >
             <button type="button" className="btn-secondary" disabled={isBusy} onClick={handleExport}>
               {busy === 'export' ? 'Exporting…' : 'Export'}

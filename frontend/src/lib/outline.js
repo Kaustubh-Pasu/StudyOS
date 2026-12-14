@@ -2,11 +2,12 @@
 // the student saves it. Pure — no React, no I/O. Every function returns a new draft.
 // Unit-tested in outline.test.js.
 //
-// draft   = { name, modules, dates, nextKey }
-// module  = { key, id?, name, removed, concepts: [{ key, id?, name, difficulty, finished, removed }] }
+// draft   = { name, modules, dates, newFiles: [name], nextKey }
+// module  = { key, id?, name, removed, concepts: [{ key, id?, name, difficulty, finished, removed, source? }] }
 // date    = { key, id?, type, date, description, modules: [moduleKey], removed, fromStored }
 //
-// `fromStored` is true for a stored date and for one split off from it.
+// `fromStored` is true for a stored date and for one split off from it. `source` is the name of the
+// file an added topic came from.
 //
 // `key` is the stored id, or new-1, new-2… for something added here. Removed items
 // stay in the draft so they can be shown crossed out and brought back.
@@ -36,7 +37,7 @@ export function toDraft(course) {
     })),
   }));
   const dates = course.dates.map((d) => ({ key: d.id, ...d, removed: false, fromStored: true }));
-  return { name: course.name, modules, dates, nextKey: 1 };
+  return { name: course.name, modules, dates, newFiles: [], nextKey: 1 };
 }
 
 // ── changing the draft ───────────────────────────────────────────────────────
@@ -93,9 +94,9 @@ export function shiftModule(draft, key, step) {
   return { ...draft, modules: shift(draft.modules, key, step) };
 }
 
-export function addConcept(draft, moduleKey, name) {
+export function addConcept(draft, moduleKey, name, { difficulty = DEFAULT_DIFFICULTY, source } = {}) {
   const { key, nextKey } = takeKey(draft);
-  const concept = { key, name, difficulty: DEFAULT_DIFFICULTY, finished: false, removed: false };
+  const concept = { key, name, difficulty, finished: false, removed: false, source };
   const added = mapConcepts(draft, (concepts, m) =>
     m.key === moduleKey ? [...concepts, concept] : concepts
   );
@@ -119,9 +120,10 @@ export function moveConcept(draft, key, moduleKey) {
   });
 }
 
-export function addDate(draft) {
+export function addDate(draft, fields = {}) {
   const { key, nextKey } = takeKey(draft);
-  const date = { key, type: 'exam', date: null, description: '', modules: [], removed: false, fromStored: false };
+  const blank = { type: 'exam', date: null, description: '', modules: [] };
+  const date = { ...blank, ...fields, key, removed: false, fromStored: false };
   return { ...draft, nextKey, dates: [...draft.dates, date] };
 }
 
@@ -236,6 +238,26 @@ export function toRequest(draft, version, today) {
     })),
     removedConcepts: removedConcepts(draft).map(({ id, finished }) => ({ id, finished })),
     removedDates: draft.dates.filter((d) => d.id && d.removed).map(({ id }) => id),
+    newFiles: draft.newFiles,
+  };
+}
+
+// The `outline` sent with a file, so that the file can be compared with the draft as it
+// is now. Suggestions refer to the same keys.
+export function toPreviewOutline(draft) {
+  return {
+    modules: draft.modules.filter(isKept).map((m) => ({
+      key: m.key,
+      name: m.name,
+      concepts: m.concepts.filter(isKept).map(({ key, name }) => ({ key, name })),
+    })),
+    dates: draft.dates.filter(isKept).map((d) => ({
+      key: d.key,
+      type: d.type,
+      date: d.date,
+      description: d.description,
+      modules: coveredModules(draft, d),
+    })),
   };
 }
 

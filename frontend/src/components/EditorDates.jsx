@@ -34,7 +34,9 @@ function TypeSelect({ id, name, type, onChange }) {
   );
 }
 
-function ModuleChoices({ modules, checkedKeys, onToggle }) {
+// `modules` are { key, name, number, disabled? }. One without a number comes from a file
+// that isn't added yet.
+export function ModuleChoices({ modules, checkedKeys, onToggle }) {
   return (
     <div className="module-choices">
       {modules.map((m) => (
@@ -42,9 +44,10 @@ function ModuleChoices({ modules, checkedKeys, onToggle }) {
           <input
             type="checkbox"
             checked={checkedKeys.includes(m.key)}
+            disabled={m.disabled}
             onChange={() => onToggle(m.key)}
           />
-          {m.number}. {m.name}
+          {m.number ? `${m.number}. ${m.name}` : `${m.name} (new)`}
         </label>
       ))}
     </div>

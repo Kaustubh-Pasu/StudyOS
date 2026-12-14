@@ -78,6 +78,7 @@ function Topic({ concept, edit, ...fields }) {
       ) : (
         <TopicFields concept={concept} name={name} edit={edit} {...fields} />
       )}
+      {concept.source && <span className="topic__source">from {concept.source}</span>}
       <RemoveButton
         name={concept.name.trim() ? `topic ${name}` : name}
         removed={concept.removed}
@@ -92,7 +93,7 @@ function ModuleNotes({ module, hasUpcomingDate }) {
   return (
     <>
       {module.concepts.every((c) => c.removed) && (
-        <p className="editor-note">No topics yet. Type them in.</p>
+        <p className="editor-note">No topics yet. Add a file, or type them in.</p>
       )}
       {!hasUpcomingDate && (
         <p className="editor-note">

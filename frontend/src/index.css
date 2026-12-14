@@ -189,7 +189,8 @@ a:hover {
 }
 
 /* ── Screen headings ── */
-.screen > h1 {
+.screen > h1,
+.editor-head h1 {
   font-size: 1.5rem;
   font-weight: 700;
   line-height: 1.2;
@@ -332,34 +333,6 @@ input[type='file'] {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
   padding: 1.1rem 1.1rem 1.25rem;
-}
-
-.flagged-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
-}
-
-.flagged-list li {
-  font-size: 0.875rem;
-  color: var(--warning-fg);
-  background: var(--warning-tint);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius-sm);
-  padding: 0.45rem 0.75rem;
-}
-
-.confirm-row {
-  margin-top: 1.5rem;
-}
-
-.confirm-row .btn-primary {
-  width: 100%;
-  align-self: stretch;
-  padding: 0.75rem;
-  font-size: 1rem;
 }
 
 /* ── Chat ── */
@@ -1964,6 +1937,90 @@ input[type='file'] {
 .icon-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.add-file__reading,
+.suggestion-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.add-file__reading p {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0 var(--space-6);
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-hint {
+  margin-top: var(--space-2);
+}
+
+.suggestion-modules {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-left: var(--space-6);
+}
+
+.topic__source {
+  font-size: 0.78rem;
+  color: var(--text-3);
+  overflow-wrap: anywhere;
+}
+
+.editor-files {
+  display: flex;
+  gap: var(--space-2);
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.editor-files ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.editor-notice {
+  padding: 0.6rem 0.8rem;
+  background: var(--warning-tint);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+  color: var(--warning-fg);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.document-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.document-input .toggle {
+  align-self: flex-start;
 }
 
 .editor-dates {

@@ -38,6 +38,7 @@ All tables are `STRICT`. Foreign keys cascade on delete.
 | `modules` | `id` (UUID), `course_id`, `position`, `name` |
 | `concepts` | `id` (UUID), `module_id`, `position`, `name`, `difficulty` (1-5) |
 | `assessments` | `module_id`, `position`, `type`, `date`, `description` |
+| `course_files` | `course_id`, `position`, `name`, `added_at` of each document a course was read from |
 | `preferences` | one row (`id = 1`): `available_days` (JSON array of weekday names), `daily_hours` |
 | `plan` | work still to do: `concept_id`, `planned_on`, `position` in the day |
 | `completions` | finished work: `concept_id`, `planned_on`, `position`, `finished_on` |
@@ -45,6 +46,7 @@ All tables are `STRICT`. Foreign keys cascade on delete.
 ```
 courses ─< modules ─< concepts ─┬─ plan          (at most one row per concept)
               └─< assessments   └─ completions   (at most one row per concept)
+courses ─< course_files
 ```
 
 - **A concept's ID is permanent.** It is also the task `id` in the API, so a task
@@ -71,14 +73,15 @@ courses ─< modules ─< concepts ─┬─ plan          (at most one row per 
 - **An assessment is stored once per module it covers.** The editor shows equal rows as
   one date (`groupDates`) and the save writes it back to each module. A date with no
   module can't be stored.
+- **Only the names of files are kept** (`course_files`), never their content. Saving a
+  course adds to the list (`addCourseFiles`) and never changes what is there.
 - **Deleting a course deletes its progress** (cascade). The delete confirmation
   says so.
 - `difficulty` is clamped to an integer 1-5 on save (default 3). A concept takes
   `difficulty * 30` minutes. `assessments.type` is typically `quiz | exam |
   midterm | final | assignment`; `date` is `YYYY-MM-DD` or `NULL` when the
   syllabus didn't give one.
-- A module with no concepts is "flagged" — see `POST /upload/supplement` in
-  `docs/API.md`.
+- A module can have no concepts. The editor points it out after an upload.
 
 ---
 
@@ -86,8 +89,9 @@ courses ─< modules ─< concepts ─┬─ plan          (at most one row per 
 
 `PRAGMA user_version` holds the schema version. `MIGRATIONS` in `db/index.js` is
 an ordered list; entry *n* upgrades the schema from version *n-1* to *n*. On open,
-each pending entry runs in its own transaction together with the version bump.
-Never edit an entry that has shipped; append a new one. If the database's
+all pending entries and the version bump run in one transaction, so a failed upgrade
+leaves the database as it was. Never edit an entry that has shipped; append a new one.
+`upgrade.test.js` checks a frozen copy of version 1 for this. If the database's
 version is newer than the app knows, startup stops with a message to update
 StudyOS rather than touching the file.
 
@@ -100,8 +104,8 @@ of failing on the first request.
 ## Importing the old JSON files
 
 Earlier versions stored everything as JSON files. When StudyOS starts with no
-database, version 1 of the schema is created and `db/importJson.js` reads
-whatever it finds in the same transaction:
+database, the whole schema is created and `db/importJson.js` reads whatever it finds
+in the same transaction. It runs after every migration because it uses the current code:
 
 ```
 courses/<courseId>.json   preferences.json   schedule.json
@@ -148,6 +152,7 @@ the data.
     {
       "id": "cs-101-abc123", "name": "CS 101", "mode": "ahead",
       "createdAt": "…", "confirmedAt": "…",
+      "files": [{ "name": "syllabus.pdf", "addedAt": "…" }],
       "modules": [
         {
           "name": "Recursion",
@@ -167,6 +172,8 @@ the data.
 
 - `formatVersion` is not the schema version. Raise it only when the file's layout
   changes, and keep reading older versions. A newer one is refused.
+- `files` was added without raising `formatVersion`. It is optional: exports without it
+  import with an empty list, and older versions of StudyOS ignore it.
 - `preferences` is `null` before setup. A concept has `planned`, `finished` or
   neither, never both.
 - Course IDs are kept. Module and concept IDs are left out, and importing creates

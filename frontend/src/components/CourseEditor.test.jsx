@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 import CourseEditor from './CourseEditor';
 import { localToday } from '../lib/today';
 
@@ -26,6 +26,7 @@ function makeCourse(overrides = {}) {
     ],
     dates: [{ id: 'D1', type: 'final', date: '2027-05-08', description: '', modules: ['m1', 'm2'] }],
     finishedIds: ['c1'],
+    files: [],
     ...overrides,
   };
 }
@@ -174,7 +175,61 @@ describe('notes', () => {
 
   it('says when a module has no topics', () => {
     open(makeCourse({ modules: [{ id: 'm1', name: 'Arrays', concepts: [] }], dates: [], finishedIds: [] }));
-    screen.getByText('No topics yet. Type them in.');
+    screen.getByText('No topics yet. Add a file, or type them in.');
+  });
+});
+
+describe('the files of a course', () => {
+  it('lists their names and the day each was added', () => {
+    open(makeCourse({ files: [
+      { name: 'syllabus.pdf', addedAt: new Date(2025, 11, 1, 23, 30).toISOString() },
+      { name: 'Pasted text', addedAt: new Date(2026, 8, 4, 0, 30).toISOString() },
+    ] }));
+    const files = screen.getByRole('list', { name: 'Files' });
+    expect(within(files).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['syllabus.pdf · Dec 1, 2025', 'Pasted text · Sep 4']);
+  });
+
+  it('shows nothing when there are none', () => {
+    open();
+    expect(screen.queryByRole('list', { name: 'Files' })).toBeNull();
+  });
+});
+
+describe('modules without topics after an upload', () => {
+  const emptied = (overrides) => makeCourse({
+    confirmedAt: undefined,
+    finishedIds: [],
+    dates: [],
+    modules: [
+      { id: 'm1', name: 'Arrays', concepts: [] },
+      { id: 'm2', name: 'Trees', concepts: [] },
+      { id: 'm3', name: 'Graphs', concepts: [] },
+      { id: 'm4', name: 'Sets', concepts: [{ id: 'c4', name: 'Union', difficulty: 2 }] },
+    ],
+    ...overrides,
+  });
+  const notice = () => screen.queryByText(/^No topics were found for/)?.textContent;
+
+  it('are named until they have topics or are removed', () => {
+    open(emptied());
+    const end = '. Add a file that covers them, or type them in.';
+    expect(notice()).toBe(`No topics were found for Arrays, Trees and Graphs${end}`);
+    click('Remove module Graphs');
+    expect(notice()).toBe(`No topics were found for Arrays and Trees${end}`);
+    click('Add a topic to Arrays');
+    expect(notice()).toBe('No topics were found for Trees. Add a file that covers it, or type them in.');
+    click('Add a topic to Trees');
+    expect(notice()).toBeUndefined();
+  });
+
+  it('are not named when the student added them, or on a later edit', () => {
+    open(emptied({ modules: [] }));
+    click('+ Add a module');
+    expect(notice()).toBeUndefined();
+    cleanup();
+    open(emptied({ confirmedAt: '2026-07-02T18:05:00.000Z' }));
+    expect(notice()).toBeUndefined();
   });
 });
 
@@ -427,5 +482,214 @@ describe('saving', () => {
     const { onClose } = open();
     click('Cancel');
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('adding a file', () => {
+  const SUGGESTIONS = {
+    fileNames: ['week5-slides.pdf'],
+    matched: [],
+    matchedDates: [],
+    modules: [],
+    concepts: [{ module: 'm2', name: 'Tries', difficulty: 4, alsoIn: null }],
+    dates: [],
+  };
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve)); });
+  const bodies = (path) => fetchMock.mock.calls.filter(([url]) => url.endsWith(path)).map(([, o]) => o.body);
+  const readingText = /^Reading week5-slides\.pdf…/;
+
+  // Starts a read and returns the function that answers it.
+  function startRead() {
+    let answer;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    click('Add files');
+    const file = new File(['%PDF'], 'week5-slides.pdf');
+    fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [file] } });
+    click('Read');
+    screen.getByText(readingText);
+    return async (response) => { answer(response); await settle(); };
+  }
+
+  async function read(suggestions = SUGGESTIONS) {
+    await startRead()(ok(suggestions));
+    screen.getByRole('heading', { name: 'From week5-slides.pdf' });
+  }
+
+  it('sends the draft as it is now, with unsaved edits', async () => {
+    open();
+    type('Name of topic 1 in module 2', 'Binary heaps');
+    await read();
+    const outline = JSON.parse(bodies('/files/preview')[0].get('outline'));
+    expect(outline.modules[1].concepts).toEqual([{ key: 'c2', name: 'Binary heaps' }]);
+  });
+
+  it('adds the chosen suggestions and sends them with the file name on save', async () => {
+    const { onDirtyChange } = open();
+    await read();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'From week5-slides.pdf' }));
+    click('Add to draft');
+    expect(document.activeElement).toBe(button('Add files'));
+    expect(screen.queryByRole('heading', { name: 'From week5-slides.pdf' })).toBeNull();
+    expect(screen.getByLabelText('Name of topic 2 in module 2').value).toBe('Tries');
+    screen.getByText('from week5-slides.pdf');
+    screen.getByText('week5-slides.pdf · not saved yet');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    const course = makeCourse({ version: 'v2', files: [{ name: 'week5-slides.pdf', addedAt: '2026-12-13T18:00:00.000Z' }] });
+    answerSave({ course });
+    save();
+    await screen.findByText('Saved. Your plan was updated.');
+    const body = JSON.parse(bodies('/outline')[0]);
+    expect(body.newFiles).toEqual(['week5-slides.pdf']);
+    expect(body.modules[1].concepts[1]).toEqual({ key: 'new-1', name: 'Tries', difficulty: 4 });
+    expect(screen.queryByText('from week5-slides.pdf')).toBeNull();
+    expect(screen.queryByText(/not saved yet/)).toBeNull();
+  });
+
+  it('discard leaves the request body exactly as before the read', async () => {
+    const { onDirtyChange } = open();
+    await read();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    click('Discard');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(document.activeElement).toBe(button('Add files'));
+    answerSave();
+    save();
+    await screen.findByText('Saved. Your plan was updated.');
+    const { modules, dates } = makeCourse();
+    expect(JSON.parse(bodies('/outline')[0])).toEqual({
+      version: 'v1', today: '2026-12-13', name: 'CS 1', modules, dates,
+      removedConcepts: [], removedDates: [], newFiles: [],
+    });
+  });
+
+  it('a failed read keeps the draft and unlocks the editor', async () => {
+    const { onDirtyChange } = open();
+    await startRead()(refuse(502, 'The AI service is busy.'));
+    screen.getByText('The AI service is busy.');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(screen.getByLabelText('Course name').matches(':disabled')).toBe(false);
+  });
+
+  it.each([
+    ['file', () => fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [new File(['%PDF'], 'a.pdf')] } })],
+    ['text', () => type('Text', 'Week 5')],
+  ])('does not save past a chosen %s that was not read', (_, choose) => {
+    open();
+    click('Add files');
+    expect(button('Save and update plan').disabled).toBe(false);
+    choose();
+    screen.getByText('Read the file or close the panel first.');
+    expect(button('Save and update plan').disabled).toBe(true);
+    expect(screen.getByLabelText('Course name').matches(':disabled')).toBe(false);
+    click('Close');
+    expect(screen.queryByText('Read the file or close the panel first.')).toBeNull();
+    expect(button('Save and update plan').disabled).toBe(false);
+    click('Add files');
+    expect(screen.getByLabelText('PDF file').files).toHaveLength(0);
+    expect(screen.getByLabelText('Text').value).toBe('');
+    expect(button('Save and update plan').disabled).toBe(false);
+  });
+
+  it('still asks for the file after a failed read, and not after its suggestions were added', async () => {
+    open();
+    await startRead()(refuse(502, 'The AI service is busy.'));
+    screen.getByText('Read the file or close the panel first.');
+    click('Close');
+    await read();
+    click('Add to draft');
+    expect(button('Save and update plan').disabled).toBe(false);
+  });
+
+  it('locks the editor while reading and reviewing, but not Cancel', async () => {
+    const { onDirtyChange, onClose } = open();
+    fetchMock.mockResolvedValueOnce(refuse(409, CONFLICT));
+    save();
+    await screen.findByText(CONFLICT);
+    const expectLocked = (reason) => {
+      expect(screen.getByLabelText('Course name').matches(':disabled')).toBe(true);
+      expect(button('Save and update plan').disabled).toBe(true);
+      expect(button('Load the latest version').disabled).toBe(true);
+      expect(button('Add files').disabled).toBe(true);
+      expect(button('Cancel').disabled).toBe(false);
+      screen.getByText(reason);
+    };
+    const answer = startRead();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expectLocked('Stop reading, or wait for the suggestions.');
+    await answer(ok(SUGGESTIONS));
+    expectLocked('Add or discard the suggestions first.');
+    click('Cancel');
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('cannot start a read while a save is running', async () => {
+    open();
+    click('Add files');
+    let finish;
+    fetchMock.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    save();
+    expect(button('Read').disabled).toBe(true);
+    finish(ok({ ...UPDATED, course: makeCourse({ version: 'v2' }) }));
+    await screen.findByText('Saved. Your plan was updated.');
+    expect(button('Read').disabled).toBe(false);
+  });
+
+  it.each([
+    ['changed', { date: '2027-05-08' }, { kind: 'conflict', key: 'D1', date: '2027-05-20' }, 'Use May 20, 2027 from this file'],
+    ['missing', { date: null }, { kind: 'fill', key: 'D1', date: '2027-05-20', modules: ['m1', 'm2'] }, null],
+  ])('using the file date replaces a half-typed one, where the date was %s', async (_, fields, date, choice) => {
+    open(makeCourse({ dates: [{ id: 'D1', type: 'final', description: '', modules: ['m1', 'm2'], ...fields }] }));
+    type('Date of final', '0002-05-09');
+    await read({ ...SUGGESTIONS, concepts: [], dates: [date] });
+    if (choice) fireEvent.click(screen.getByLabelText(choice));
+    click('Add to draft');
+    expect(screen.getByLabelText('Date of final').value).toBe('2027-05-20');
+    expect((await savedOutline()).dates).toEqual([
+      { id: 'D1', type: 'final', date: '2027-05-20', description: '', modules: ['m1', 'm2'] },
+    ]);
+  });
+
+  async function savedOutline() {
+    answerSave();
+    save();
+    await screen.findByText('Saved. Your plan was updated.');
+    return JSON.parse(bodies('/outline')[0]);
+  }
+
+  it('keeps a half-typed date when the file only adds something else', async () => {
+    open();
+    type('Date of final', '0002-05-09');
+    await read();
+    click('Add to draft');
+    expect(screen.getByLabelText('Date of final').value).toBe('0002-05-09');
+    screen.getByText('Finish setting the date of "final".');
+  });
+
+  it('a save after midnight sends the new day', async () => {
+    open();
+    await read();
+    click('Add to draft');
+    localToday.mockReturnValue('2026-12-14');
+    expect((await savedOutline()).today).toBe('2026-12-14');
+  });
+
+  it('nothing new leaves the draft clean and adds no file name', async () => {
+    const { onDirtyChange } = open();
+    await read({ ...SUGGESTIONS, concepts: [] });
+    screen.getByText('Nothing new was found in week5-slides.pdf.');
+    click('Close');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByText(/not saved yet/)).toBeNull();
+    expect(document.activeElement).toBe(button('Add files'));
+  });
+
+  it('closes without reading, back to its button', () => {
+    open();
+    click('Add files');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Add a file' }));
+    click('Close');
+    expect(screen.queryByLabelText('PDF file')).toBeNull();
+    expect(document.activeElement).toBe(button('Add files'));
   });
 });

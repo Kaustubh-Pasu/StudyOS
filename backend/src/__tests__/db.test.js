@@ -5,6 +5,7 @@ const path = require('path');
 const { getDb, closeDb, transaction } = require('../db');
 const {
   createCourse,
+  addCourseFiles,
   listCourses,
   getCourse,
   updateModules,
@@ -57,12 +58,12 @@ function conceptNames(course) {
 // ── database ─────────────────────────────────────────────────────────────────
 
 describe('getDb', () => {
-  test('creates the schema at version 1 and keeps data across reopening', () => {
-    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(1);
+  test('creates the schema at version 2 and keeps data across reopening', () => {
+    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(2);
     makeCourse();
     closeDb();
 
-    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(1);
+    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(2);
     expect(getCourse('bio-1').name).toBe('Biology');
   });
 
@@ -380,5 +381,36 @@ describe('preferences', () => {
     savePreferences({ availableDays: ['Mon'], dailyHours: 2, courseModes: { a: 'ahead' } });
     savePreferences({ availableDays: ['Tue'], dailyHours: 2 });
     expect(getPreferences().courseModes).toEqual({ a: 'ahead' });
+  });
+});
+
+describe('course files', () => {
+  const SYLLABUS = { name: 'syllabus.pdf', addedAt: '2026-01-05T10:00:00.000Z' };
+  const SLIDES = { name: 'Übung 1.pdf', addedAt: '2026-01-12T10:00:00.000Z' };
+  const NOTES = { name: 'Pasted text', addedAt: '2026-01-12T10:00:00.000Z' };
+
+  test('are stored with a new course, and are empty without any', () => {
+    expect(makeCourse({ files: [SYLLABUS] }).files).toEqual([SYLLABUS]);
+    expect(makeCourse({ id: 'bio-2' }).files).toEqual([]);
+    expect(listCourses().map((course) => course.files)).toEqual([[SYLLABUS], []]);
+  });
+
+  test('are added after the ones already there', () => {
+    makeCourse({ files: [SYLLABUS] });
+    addCourseFiles('bio-1', [SLIDES, NOTES]);
+    addCourseFiles('bio-1', [SYLLABUS]);
+    expect(getCourse('bio-1').files).toEqual([SYLLABUS, SLIDES, NOTES, SYLLABUS]);
+  });
+
+  test('stay when the modules are saved', () => {
+    const course = makeCourse({ files: [SYLLABUS] });
+    expect(updateModules('bio-1', course.modules).files).toEqual([SYLLABUS]);
+  });
+
+  test('are deleted with the course', () => {
+    makeCourse({ files: [SYLLABUS] });
+    makeCourse({ id: 'bio-2', files: [SLIDES] });
+    deleteCourse('bio-1');
+    expect(count('course_files')).toBe(1);
   });
 });

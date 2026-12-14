@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import App from './App';
 import { API_BASE } from './lib/api';
 
@@ -171,6 +171,7 @@ describe('editing a course', () => {
     modules: [{ id: 'm1', name: 'Arrays', concepts: [{ id: 'c1', name: 'Sorting', difficulty: 3 }] }],
     dates: [],
     finishedIds: [],
+    files: [],
   };
   const UNREVIEWED = { ...REVIEWED, confirmedAt: undefined };
   const PANEL = 'You have unsaved changes.';
@@ -189,8 +190,11 @@ describe('editing a course', () => {
         stored = { ...REVIEWED, name: body.name, version: 'v2' };
         return ok({ course: stored, plan: 'updated', warnings: { assessments: [], fix: null } });
       },
-      'POST /upload': () => ok({ ...UNREVIEWED, flaggedModules: ['Arrays'] }),
-      'POST /upload/supplement': () => ok({ ...UNREVIEWED, flaggedModules: [] }),
+      'POST /upload': () => ok({
+        ...UNREVIEWED,
+        modules: [{ id: 'm1', name: 'Arrays', concepts: [] }],
+        files: [{ name: 'Pasted text', addedAt: '2026-12-13T18:00:00.000Z' }],
+      }),
       'POST /chat': () => ok({ message: 'Which days?' }),
       'GET /data': () => ok({
         folder: '/data', inDocker: false, files: [], environmentKeys: [],
@@ -322,20 +326,36 @@ describe('editing a course', () => {
     screen.getByRole('heading', { name: 'Settings' });
   });
 
-  it('goes from upload through extra material to the review', async () => {
-    stubCourse(null);
-    const { container } = render(<App />);
+  it('opens the review straight after an upload, and saves it with an empty module', async () => {
+    const fetchMock = stubCourse(null);
+    render(<App />);
     await screen.findByRole('heading', { name: 'Add a Course' });
-    fireEvent.change(container.querySelector('input[type="text"]'), { target: { value: 'CS 1' } });
+    rename('CS 1');
     click('Paste text');
-    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Week 1: arrays' } });
-    fireEvent.submit(container.querySelector('form'));
-    await screen.findByText(/modules had no topics/);
-    click('Paste text');
-    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Sorting' } });
-    fireEvent.submit(container.querySelector('form'));
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Week 1: arrays' } });
+    click('Parse Syllabus');
     await screen.findByRole('heading', { name: 'Review your course' });
-    screen.getByDisplayValue('Sorting');
+    screen.getByText(/^No topics were found for Arrays\./);
+    const upload = fetchMock.mock.calls.find(([url]) => url.endsWith('/upload'))[1].body;
+    expect([...upload.entries()]).toEqual([['courseName', 'CS 1'], ['syllabusText', 'Week 1: arrays']]);
+    click('Save and continue');
+    await screen.findByText('Which days?');
+  });
+
+  it('says when an upload cannot reach the server, and keeps the text', async () => {
+    const fetchMock = stubCourse(null);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Add a Course' });
+    click('Parse Syllabus');
+    screen.getByText('Choose a PDF.');
+    click('Paste text');
+    click('Parse Syllabus');
+    screen.getByText('Paste some text.');
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Week 1: arrays' } });
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    click('Parse Syllabus');
+    await screen.findByText("Can't reach StudyOS. Check that it is running, then try again.");
+    expect(screen.getByLabelText('Text').value).toBe('Week 1: arrays');
   });
 
   it('keeps unsaved edits when an upload started earlier finishes', async () => {
@@ -355,7 +375,7 @@ describe('editing a course', () => {
     rename('CS 2');
     finish({
       ok: true,
-      json: async () => ({ ...UNREVIEWED, courseId: 'bio', name: 'BIO 110', flaggedModules: ['Cells'] }),
+      json: async () => ({ ...UNREVIEWED, courseId: 'bio', name: 'BIO 110' }),
     });
     await new Promise((resolve) => setTimeout(resolve));
     expect(nameField().value).toBe('CS 2');
@@ -405,7 +425,7 @@ describe('editing a course', () => {
     click('Courses');
     click('Add course');
     typeSyllabus('Week 1: cells');
-    await answerUpload({ ...UNREVIEWED, flaggedModules: [] });
+    await answerUpload(UNREVIEWED);
     expect(container.querySelector('textarea').value).toBe('Week 1: cells');
   });
 
@@ -442,5 +462,67 @@ describe('editing a course', () => {
     answerSchedule({ ok: true, json: async () => ({}) });
     await new Promise((resolve) => setTimeout(resolve));
     screen.getByRole('heading', { name: 'Courses' });
+  });
+
+  const SUGGESTIONS = {
+    fileNames: ['week5.pdf'],
+    matched: [],
+    matchedDates: [],
+    modules: [],
+    concepts: [{ module: 'm1', name: 'Memoization', difficulty: 4, alsoIn: null }],
+    dates: [],
+  };
+
+  function startReading(fetchMock) {
+    const answerRead = holdNextAnswer(fetchMock);
+    click('Add files');
+    const file = new File(['%PDF'], 'week5.pdf');
+    fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [file] } });
+    click('Read');
+    return answerRead;
+  }
+
+  it('asks before leaving stops a read, and a late answer does not reach a reopened editor', async () => {
+    const fetchMock = await openEditor();
+    const answerRead = startReading(fetchMock);
+    click('Courses');
+    screen.getByText(PANEL);
+    click('Discard changes');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit CS 1' }));
+    await screen.findByRole('heading', { name: 'Edit course' });
+    rename('CS 2');
+    await act(() => answerRead(SUGGESTIONS));
+    expect(screen.queryByText('From week5.pdf')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add a file' })).toBeNull();
+    expect(nameField().value).toBe('CS 2');
+    expect(nameField().matches(':disabled')).toBe(false);
+  });
+
+  it('keeps reading, and keeps focus on the question, while the student decides', async () => {
+    const fetchMock = await openEditor();
+    const answerRead = startReading(fetchMock);
+    click('Courses');
+    const question = screen.getByRole('heading', { name: PANEL });
+    await act(() => answerRead(SUGGESTIONS));
+    screen.getByRole('heading', { name: 'From week5.pdf' });
+    expect(document.activeElement).toBe(question);
+    click('Keep editing');
+    click('Add to draft');
+    screen.getByDisplayValue('Memoization');
+  });
+
+  it('a read that fails while the student decides does not move focus either', async () => {
+    const fetchMock = await openEditor();
+    let fail;
+    fetchMock.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    click('Add files');
+    click('Paste text');
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Week 5' } });
+    click('Read');
+    click('Courses');
+    const question = screen.getByRole('heading', { name: PANEL });
+    await act(async () => { fail(new TypeError('Failed to fetch')); });
+    await screen.findByText(/^Can't reach StudyOS/);
+    expect(document.activeElement).toBe(question);
   });
 });

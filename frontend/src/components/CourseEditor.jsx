@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestJSON, sendJSON } from '../lib/api';
-import { pluralize } from '../lib/format';
+import { dateWithYear, toDateStr } from '../lib/dashboard';
+import { joinNames, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
 import {
   addModule,
@@ -13,14 +14,19 @@ import {
   toDraft,
   toRequest,
 } from '../lib/outline';
+import { mayMoveFocus } from '../lib/focus';
+import { applySuggestions } from '../lib/suggestions';
+import AddFile from './AddFile';
 import ConfirmPanel from './ConfirmPanel';
 import EditorDates from './EditorDates';
 import EditorModule from './EditorModule';
+import FileSuggestions, { SUGGESTIONS_TITLE_ID } from './FileSuggestions';
 import PlanWarning from './PlanWarning';
 
 const CONFLICT = 409;
 const MESSAGE_ID = 'editor-message';
 const SAVE_ID = 'editor-save';
+const ADD_FILES_ID = 'editor-add-files';
 
 const SAVED_TEXT = {
   updated: 'Saved. Your plan was updated.',
@@ -48,6 +54,34 @@ function RemovalSummary({ finished, unfinishedCount, dates }) {
   );
 }
 
+// The files the course was read from, and those whose suggestions aren't saved yet.
+function FileList({ files, newFiles, today }) {
+  if (files.length + newFiles.length === 0) return null;
+  const addedOn = (file) => dateWithYear(toDateStr(new Date(file.addedAt)), today);
+  return (
+    <div className="editor-files">
+      <span aria-hidden="true">Files:</span>
+      <ul aria-label="Files">
+        {files.map((file, i) => <li key={i}>{file.name} · {addedOn(file)}</li>)}
+        {newFiles.map((name, i) => <li key={`new-${i}`}>{name} · not saved yet</li>)}
+      </ul>
+    </div>
+  );
+}
+
+// Names the modules of a new syllabus that came without topics.
+function EmptyModulesNotice({ modules }) {
+  const empty = modules.filter((m) => m.id && !m.removed && m.concepts.every((c) => c.removed));
+  if (empty.length === 0) return null;
+  const names = empty.map((m) => m.name.trim() || 'a module without a name');
+  return (
+    <p className="editor-notice">
+      No topics were found for {joinNames(names)}. Add a file that covers{' '}
+      {empty.length === 1 ? 'it' : 'them'}, or type them in.
+    </p>
+  );
+}
+
 // Corrects a course: the review after an upload, and any later edit. Nothing is stored
 // until Save, which sends the whole draft (lib/outline.js) at once.
 export default function CourseEditor({ course: openedCourse, onSaved, onClose, onDirtyChange, onSetup }) {
@@ -58,17 +92,27 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState(null); // { message, conflict }
   const [result, setResult] = useState(null); // { text, plan?, warnings? } of the last request
+  const [addingFile, setAddingFile] = useState(false); // the panel to choose a file is open
+  const [reading, setReading] = useState(false);
+  const [fileWaiting, setFileWaiting] = useState(false); // chosen in the panel, not read yet
+  const [suggestions, setSuggestions] = useState(null); // from the file just read
   const focusIds = useRef([]);
+  const filePanelRef = useRef(null);
 
   const today = localToday();
   const coursePath = `/courses/${encodeURIComponent(course.courseId)}`;
   const firstReview = !course.confirmedAt;
   const unfinishedDates = draft.dates.filter((d) => !d.removed && pendingDates[d.key]);
-  const dirty = unfinishedDates.length > 0 || isDirty(draft, course);
-  const blockers = [
-    ...problems(draft),
-    ...unfinishedDates.map((d) => `Finish setting the date of ${quotedDateName(d)}.`),
-  ];
+  // Suggestions refer to the draft that was sent, so it can't change until they are used.
+  const locked = reading || suggestions !== null;
+  const dirty = locked || unfinishedDates.length > 0 || isDirty(draft, course);
+  const blockers = locked
+    ? [reading ? 'Stop reading, or wait for the suggestions.' : 'Add or discard the suggestions first.']
+    : [
+        ...problems(draft),
+        ...unfinishedDates.map((d) => `Finish setting the date of ${quotedDateName(d)}.`),
+        ...(fileWaiting ? ['Read the file or close the panel first.'] : []),
+      ];
   const removed = removals(draft);
   const keptModules = draft.modules
     .filter((m) => !m.removed)
@@ -146,6 +190,26 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
     });
   }
 
+  function showSuggestions(found) {
+    if (mayMoveFocus(filePanelRef.current)) focusIds.current = [SUGGESTIONS_TITLE_ID];
+    setReading(false);
+    setSuggestions(found);
+  }
+
+  function closeFilePanel() {
+    focusIds.current = [ADD_FILES_ID];
+    setSuggestions(null);
+    setAddingFile(false);
+  }
+
+  function addSuggestions(choices) {
+    const dated = suggestions.dates.filter((d, i) => d.kind !== 'new' && choices.dates[i].use);
+    // A day typed earlier would otherwise still show over the one from the file.
+    setPendingDates((prev) => ({ ...prev, ...Object.fromEntries(dated.map((d) => [d.key, null])) }));
+    edit((d) => applySuggestions(d, suggestions, choices));
+    closeFilePanel();
+  }
+
   function goBack() {
     focusIds.current = [SAVE_ID];
     setConfirming(false);
@@ -153,14 +217,48 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
 
   return (
     <div className="screen course-editor">
-      <h1>{firstReview ? 'Review your course' : 'Edit course'}</h1>
+      <div className="editor-head">
+        <h1>{firstReview ? 'Review your course' : 'Edit course'}</h1>
+        <button
+          type="button"
+          id={ADD_FILES_ID}
+          className="btn-secondary"
+          disabled={busy || confirming || addingFile}
+          onClick={() => setAddingFile(true)}
+        >
+          Add files
+        </button>
+      </div>
       <p className="subtitle">
         {firstReview
           ? 'Check what was found in your syllabus, and correct anything that is wrong.'
           : 'Nothing changes until you save.'}
       </p>
 
-      <fieldset className="course-editor__fields" disabled={busy || confirming}>
+      <div ref={filePanelRef}>
+        {addingFile && !suggestions && (
+          <AddFile
+            courseId={course.courseId}
+            draft={draft}
+            disabled={busy || confirming}
+            onReading={setReading}
+            onChosen={setFileWaiting}
+            onSuggestions={showSuggestions}
+            onClose={closeFilePanel}
+          />
+        )}
+        {suggestions && (
+          <FileSuggestions
+            suggestions={suggestions}
+            draft={draft}
+            today={today}
+            onAdd={addSuggestions}
+            onDiscard={closeFilePanel}
+          />
+        )}
+      </div>
+
+      <fieldset className="course-editor__fields" disabled={busy || confirming || locked}>
         <label>
           Course name
           <input
@@ -169,6 +267,8 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
             onChange={(e) => edit((d) => renameCourse(d, e.target.value))}
           />
         </label>
+        <FileList files={course.files} newFiles={draft.newFiles} today={today} />
+        {firstReview && <EmptyModulesNotice modules={draft.modules} />}
 
         <EditorDates
           draft={draft}
@@ -206,7 +306,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
         <div id={MESSAGE_ID} className="editor-message" tabIndex={-1}>
           {error && <p className="error" role="alert">{error.message}</p>}
           {error?.conflict && (
-            <button type="button" className="btn-secondary" disabled={busy} onClick={loadLatest}>
+            <button type="button" className="btn-secondary" disabled={busy || locked} onClick={loadLatest}>
               Load the latest version
             </button>
           )}

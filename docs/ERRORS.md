@@ -16,12 +16,46 @@ Format:
 ## Known issues and fixes
 
 ### Scanned / image-only PDF parses as empty
-**Symptom:** Upload a PDF and get `400 "Syllabus appears to be empty."`
+**Symptom:** `This PDF has no readable text. Paste the text instead.`
 **Cause:** The PDF is image-based (scanned), so `pdf-parse` extracts no text —
 there is nothing to send to the AI model.
-**Fix:** Use a text-based PDF, or switch to the "Paste text" mode in the Add-a-
-Course screen. `backend/src/routes/upload.js` guards this by checking
-`syllabusText.trim()` before calling the model.
+**Fix:** Use a text-based PDF, or choose **Paste text**. The check is in
+`backend/src/lib/uploads.js`, before the model is called.
+
+### A file can't be added
+Nothing is changed when a file is refused. The checks are in `backend/src/lib/uploads.js`.
+
+| Message | Cause and fix |
+|---|---|
+| `This PDF couldn't be read.` (400) | It is damaged, has a password, or is another kind of file, such as a renamed Word document. Save it as a PDF again, or paste the text. |
+| `This file is too big.` (413) | The limit is 20 MB. Split the file, or paste the part you need. |
+| `This text is too long.` (413) | The limit for pasted text is 1 MB. |
+| `This course is too big to add files to.` (413) | The course's own names and dates are over 1 MB. |
+
+### `bad XRef entry` or `Illegal character` from `pdf-parse`
+**Symptom:** A small PDF that opens elsewhere can't be read, depending on what was read before.
+**Cause:** `pdf-parse` reads all the memory behind a Node `Buffer`, and Node keeps small
+Buffers together in shared memory.
+**Fix:** Give it a plain `Uint8Array`, as `readPdf` in `backend/src/lib/uploads.js` does.
+
+### A date from a file is offered for the wrong assessment
+**Symptom:** The review offers the day of a quiz for the final, or lists "Quiz 4" beside another
+assessment.
+**Cause:** The model matched two different assessments. The review shows the file's own name, and
+a date of another type isn't ticked.
+**Fix:** Leave it unticked, or keep your date. Add the assessment with **+ Add a date**.
+
+### `Read the file or close the panel first.`
+**Symptom:** Save is disabled in the course editor.
+**Cause:** The **Add files** panel holds a file or text that hasn't been read, which a save would
+leave out.
+**Fix:** Choose **Read**, or **Close** to drop it.
+
+### A topic from a file isn't suggested
+**Symptom:** A new topic is under "Matched under another name" in the review.
+**Cause:** The model matched it to another topic. Smaller models do this more often, mostly with
+a specific topic and the broader one it belongs to.
+**Fix:** Type the topic in after closing the panel.
 
 ### The model wraps its JSON answer in markdown fences or reasoning
 **Symptom:** Parsing the model response would throw `JSON.parse` errors.

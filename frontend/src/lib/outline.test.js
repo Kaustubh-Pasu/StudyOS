@@ -18,6 +18,7 @@ import {
   problems,
   removals,
   toRequest,
+  toPreviewOutline,
   isDirty,
 } from './outline';
 
@@ -66,6 +67,7 @@ describe('an untouched draft', () => {
       dates: course.dates,
       removedConcepts: [],
       removedDates: [],
+      newFiles: [],
     });
   });
 
@@ -335,5 +337,22 @@ describe('blank names', () => {
     let draft = updateConcept(draftOf(), 'c1', { name: '', removed: true });
     draft = updateModule(addConcept(draft, 'm2', ''), 'm2', { name: '', removed: true });
     expect(problems(draft)).toEqual([]);
+  });
+});
+
+describe('what is sent with a new file', () => {
+  it('names the kept items by key and leaves out removed ones', () => {
+    const quiz = { id: 'D2', type: null, date: 'TBD', description: null, modules: ['m1'] };
+    let draft = addConcept(draftOf({ dates: [FINAL, quiz] }), 'm2', '');
+    draft = updateConcept(draft, 'c2', { removed: true });
+    draft = updateModule(addModule(draft, ''), 'm1', { removed: true });
+    draft = updateDate(draft, 'D1', { removed: true });
+    expect(toPreviewOutline(draft)).toEqual({
+      modules: [
+        { key: 'm2', name: 'Trees', concepts: [{ key: 'new-1', name: '' }] },
+        { key: 'new-2', name: '', concepts: [] },
+      ],
+      dates: [{ key: 'D2', type: null, date: 'TBD', description: null, modules: [] }],
+    });
   });
 });

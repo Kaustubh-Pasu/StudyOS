@@ -41,8 +41,8 @@ Parse a syllabus and create a new course.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `courseName` | string | No | Defaults to `"Untitled Course"` |
-| `syllabus` | file (PDF) | One of `syllabus` / `syllabusText` required | Parsed with `pdf-parse` |
-| `syllabusText` | string | | Raw pasted syllabus text |
+| `syllabus` | file (PDF) | One of `syllabus` / `syllabusText` required | Up to 20 MB. Wins if both are sent |
+| `syllabusText` | string | | Pasted text, up to 1 MB |
 
 **Response `200`:**
 ```json
@@ -63,43 +63,22 @@ Parse a syllabus and create a new course.
   "version": "9f2c…",
   "dates": [{ "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }],
   "finishedIds": [],
-  "flaggedModules": []
+  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }]
 }
 ```
-`version`, `dates` and `finishedIds` are for the editor; see
+`version`, `dates`, `finishedIds` and `files` are for the editor; see
 [`GET /courses/:id`](#get-coursesid).
 Every module and concept has a permanent `id`. A concept's `id` is also its task
 `id` in the schedule.
-`flaggedModules` lists the names of any modules that came back with zero
-concepts — the frontend uses this to decide whether to route to the
-supplement-upload flow.
+A module can come back with no concepts; the editor points it out.
 
-**Errors:** `400` if neither a file nor `syllabusText` is provided, or the
-text is empty. Provider errors use the statuses under
-[AI provider errors](#ai-provider-errors); `500` if saving the course fails.
-
----
-
-### `POST /upload/supplement`
-Re-parse supplemental material (a textbook excerpt, notes) scoped to a set
-of flagged modules, and merge any newly-found concepts back into the course.
-Only fills modules that currently have zero concepts.
-
-**Request:** `multipart/form-data`
-
-| Field | Type | Required | Notes |
-|---|---|---|---|
-| `courseId` | string | Yes | |
-| `moduleNames` | string | Yes | JSON-stringified array of module names to target |
-| `syllabus` | file (PDF) | One of `syllabus` / `syllabusText` required | |
-| `syllabusText` | string | | |
-
-**Response `200`:** Same shape as `POST /upload` (full course object +
-`flaggedModules`), with the new `version`. The frontend loops this endpoint until
-`flaggedModules` is empty, then opens the course editor.
-
-**Errors:** `400` for missing/invalid fields or empty material. `404` if the
-course doesn't exist. `500` on parse/write failure.
+**Errors:** no course is created for any of these. `lib/uploads.js` answers the first two
+kinds for both upload routes.
+- `400`: there is no file or text, the PDF can't be read or has no text, or the request is
+  unreadable (not `multipart/form-data`, or more than one file).
+- `413`: the file is over 20 MB, or the text over 1 MB.
+- Provider errors use the statuses under [AI provider errors](#ai-provider-errors); `500` if
+  saving the course fails.
 
 ---
 
@@ -346,7 +325,8 @@ The full saved course, with what the course editor needs to save it again.
   "dates": [
     { "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }
   ],
-  "finishedIds": ["a41b…-uuid"]
+  "finishedIds": ["a41b…-uuid"],
+  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }]
 }
 ```
 - `confirmedAt` is only present once the course has been reviewed and saved. `mode` is
@@ -357,6 +337,9 @@ The full saved course, with what the course editor needs to save it again.
   `date` and `description`) in different modules are grouped; repeats within one module
   stay separate. The `D…` ids are only valid for this `version`.
 - `finishedIds` are the concepts the student has finished.
+- `files` are the names of the documents the course was read from, in the order they were
+  added. Pasted text is called `Pasted text`. It is empty for a course from before names
+  were kept, and isn't part of `version`.
 
 **Errors:** `400` if `id` isn't a valid course id (letters, digits, `.`, `_`, `-`
 only; same check as `DELETE /courses/:id`). `404` if the course doesn't exist.
@@ -379,7 +362,8 @@ disappears unless the request lists it as removed.
     { "id": "D1", "type": "quiz", "date": "2026-07-12", "description": "", "modules": ["6f0c…-uuid", "new-2"] }
   ],
   "removedConcepts": [{ "id": "b52d…-uuid", "finished": false }],
-  "removedDates": []
+  "removedDates": [],
+  "newFiles": ["week5-slides.pdf"]
 }
 ```
 - Each module, concept and date has either its stored `id` or, when new, a `key` that is
@@ -389,6 +373,7 @@ disappears unless the request lists it as removed.
   `dates` or `removedDates`. `finished` says whether the student saw the concept as finished.
 - A date needs at least one module. It is `null`, a real `YYYY-MM-DD` date, or the text
   already stored for that date, such as `TBD`.
+- `newFiles` is optional: names to add to the course's `files`.
 - The first save sets `confirmedAt`.
 
 **Response `200`:**
@@ -405,6 +390,63 @@ that affects the plan changed) or `needs_setup` (saved, but there are no study d
 - `409`: `version` is out of date, or a concept sent as `finished: false` has been finished
   since. Load the course again.
 - `413`: the body is over 1 MB.
+
+### `POST /courses/:id/files/preview`
+Reads one document and suggests what it would add to the editor's unsaved draft. Stores
+nothing: the chosen suggestions are sent with the next `PUT /courses/:id/outline`.
+
+**Request:** `multipart/form-data`
+
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `syllabus` | file (PDF) | One of `syllabus` / `syllabusText` required | Up to 20 MB. Wins if both are sent |
+| `syllabusText` | string | | Pasted text, up to 1 MB |
+| `outline` | string | Yes | The kept parts of the draft as JSON, up to 1 MB |
+
+```json
+{ "modules": [{ "key": "6f0c…-uuid", "name": "Arrays", "concepts": [{ "key": "a41b…-uuid", "name": "Dynamic arrays" }] }],
+  "dates": [{ "key": "D1", "type": "final", "date": "TBD", "description": "", "modules": ["6f0c…-uuid"] }] }
+```
+A `key` is a stored id or the editor's own `new-…` key. Names can be blank and a date can
+have no modules, because a draft may be half finished.
+
+**Response `200`:**
+```json
+{
+  "fileNames": ["week5-slides.pdf"],
+  "matched": [{ "name": "Growable arrays", "concept": "a41b…-uuid" }],
+  "modules": [{ "key": "add-1", "name": "Graphs" }],
+  "concepts": [{ "module": "add-1", "name": "Breadth-first search", "difficulty": 4, "alsoIn": null }],
+  "dates": [
+    { "kind": "conflict", "key": "D2", "date": "2027-02-17", "type": "midterm", "description": "Midterm exam", "typeDiffers": false },
+    { "kind": "fill", "key": "D1", "date": "2027-05-08", "modules": ["6f0c…-uuid"], "type": "final", "description": "", "typeDiffers": false },
+    { "kind": "new", "type": "quiz", "date": null, "description": "Quiz 4", "modules": ["add-1"], "sameDayAs": null }
+  ],
+  "matchedDates": [{ "key": "D2", "type": "quiz", "date": null, "description": "Quiz 4" }]
+}
+```
+- `matched` pairs a topic's name in the file with the concept the course already has for it.
+  It is for information only.
+- `modules` and `concepts` are new. `alsoIn` is another module that has a concept with that
+  name. `add-…` keys are only valid in this response.
+- `conflict`: the file gives another day for a date that has one. `fill`: it gives a day for
+  a date without one. Several can fill one `key`, for different modules. `modules` is empty
+  when the date covers several and the file didn't say which. `new`: an assessment the course
+  doesn't have. `sameDayAs` is an existing one of the same type on the same day.
+- `type` and `description` are always what the file says. The editor shows them when they
+  differ from the student's, because a wrong match would otherwise give one assessment the day
+  of another. `typeDiffers` is true when both types are known and differ; the editor then
+  leaves a `fill` unticked.
+- `matchedDates` lists the dates that were matched to `key` and change nothing, but which the
+  file names differently: its type or description isn't blank and isn't the one of `key`.
+  `date` is the file's day, or `null`. It is for information only.
+- Nothing in the response can remove or rename anything.
+
+**Errors:** nothing is stored in any case.
+- `400`: as for `POST /upload`, or the course id or `outline` is invalid.
+- `404`: the course doesn't exist. The AI is not called.
+- `413`: the file, text or outline is too big.
+- Provider errors use the statuses under [AI provider errors](#ai-provider-errors).
 
 ### `DELETE /courses/:id?today=`
 Deletes a course and keeps everything else consistent. One transaction:
@@ -564,7 +606,7 @@ database and the other files have still been cleared.
 
 ## AI provider errors
 
-`/upload`, `/upload/supplement`, `/chat` and `/settings/models` return these with
+`/upload`, `/courses/:id/files/preview`, `/chat` and `/settings/models` return these with
 a message that is safe to show:
 
 | Status | Meaning |

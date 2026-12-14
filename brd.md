@@ -33,7 +33,8 @@ A personal web application that ingests a course syllabus, extracts every module
 ### 1. Syllabus Upload & Parsing
 - User uploads a PDF or pastes syllabus text per course
 - The chosen AI model parses the syllabus and returns structured JSON: modules, concepts per module, quiz/exam dates, and due dates
-- If the syllabus lacks clearly defined concepts (e.g. only lists textbook chapters), the chatbot prompts the user to upload the relevant textbook or outside material, which is then used as the source for concept extraction
+- If the syllabus lacks clearly defined concepts (e.g. only lists textbook chapters), the editor names the modules without concepts, and the user adds the relevant textbook or other material there
+- User can add more files to a course at any time (PDF or pasted text); a file only suggests concepts, modules and dates, the user chooses which to add, and their own dates stay selected when the file disagrees
 - User reviews what was found, and can reopen the same editor at any time to correct names, dates, modules and concepts
 - Saving an edit updates the plan; renaming or moving a concept keeps its progress, and finished work is deleted only after the user confirms it
 

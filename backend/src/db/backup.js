@@ -29,6 +29,7 @@ function describeCourse(course, progress) {
     mode: course.mode,
     createdAt: course.createdAt,
     confirmedAt: course.confirmedAt ?? null,
+    files: course.files,
     modules: course.modules.map((mod) => ({
       name: mod.name,
       assessments: mod.assessmentDates,

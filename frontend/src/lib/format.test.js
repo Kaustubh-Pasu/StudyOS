@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDate, pluralize } from './format';
+import { formatBytes, formatDate, isSameName, joinNames, pluralize } from './format';
 
 describe('formatBytes', () => {
   it.each([
@@ -23,5 +23,20 @@ describe('formatDate', () => {
     expect(formatDate(null)).toBeNull();
     expect(formatDate('someday')).toBeNull();
     expect(formatDate('2026-12-12T12:00:00')).toContain('2026');
+  });
+});
+
+describe('joinNames', () => {
+  it.each([
+    [['Arrays'], 'Arrays'],
+    [['Arrays', 'Trees'], 'Arrays and Trees'],
+    [['Arrays', 'Trees', 'Graphs'], 'Arrays, Trees and Graphs'],
+  ])('%j', (names, text) => expect(joinNames(names)).toBe(text));
+});
+
+describe('isSameName', () => {
+  it('ignores capitals and extra spaces only', () => {
+    expect(isSameName(' chain  Rule', 'Chain rule')).toBe(true);
+    expect(isSameName('Chain rule', 'Chain rules')).toBe(false);
   });
 });

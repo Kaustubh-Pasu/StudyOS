@@ -1,0 +1,100 @@
+{
+  "app": "studyos",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-15T15:00:00.000Z",
+  "preferences": {
+    "availableDays": [
+      "Monday",
+      "Friday"
+    ],
+    "dailyHours": 2
+  },
+  "courses": [
+    {
+      "id": "bio-v1",
+      "name": "Biology",
+      "mode": null,
+      "createdAt": "2026-12-02T00:00:00.000Z",
+      "confirmedAt": null,
+      "modules": [
+        {
+          "name": "Cells",
+          "assessments": [],
+          "concepts": [
+            {
+              "name": "Membranes",
+              "difficulty": 1,
+              "planned": {
+                "date": "2026-12-18",
+                "position": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cs-v1",
+      "name": "CS 101",
+      "mode": "ahead",
+      "createdAt": "2026-12-01T00:00:00.000Z",
+      "confirmedAt": "2026-12-01T00:05:00.000Z",
+      "modules": [
+        {
+          "name": "Recursion",
+          "assessments": [
+            {
+              "type": "exam",
+              "date": "2027-02-10",
+              "description": "Midterm"
+            },
+            {
+              "type": "final",
+              "date": "TBD",
+              "description": null
+            }
+          ],
+          "concepts": [
+            {
+              "name": "Base cases",
+              "difficulty": 2,
+              "finished": {
+                "plannedOn": "2026-12-14",
+                "position": 0,
+                "finishedOn": "2026-12-15"
+              }
+            },
+            {
+              "name": "Call stack",
+              "difficulty": 3,
+              "planned": {
+                "date": "2026-12-18",
+                "position": 0
+              }
+            }
+          ]
+        },
+        {
+          "name": "Graphs",
+          "assessments": [
+            {
+              "type": "final",
+              "date": "TBD",
+              "description": null
+            }
+          ],
+          "concepts": [
+            {
+              "name": "Search",
+              "difficulty": 4,
+              "planned": {
+                "date": "2026-12-21",
+                "position": 0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

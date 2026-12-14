@@ -7,9 +7,9 @@ const { savePreferences } = require('./preferences');
 const { replacePlan, completeConcept } = require('./plan');
 
 // One-time import of the data files StudyOS used before it had a database.
-// Runs inside the transaction that creates the schema, so a bad file rolls
-// everything back and the next start tries again. The old files are only
-// ever read, never changed.
+// Runs inside the transaction that creates the schema, after every migration, so a
+// bad file rolls everything back and the next start tries again. The old files are
+// only ever read, never changed.
 
 function importJson() {
   const courses = importCourses();

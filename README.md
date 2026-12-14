@@ -22,10 +22,10 @@ in a single SQLite file next to the backend code.
   add, move or remove topics and modules, right after the upload or any time
   later. The plan updates when you save, and finished work is only deleted if
   you confirm it.
-- **Ambiguous-syllabus supplement** — if a module comes back with no
-  topics (e.g. the syllabus just lists textbook chapters), StudyOS flags
-  it and lets you upload a textbook excerpt or notes to extract topics
-  from instead.
+- **Add files at any time** — add slides, notes or a newer syllabus (PDF or pasted
+  text) to a course. StudyOS shows what is new, what you already have and which dates
+  differ, and you choose what to add. This also fills modules the syllabus left without
+  topics, for example when it only lists textbook chapters.
 - **Setup chat** — a short conversation with the assistant collects your
   available days, daily study hours, and per-course mode (On Pace vs.
   Ahead) before generating a plan. Revisitable any time.
@@ -119,10 +119,15 @@ Pick a provider in **Settings**, or set it in `.env`. You only need one.
 In Settings, **Load models** lists what the provider offers and checks that the
 connection works. In `.env`, set `AI_PROVIDER` and `AI_MODEL`.
 
-- **Privacy:** hosted providers receive your syllabus text and chat messages.
-  Ollama and LM Studio keep them on your own computer.
+- **Privacy:** hosted providers receive the text of your files and your chat messages.
+  Adding a file to a course also sends the course's topic names and dates, so new topics can
+  be matched to yours. Ollama and LM Studio keep all of this on your own computer. StudyOS
+  keeps only the names of your files.
+- **Stopping a read:** StudyOS stops waiting, but the provider may still finish the request
+  and charge for it.
 - **Local model quality:** reading a syllabus means returning a lot of
-  structured JSON. Very small models often get this wrong.
+  structured JSON. Very small models often get this wrong. They may also take a new topic for
+  one you already have; the review shows each match.
 - **LM Studio:** load the model with a context length large enough for your
   syllabus. StudyOS can't set this for you.
 - **Docker:** Ollama and LM Studio are reached at `host.docker.internal`. On
@@ -272,7 +277,8 @@ imported.
 **Settings → Your data** shows what is stored and where, and lets you:
 
 - **Export** everything to `studyos-YYYY-MM-DD.json`: courses, study days and
-  hours, the plan and finished work. API keys and AI settings are not included.
+  hours, the plan, finished work and the names of your files. The files themselves, API keys
+  and AI settings are not included.
   The file does show your progress and hours, so check before sharing it.
 - **Import** a file in one of two ways:
   - **Add courses** — pick courses to add to yours. Your hours and finished work
@@ -305,16 +311,17 @@ studyos/
 │   │   │   ├── planner.js         # loads data, runs the scheduler, saves the plan
 │   │   │   ├── outline.js         # pure: rules for editing a course
 │   │   │   ├── courseEditor.js    # saves an edited course and replans
+│   │   │   ├── suggestions.js     # pure: what an added file would change
 │   │   │   ├── backupFile.js      # pure: builds and checks the export file
 │   │   │   └── ownData.js         # export, import and delete everything
 │   │   ├── db/                    # SQLite storage, schema versions, one-time JSON import
-│   │   ├── lib/                   # paths, dates, today, errors, AI settings
+│   │   ├── lib/                   # paths, dates, today, errors, uploads, AI settings
 │   │   └── __tests__/             # Jest + Supertest
 │   └── Dockerfile
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx                 # view-state routing
-│   │   ├── components/             # CourseCreation, SupplementUpload, CourseEditor,
+│   │   ├── components/             # CourseCreation, CourseEditor, AddFile, FileSuggestions,
 │   │   │                           # SetupChat, ScheduleView, CalendarView,
 │   │   │                           # RescheduleModal, CoursesView, Sidebar, Settings,
 │   │   │                           # DataSettings, ImportPanel, DeleteDataPanel

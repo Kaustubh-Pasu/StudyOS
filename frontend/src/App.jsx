@@ -2,7 +2,6 @@ import { useState, useEffect, useRef } from 'react';
 import CourseCreation from './components/CourseCreation';
 import CourseEditor from './components/CourseEditor';
 import ConfirmPanel from './components/ConfirmPanel';
-import SupplementUpload from './components/SupplementUpload';
 import SetupChat from './components/SetupChat';
 import ScheduleView from './components/ScheduleView';
 import CoursesView from './components/CoursesView';
@@ -16,7 +15,6 @@ import { localToday } from './lib/today';
 const VIEWS = Object.freeze({
   DASHBOARD: 'dashboard',
   CREATE: 'create',
-  SUPPLEMENT: 'supplement',
   REVIEW: 'review',
   CHAT: 'chat',
   SCHEDULE: 'schedule',
@@ -131,13 +129,6 @@ export default function App() {
   function handleUploadSuccess(data) {
     continueVisit(() => {
       setCourseData(data);
-      setView(data.flaggedModules?.length > 0 ? VIEWS.SUPPLEMENT : VIEWS.REVIEW);
-    });
-  }
-
-  function handleSupplementSuccess(data) {
-    continueVisit(() => {
-      setCourseData(data);
       setView(VIEWS.REVIEW);
     });
   }
@@ -200,8 +191,7 @@ export default function App() {
   // can be out of date.
   function handleDataChanged() {
     // An open course may hold unsaved edits, and its save checks for changes itself.
-    const courseOpen = [VIEWS.SUPPLEMENT, VIEWS.REVIEW].includes(visitRef.current.view);
-    if (!courseOpen) setCourseData(null);
+    if (visitRef.current.view !== VIEWS.REVIEW) setCourseData(null);
     reloadSidebar();
     refresh();
   }
@@ -253,9 +243,6 @@ export default function App() {
             />
           )}
           {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
-          {view === VIEWS.SUPPLEMENT && courseData && (
-            <SupplementUpload courseData={courseData} onSuccess={handleSupplementSuccess} />
-          )}
           {view === VIEWS.REVIEW && courseData && (
             <>
               {leaving && (
