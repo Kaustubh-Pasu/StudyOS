@@ -63,9 +63,14 @@ courses ─< modules ─< concepts ─┬─ plan          (at most one row per 
 - **Saving a course's modules matches rows by ID** (`syncModules` in
   `db/courses.js`). Renaming, reordering or moving a concept keeps its plan and
   completion rows; leaving a concept out of the saved list deletes it, and its
-  progress with it. A module or concept ID is only reused if it already belongs
-  to that course and hasn't been claimed twice in the same save. Assessments carry
-  no progress, so they are simply replaced.
+  progress with it. Assessments carry no progress, so they are simply replaced.
+- **`syncModules` doesn't ask before deleting**, so edits from the student go through
+  `saveOutline` in `services/courseEditor.js`. It refuses an out-of-date version, an
+  unknown or repeated ID, and any concept or date that is missing without being listed as
+  removed. The rules are in `services/outline.js`.
+- **An assessment is stored once per module it covers.** The editor shows equal rows as
+  one date (`groupDates`) and the save writes it back to each module. A date with no
+  module can't be stored.
 - **Deleting a course deletes its progress** (cascade). The delete confirmation
   says so.
 - `difficulty` is clamped to an integer 1-5 on save (default 3). A concept takes

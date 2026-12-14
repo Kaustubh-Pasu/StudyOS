@@ -18,7 +18,7 @@ another origin can't read the message.
 Routes whose result depends on the date accept `today`, the student's local date
 as `YYYY-MM-DD`. The browser sends it (`frontend/src/lib/today.js`) so the plan
 starts on the student's day even when the server runs in another timezone, as in
-Docker. It goes in the JSON body for `POST` and `PATCH` and in the query string
+Docker. It goes in the JSON body for `POST`, `PUT` and `PATCH` and in the query string
 for `GET` and `DELETE`.
 
 - If `today` is missing, the server's local date is used.
@@ -26,8 +26,8 @@ for `GET` and `DELETE`.
   `400` with `today must be a real date written as YYYY-MM-DD.`
 
 It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`,
-`GET /schedule/warnings`, `POST /chat`, `GET /courses`, `DELETE /courses/:id` and
-`POST /data/import`.
+`GET /schedule/warnings`, `POST /chat`, `GET /courses`, `PUT /courses/:id/outline`,
+`DELETE /courses/:id` and `POST /data/import`.
 
 ---
 
@@ -60,9 +60,14 @@ Parse a syllabus and create a new course.
       "assessmentDates": [{ "type": "quiz", "date": "2026-07-10", "description": "" }]
     }
   ],
-  "flaggedModules": ["Arrays"]
+  "version": "9f2c…",
+  "dates": [{ "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }],
+  "finishedIds": [],
+  "flaggedModules": []
 }
 ```
+`version`, `dates` and `finishedIds` are for the editor; see
+[`GET /courses/:id`](#get-coursesid).
 Every module and concept has a permanent `id`. A concept's `id` is also its task
 `id` in the schedule.
 `flaggedModules` lists the names of any modules that came back with zero
@@ -72,26 +77,6 @@ supplement-upload flow.
 **Errors:** `400` if neither a file nor `syllabusText` is provided, or the
 text is empty. Provider errors use the statuses under
 [AI provider errors](#ai-provider-errors); `500` if saving the course fails.
-
----
-
-### `PATCH /upload/confirm/:courseId`
-Save the user's edited module/concept list (after review) to the course, and
-stamp `confirmedAt`.
-
-**Request body:**
-```json
-{ "modules": [ /* same shape as above */ ] }
-```
-Modules and concepts are matched by `id`. Send back the `id`s you received:
-renaming, reordering or moving a concept then keeps its progress, while a concept
-left out of the list is deleted along with its progress. An item without an `id`
-(or with one that doesn't belong to this course) is added as new.
-
-**Response `200`:** `{ "ok": true }`
-
-**Errors:** `400` if `courseId` is invalid or `modules` is not an array. `404` if
-the course doesn't exist. `500` on write failure.
 
 ---
 
@@ -110,8 +95,8 @@ Only fills modules that currently have zero concepts.
 | `syllabusText` | string | | |
 
 **Response `200`:** Same shape as `POST /upload` (full course object +
-`flaggedModules`). The frontend loops this endpoint until `flaggedModules`
-is empty, then proceeds to review.
+`flaggedModules`), with the new `version`. The frontend loops this endpoint until
+`flaggedModules` is empty, then opens the course editor.
 
 **Errors:** `400` for missing/invalid fields or empty material. `404` if the
 course doesn't exist. `500` on parse/write failure.
@@ -337,9 +322,7 @@ such as `TBD` and dates that don't exist are skipped. Returns `[]` when
 no course has been added. `400` if `today` is invalid.
 
 ### `GET /courses/:id`
-The full saved course — `modules` (with `concepts` and `assessmentDates`), for
-screens that need more than the `GET /courses` summary (e.g. the dashboard's
-upcoming-assessment computation).
+The full saved course, with what the course editor needs to save it again.
 
 **Response `200`:**
 ```json
@@ -356,14 +339,71 @@ upcoming-assessment computation).
       "concepts": [{ "id": "a41b…-uuid", "name": "Dynamic arrays", "difficulty": 2 }],
       "assessmentDates": [{ "type": "quiz", "date": "2026-07-10", "description": "" }]
     }
-  ]
+  ],
+  "courseId": "cs-101-abc123",
+  "version": "9f2c…",
+  "dates": [
+    { "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }
+  ],
+  "finishedIds": ["a41b…-uuid"]
 }
 ```
-`confirmedAt` is only present once the course has been confirmed. `mode` is
-`"on-pace"`, `"ahead"` or `null`.
+- `confirmedAt` is only present once the course has been reviewed and saved. `mode` is
+  `"on-pace"`, `"ahead"` or `null`.
+- `version` is a hash of the name, modules, topics, difficulty and dates. Finishing a
+  topic or rebuilding the plan doesn't change it.
+- `dates` lists each assessment once, with the modules it covers. Equal rows (`type`,
+  `date` and `description`) in different modules are grouped; repeats within one module
+  stay separate. The `D…` ids are only valid for this `version`.
+- `finishedIds` are the concepts the student has finished.
 
 **Errors:** `400` if `id` isn't a valid course id (letters, digits, `.`, `_`, `-`
 only; same check as `DELETE /courses/:id`). `404` if the course doesn't exist.
+
+### `PUT /courses/:id/outline`
+Saves the whole course from the editor and updates the plan, in one transaction. Nothing
+disappears unless the request lists it as removed.
+
+**Request body** (up to 1 MB):
+```json
+{
+  "version": "9f2c…", "today": "2026-07-06", "name": "CS 101",
+  "modules": [
+    { "id": "6f0c…-uuid", "name": "Arrays", "concepts": [
+      { "id": "a41b…-uuid", "name": "Dynamic arrays", "difficulty": 2 },
+      { "key": "new-1", "name": "Searching", "difficulty": 3 }] },
+    { "key": "new-2", "name": "Graphs", "concepts": [] }
+  ],
+  "dates": [
+    { "id": "D1", "type": "quiz", "date": "2026-07-12", "description": "", "modules": ["6f0c…-uuid", "new-2"] }
+  ],
+  "removedConcepts": [{ "id": "b52d…-uuid", "finished": false }],
+  "removedDates": []
+}
+```
+- Each module, concept and date has either its stored `id` or, when new, a `key` that is
+  unique in the request. `dates[].modules` uses those ids and keys.
+- Concepts matched by `id` keep their progress when renamed, reordered or moved.
+- Every stored concept must be in `modules` or `removedConcepts`, and every stored date in
+  `dates` or `removedDates`. `finished` says whether the student saw the concept as finished.
+- A date needs at least one module. It is `null`, a real `YYYY-MM-DD` date, or the text
+  already stored for that date, such as `TBD`.
+- The first save sets `confirmedAt`.
+
+**Response `200`:**
+```json
+{ "course": { }, "plan": "updated", "warnings": { "assessments": [], "fix": null } }
+```
+`course` is the same as from `GET /courses/:id`. `plan` is `updated`, `unchanged` (nothing
+that affects the plan changed) or `needs_setup` (saved, but there are no study days yet).
+`warnings` is the same as from `GET /schedule/warnings`.
+
+**Errors:** nothing is saved for any of these.
+- `400`: the course id or `today` is invalid, or a rule above is broken.
+- `404`: the course doesn't exist.
+- `409`: `version` is out of date, or a concept sent as `finished: false` has been finished
+  since. Load the course again.
+- `413`: the body is over 1 MB.
 
 ### `DELETE /courses/:id?today=`
 Deletes a course and keeps everything else consistent. One transaction:
