@@ -103,6 +103,11 @@ describe('dates an old import stored although they do not exist', () => {
 });
 
 describe('parseBackup refusals', () => {
+  it('calls them topics, like the screens do', () => {
+    expect(errorAfter((f) => { delete f.courses[0].modules[0].concepts; })).toContain('has no list of topics');
+    expect(errorAfter((f) => { delete firstConcepts(f)[0].name; })).toContain('a topic has no name');
+  });
+
   it.each([[undefined], [null], [[]], [{}], ['text'], [{ app: 'other', formatVersion: 1 }]])(
     'says %j is not a StudyOS export',
     (file) => {
