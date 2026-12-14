@@ -4,6 +4,7 @@ const { generateText } = require('../services/providers');
 const { ProviderError } = require('../services/providers/errors');
 const {
   parseSyllabus,
+  parseAdditionalFile,
   chatSetup,
   chatReschedule,
 } = require('../services/ai');
@@ -15,6 +16,53 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+describe('parseAdditionalFile', () => {
+  const OUTLINE = 'M1 Recursion\n  T1 Base cases';
+  const answer = (fields) =>
+    JSON.stringify({ topics: [{ match: null, module: 'M1', name: 'Memoization', difficulty: 4 }], ...fields });
+  const promptOf = (call) => generateText.mock.calls[call][0].messages[0].content;
+
+  it('sends the outline and the material, and returns the answer', async () => {
+    generateText.mockResolvedValueOnce(answer({ newModules: [], dates: [] }));
+
+    const result = await parseAdditionalFile(OUTLINE, 'Week 5 slides');
+
+    expect(result.topics).toEqual([{ match: null, module: 'M1', name: 'Memoization', difficulty: 4 }]);
+    expect(promptOf(0)).toContain(OUTLINE);
+    expect(promptOf(0)).toContain('Week 5 slides');
+  });
+
+  it('accepts missing lists and corrects the difficulty', async () => {
+    generateText.mockResolvedValueOnce(
+      JSON.stringify({ topics: [{ name: 'A', difficulty: 9 }, { name: 'B' }, { name: 'C', difficulty: '2' }] })
+    );
+    const result = await parseAdditionalFile(OUTLINE, 'x');
+    expect(result.topics.map((t) => t.difficulty)).toEqual([5, 3, 2]);
+    expect(result).toMatchObject({ newModules: [], dates: [] });
+  });
+
+  it.each([
+    ['text', 'Here are the topics'],
+    ['no topics', '{"dates":[]}'],
+    ['a topic without a name', '{"topics":[{"match":"T1"}]}'],
+    ['a topic that is null', '{"topics":[null]}'],
+  ])('asks once more after %s, with the outline and the material', async (_what, bad) => {
+    generateText.mockResolvedValueOnce(bad).mockResolvedValueOnce(answer());
+
+    expect((await parseAdditionalFile(OUTLINE, 'Week 5 slides')).topics).toHaveLength(1);
+
+    expect(generateText).toHaveBeenCalledTimes(2);
+    expect(promptOf(1)).toContain(OUTLINE);
+    expect(promptOf(1)).toContain('Week 5 slides');
+  });
+
+  it('does not ask again after a provider error', async () => {
+    generateText.mockRejectedValueOnce(new ProviderError('Bad key.', 400));
+    await expect(parseAdditionalFile(OUTLINE, 'x')).rejects.toThrow('Bad key.');
+    expect(generateText).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('chatSetup', () => {
