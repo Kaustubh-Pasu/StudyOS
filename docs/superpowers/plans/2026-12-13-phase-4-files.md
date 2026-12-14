@@ -106,7 +106,7 @@ Names may be blank and `modules` of a date may be empty, because a draft can be 
 - `matched` lists the file's topics that the course already has: `name` is the file's name for it, `concept` the draft key it was matched to. Each topic from the file appears once. Two differently named ones can share a `concept`. It is for information only.
 - `module`, `modules`, `alsoIn` and `sameDayAs` hold keys from the request, or `add-…` keys from this answer. `alsoIn` is another module that has a topic with that name.
 - `sameDayAs` is an existing date of the same type on the same day with a different description.
-- `fill.modules` is a subset of that date's modules, and empty when the model didn't say. `new.modules` can be empty too. Several `fill`s can name one `key`; their modules never overlap.
+- `fill.modules` is a subset of that date's modules. When the date covers exactly one module in the request, it is always that one, so it is empty only when there is a real choice and the model didn't say. `new.modules` can be empty too. Several `fill`s can name one `key`; their modules never overlap.
 
 ### Errors for both upload routes
 
