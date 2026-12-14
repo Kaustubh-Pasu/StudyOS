@@ -220,9 +220,9 @@ Nothing is stored until the student presses Save.
 | New module | Added at the end, with its topics. Joins the dates that cover every module. Not suggested if it has no new topics |
 | Same name in the matched module | Treated as the same topic |
 | Same name in another module | Suggested but unticked. "Review" can be a different topic in each |
-| Same assessment and date | Ignored |
+| Same assessment and date | Ignored. Listed as matched if the file names it differently |
 | Same assessment, different date | Both are shown. Yours is selected |
-| Assessment without a real date | The file's date is suggested and ticked, after asking which modules it covers. Several dates can fill one undated group if their modules don't overlap; the rest are new |
+| Assessment without a real date | The file's date is suggested and ticked, after asking which modules it covers. Not ticked if the file gives another type. Several dates can fill one undated group if their modules don't overlap; the rest are new |
 | Same type and day, different description | Suggested but unticked. Two assignments can be due on one day |
 | New assessment | Added, linked to the modules the AI matched. With no match, the student chooses |
 | Finished work | Never changed. The course percentage falls, because there is more to do |
@@ -480,10 +480,11 @@ POST /courses/:id/files/preview      multipart/form-data
   "concepts": [{ "module": "m-uuid", "name": "Memoization", "difficulty": 4, "alsoIn": null }],
   "modules":  [{ "key": "add-1", "name": "Graphs" }],
   "dates": [
-    { "kind": "conflict", "key": "D1", "date": "2027-02-17" },
-    { "kind": "fill", "key": "D3", "date": "2027-05-08", "modules": ["m-uuid"] },
+    { "kind": "conflict", "key": "D1", "date": "2027-02-17", "type": "midterm", "description": "Midterm exam", "typeDiffers": false },
+    { "kind": "fill", "key": "D3", "date": "2027-05-08", "modules": ["m-uuid"], "type": "final", "description": "", "typeDiffers": false },
     { "kind": "new", "type": "quiz", "date": null, "description": "Quiz 4", "modules": ["add-1"], "sameDayAs": null }
   ],
+  "matchedDates": [{ "key": "D2", "type": "quiz", "date": null, "description": "Quiz 4" }],
   "unreadableImages": []
 }
 ```
@@ -493,6 +494,10 @@ with its own. `matched` pairs the file's name for a topic with the draft key it 
 lists each topic from the file once. `alsoIn` is the key of another module that has a topic with that name, and
 `sameDayAs` the key of a date of the same type on the same day. `unreadableImages` comes with the
 images PR.
+
+A `conflict` or `fill` carries the file's own type and description. `typeDiffers` is true when both
+types are known and differ; such a `fill` starts unticked. `matchedDates` lists the dates that were
+matched without a suggestion but are named differently in the file, so a wrong match can be noticed.
 
 `newFiles` is optional. The version hash doesn't cover files, so adding only a file name doesn't
 change the version.
@@ -668,5 +673,6 @@ Checked against the merged editor and a scratch copy. Each is also made in its s
 | Rules for several dates in one undated group, and for two assessments on one day | The design didn't cover them |
 | `alsoIn` is a key; `sameDayAs` is new | The screen shows the module's number |
 | `matched` replaces `matchedCount`, and the review can list it | A count gives no way to notice a wrong match |
+| Suggested dates carry the file's type and description, and `matchedDates` lists the rest | A quiz wrongly matched to the final was saved as the final, or disappeared (found in review) |
 | `flaggedModules` is removed | Only the removed screen used it |
 | Hosted providers also receive the course's topic names and dates | Matching needs them. Settings and the README will say so |
