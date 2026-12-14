@@ -85,6 +85,7 @@ describe('importing existing JSON data', () => {
       confirmedAt: '2026-01-05T10:05:00.000Z',
       mode: 'ahead',
     });
+    expect(course.files).toEqual([]);
     expect(course.modules[0].concepts.map((c) => c.name)).toEqual(['Membranes', 'Organelles']);
     expect(course.modules[0].assessmentDates).toHaveLength(1);
     expect(getPreferences()).toEqual({
@@ -191,6 +192,18 @@ describe('importing existing JSON data', () => {
     fs.writeFileSync(bad, JSON.stringify(oldCourse({ id: 'chem-1', name: 'Chemistry' })));
     expect(listCourses().map((c) => c.id)).toEqual(['bio-1', 'chem-1']);
     expect(getPreferences()).toMatchObject({ availableDays: ['Monday'], dailyHours: 1 });
+  });
+
+  test.each(['preferences.json', 'schedule.json'])('leaves no tables behind when %s is bad', (name) => {
+    writeJson('courses/bio-1.json', oldCourse());
+    writeJson(name, '{ not json');
+
+    expect(() => getDb()).toThrow(name);
+
+    const probe = new DatabaseSync(databasePath());
+    expect(probe.prepare('PRAGMA user_version').get().user_version).toBe(0);
+    expect(probe.prepare('SELECT COUNT(*) AS n FROM sqlite_master').get().n).toBe(0);
+    probe.close();
   });
 
   test('rolls back everything when a later file is bad, then imports it all once fixed', () => {

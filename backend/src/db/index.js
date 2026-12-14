@@ -25,6 +25,11 @@ const MIGRATIONS = [
   CREATE TABLE completions (concept_id TEXT PRIMARY KEY REFERENCES concepts(id) ON DELETE CASCADE,
     planned_on TEXT NOT NULL, position INTEGER NOT NULL, finished_on TEXT NOT NULL) STRICT;
   `,
+  `
+  CREATE TABLE course_files (id INTEGER PRIMARY KEY,
+    course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL, name TEXT NOT NULL, added_at TEXT NOT NULL) STRICT;
+  `,
 ];
 
 let db = null;
@@ -77,15 +82,17 @@ function applyMigrations(connection) {
         `this version supports up to ${MIGRATIONS.length}). Update StudyOS to open it.`
     );
   }
-  for (let version = current + 1; version <= MIGRATIONS.length; version++) {
-    transaction(() => {
-      connection.exec(MIGRATIONS[version - 1]);
-      connection.exec(`PRAGMA user_version = ${version}`);
-      // A new database starts from the JSON files older versions kept. Loaded
-      // here because the import itself uses this module's getDb().
-      if (version === 1) require('./importJson').importJson();
-    });
-  }
+  if (current === MIGRATIONS.length) return;
+
+  // One transaction, so a failed upgrade leaves the database as it was.
+  transaction(() => {
+    for (const sql of MIGRATIONS.slice(current)) connection.exec(sql);
+    connection.exec(`PRAGMA user_version = ${MIGRATIONS.length}`);
+    // A new database starts from the JSON files older versions kept. This comes after
+    // every migration, because the import uses the current code and so the current
+    // schema. Loaded here because it uses this module's getDb().
+    if (current === 0) require('./importJson').importJson();
+  });
 }
 
 module.exports = { getDb, closeDb, transaction };
