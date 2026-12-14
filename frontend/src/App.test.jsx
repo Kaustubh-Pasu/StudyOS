@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import App from './App';
 import { API_BASE } from './lib/api';
 
@@ -462,5 +462,66 @@ describe('editing a course', () => {
     answerSchedule({ ok: true, json: async () => ({}) });
     await new Promise((resolve) => setTimeout(resolve));
     screen.getByRole('heading', { name: 'Courses' });
+  });
+
+  const SUGGESTIONS = {
+    fileNames: ['week5.pdf'],
+    matched: [],
+    modules: [],
+    concepts: [{ module: 'm1', name: 'Memoization', difficulty: 4, alsoIn: null }],
+    dates: [],
+  };
+
+  function startReading(fetchMock) {
+    const answerRead = holdNextAnswer(fetchMock);
+    click('Add files');
+    const file = new File(['%PDF'], 'week5.pdf');
+    fireEvent.change(screen.getByLabelText('PDF file'), { target: { files: [file] } });
+    click('Read');
+    return answerRead;
+  }
+
+  it('asks before leaving stops a read, and a late answer does not reach a reopened editor', async () => {
+    const fetchMock = await openEditor();
+    const answerRead = startReading(fetchMock);
+    click('Courses');
+    screen.getByText(PANEL);
+    click('Discard changes');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit CS 1' }));
+    await screen.findByRole('heading', { name: 'Edit course' });
+    rename('CS 2');
+    await act(() => answerRead(SUGGESTIONS));
+    expect(screen.queryByText('From week5.pdf')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add a file' })).toBeNull();
+    expect(nameField().value).toBe('CS 2');
+    expect(nameField().matches(':disabled')).toBe(false);
+  });
+
+  it('keeps reading, and keeps focus on the question, while the student decides', async () => {
+    const fetchMock = await openEditor();
+    const answerRead = startReading(fetchMock);
+    click('Courses');
+    const question = screen.getByRole('heading', { name: PANEL });
+    await act(() => answerRead(SUGGESTIONS));
+    screen.getByRole('heading', { name: 'From week5.pdf' });
+    expect(document.activeElement).toBe(question);
+    click('Keep editing');
+    click('Add to draft');
+    screen.getByDisplayValue('Memoization');
+  });
+
+  it('a read that fails while the student decides does not move focus either', async () => {
+    const fetchMock = await openEditor();
+    let fail;
+    fetchMock.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+    click('Add files');
+    click('Paste text');
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Week 5' } });
+    click('Read');
+    click('Courses');
+    const question = screen.getByRole('heading', { name: PANEL });
+    await act(async () => { fail(new TypeError('Failed to fetch')); });
+    await screen.findByText(/^Can't reach StudyOS/);
+    expect(document.activeElement).toBe(question);
   });
 });

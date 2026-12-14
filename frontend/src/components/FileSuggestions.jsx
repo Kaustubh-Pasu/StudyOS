@@ -1,0 +1,296 @@
+import { useId, useState } from 'react';
+import { dateWithYear } from '../lib/dashboard';
+import { pluralize } from '../lib/format';
+import { coveredModules, dateName } from '../lib/outline';
+import {
+  choiceProblems,
+  chosenCount,
+  dateModules,
+  initialChoices,
+  isConceptUsed,
+  moduleOptions,
+} from '../lib/suggestions';
+import { ModuleChoices } from './EditorDates';
+
+export const SUGGESTIONS_TITLE_ID = 'file-suggestions-title';
+
+const replaceAt = (list, index, value) => list.map((item, i) => (i === index ? value : item));
+
+// "an exam", "a quiz"
+const withArticle = (noun) => `${/^[aeiou]/i.test(noun) ? 'an' : 'a'} ${noun}`;
+
+// "Module 2" for a module of the draft, "New module Graphs" for a suggested one.
+function moduleLabel(draft, suggestions, key) {
+  const number = draft.modules.filter((m) => !m.removed).findIndex((m) => m.key === key) + 1;
+  if (number > 0) return `Module ${number}`;
+  return `New module ${suggestions.modules.find((m) => m.key === key)?.name ?? ''}`;
+}
+
+function ShowButton({ what, shown, onChange }) {
+  return (
+    <button
+      type="button"
+      className="btn-secondary btn-secondary--small"
+      aria-expanded={shown}
+      aria-label={`${shown ? 'Hide' : 'Show'} ${what}`}
+      onClick={() => onChange(!shown)}
+    >
+      {shown ? 'Hide' : 'Show'}
+    </button>
+  );
+}
+
+function CheckBox({ checked, partly = false, onChange, children }) {
+  return (
+    <label className="choice">
+      <input
+        type="checkbox"
+        checked={checked}
+        ref={(input) => { if (input) input.indeterminate = partly; }}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{children}</span>
+    </label>
+  );
+}
+
+// The file's topics that the course already has, for information only.
+function MatchedTopics({ matched, draft }) {
+  const [shown, setShown] = useState(false);
+  if (matched.length === 0) return null;
+  const concepts = draft.modules.flatMap((m) => m.concepts);
+  const nameOf = (key) => concepts.find((c) => c.key === key)?.name.trim() || 'a topic without a name';
+  const one = matched.length === 1;
+  return (
+    <div>
+      <div className="suggestion-row">
+        <p>
+          {pluralize(matched.length, 'topic')} {one ? 'is' : 'are'} already in your course. Nothing
+          changes for {one ? 'it' : 'them'}.
+        </p>
+        <ShowButton what="matched topics" shown={shown} onChange={setShown} />
+      </div>
+      {shown && (
+        <ul className="suggestion-list">
+          {matched.map(({ name, concept }, i) => (
+            <li key={i}>{`"${name}" → ${nameOf(concept)}`}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// `topics` are { index, name, module, difficulty } of those that are surely new.
+function NewTopics({ topics, choices, labelOf, onChange }) {
+  const [shown, setShown] = useState(false);
+  if (topics.length === 0) return null;
+  const isTicked = ({ index }) => choices.concepts[index];
+  const tick = (indexes, value) =>
+    onChange({ ...choices, concepts: choices.concepts.map((c, i) => (indexes.includes(i) ? value : c)) });
+  const all = topics.every(isTicked);
+  return (
+    <div>
+      <div className="suggestion-row">
+        <CheckBox
+          checked={all}
+          partly={!all && topics.some(isTicked)}
+          onChange={(value) => tick(topics.map((t) => t.index), value)}
+        >
+          {pluralize(topics.length, 'new topic')}
+        </CheckBox>
+        <ShowButton what="new topics" shown={shown} onChange={setShown} />
+      </div>
+      {shown && (
+        <ul className="suggestion-list">
+          {topics.map((topic) => (
+            <li key={topic.index}>
+              <CheckBox checked={isTicked(topic)} onChange={(value) => tick([topic.index], value)}>
+                {topic.name}
+                <span className="choice__note">{labelOf(topic.module)}, difficulty {topic.difficulty}</span>
+              </CheckBox>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ConflictChoice({ date, current, choice, today, onChange }) {
+  const name = useId();
+  const radio = (use, label) => (
+    <label className="choice">
+      <input type="radio" name={name} checked={choice.use === use} onChange={() => onChange({ ...choice, use })} />
+      {label}
+    </label>
+  );
+  return (
+    <>
+      {radio(false, `Keep ${dateWithYear(current.date, today)}`)}
+      {radio(true, `Use ${dateWithYear(date.date, today)} from this file`)}
+    </>
+  );
+}
+
+// What adding a date means, such as "New quiz on Mar 1".
+function dateQuestion(date, draft, today) {
+  if (date.kind === 'fill') {
+    return `Set the date to ${dateWithYear(date.date, today)} (you have no date yet)`;
+  }
+  const sameDay = draft.dates.find((d) => d.key === date.sameDayAs);
+  if (sameDay) {
+    const description = sameDay.description?.trim();
+    const day = dateWithYear(sameDay.date, today);
+    const existing = withArticle(sameDay.type?.trim() || 'assessment');
+    return `You already have ${existing} on ${day}${description ? `: ${description}` : ''}. Add this one too?`;
+  }
+  const when = date.date ? `on ${dateWithYear(date.date, today)}` : 'without a date';
+  return `New ${date.type?.trim() || 'assessment'} ${when}`;
+}
+
+// A suggested date, with the modules it is for when there is a choice.
+function DateChoice({ index, suggestions, draft, choices, today, onChange }) {
+  const date = suggestions.dates[index];
+  const choice = choices.dates[index];
+  const current = draft.dates.find((d) => d.key === date.key); // unless the date is new
+  const name = dateName(current ?? date, 'A date without a name');
+
+  function fields() {
+    if (date.kind === 'conflict') {
+      return <ConflictChoice date={date} current={current} choice={choice} today={today} onChange={onChange} />;
+    }
+    const keptKeys = draft.modules.filter((m) => !m.removed).map((m) => m.key);
+    const options = moduleOptions(draft, suggestions, choices, index).map((m) => ({
+      ...m,
+      number: keptKeys.indexOf(m.key) + 1 || null, // a module from this file has none yet
+    }));
+    const asksModules = choice.use
+      && (date.kind === 'new' || coveredModules(draft, current).length > 1);
+    const toggle = (key) => onChange({
+      ...choice,
+      modules: choice.modules.includes(key)
+        ? choice.modules.filter((k) => k !== key)
+        : [...choice.modules, key],
+    });
+    const chooseAll = () =>
+      onChange({ ...choice, modules: options.filter((m) => !m.disabled).map((m) => m.key) });
+    return (
+      <>
+        <CheckBox checked={choice.use} onChange={(use) => onChange({ ...choice, use })}>
+          {dateQuestion(date, draft, today)}
+        </CheckBox>
+        {asksModules && (
+          <div className="suggestion-modules">
+            <ModuleChoices
+              modules={options}
+              checkedKeys={dateModules(suggestions, choices, index)}
+              onToggle={toggle}
+            />
+            {options.length > 1 && (
+              <button
+                type="button"
+                className="btn-secondary btn-secondary--small"
+                aria-label={`Choose all modules for ${name}`}
+                onClick={chooseAll}
+              >
+                Choose all
+              </button>
+            )}
+          </div>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <fieldset className="module-fieldset">
+      <legend>{name}</legend>
+      {fields()}
+    </fieldset>
+  );
+}
+
+// What one file would add to the draft it was read with. The student picks what to use;
+// `onAdd(choices)` gets the choices of lib/suggestions.js.
+export default function FileSuggestions({ suggestions, draft, today, onAdd, onDiscard }) {
+  const [choices, setChoices] = useState(() => initialChoices(suggestions));
+  const { fileNames, matched, modules, concepts, dates } = suggestions;
+  const fileName = fileNames.join(', ');
+  const labelOf = (key) => moduleLabel(draft, suggestions, key);
+  const nothingNew = modules.length + concepts.length + dates.length === 0;
+  const problems = choiceProblems(draft, suggestions, choices);
+
+  // A topic whose suggested module is unticked has nowhere to go.
+  const allTicked = { ...choices, concepts: concepts.map(() => true) };
+  const topics = concepts
+    .map((concept, index) => ({ ...concept, index }))
+    .filter(({ index }) => isConceptUsed(suggestions, allTicked, index));
+  const repeated = topics.filter((t) => t.alsoIn !== null);
+
+  return (
+    <section className="data-panel" aria-labelledby={SUGGESTIONS_TITLE_ID}>
+      <h2 id={SUGGESTIONS_TITLE_ID} className="data-panel__title" tabIndex={-1}>
+        From {fileName}
+      </h2>
+      {nothingNew && <p>Nothing new was found in {fileName}.</p>}
+      <MatchedTopics matched={matched} draft={draft} />
+
+      {modules.map(({ key, name }, i) => (
+        <CheckBox
+          key={key}
+          checked={choices.modules[i]}
+          onChange={(value) => setChoices((c) => ({ ...c, modules: replaceAt(c.modules, i, value) }))}
+        >
+          New module: {name}
+        </CheckBox>
+      ))}
+      <NewTopics
+        topics={topics.filter((t) => t.alsoIn === null)}
+        choices={choices}
+        labelOf={labelOf}
+        onChange={setChoices}
+      />
+      {repeated.map(({ index, name, module, difficulty, alsoIn }) => (
+        <CheckBox
+          key={index}
+          checked={choices.concepts[index]}
+          onChange={(value) => setChoices((c) => ({ ...c, concepts: replaceAt(c.concepts, index, value) }))}
+        >
+          &quot;{name}&quot; is also in {labelOf(alsoIn)}. Add it here too?
+          <span className="choice__note">{labelOf(module)}, difficulty {difficulty}</span>
+        </CheckBox>
+      ))}
+      {dates.map((_, i) => (
+        <DateChoice
+          key={i}
+          index={i}
+          suggestions={suggestions}
+          draft={draft}
+          choices={choices}
+          today={today}
+          onChange={(value) => setChoices((c) => ({ ...c, dates: replaceAt(c.dates, i, value) }))}
+        />
+      ))}
+
+      <div className="editor-blockers" role="status">
+        {problems.map((text, i) => <p key={i}>{text}</p>)}
+      </div>
+      <div className="data-panel__actions">
+        <button type="button" className="btn-secondary" onClick={onDiscard}>
+          {nothingNew ? 'Close' : 'Discard'}
+        </button>
+        {!nothingNew && (
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={problems.length > 0 || chosenCount(suggestions, choices) === 0}
+            onClick={() => onAdd(choices)}
+          >
+            Add to draft
+          </button>
+        )}
+      </div>
+    </section>
+  );
+}

@@ -78,6 +78,7 @@ function Topic({ concept, edit, ...fields }) {
       ) : (
         <TopicFields concept={concept} name={name} edit={edit} {...fields} />
       )}
+      {concept.source && <span className="topic__source">from {concept.source}</span>}
       <RemoveButton
         name={concept.name.trim() ? `topic ${name}` : name}
         removed={concept.removed}
