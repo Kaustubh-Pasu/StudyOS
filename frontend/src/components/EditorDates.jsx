@@ -226,6 +226,7 @@ export default function EditorDates({
             <RemoveButton
               name={dateName(date)}
               removed={date.removed}
+              compact
               onChange={(removed) => edit((d) => updateDate(d, date.key, { removed }))}
             />
           </li>

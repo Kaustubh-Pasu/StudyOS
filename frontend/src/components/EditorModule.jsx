@@ -81,6 +81,7 @@ function Topic({ concept, edit, ...fields }) {
       <RemoveButton
         name={concept.name.trim() ? `topic ${name}` : name}
         removed={concept.removed}
+        compact
         onChange={(removed) => edit((d) => updateConcept(d, concept.key, { removed }))}
       />
     </li>

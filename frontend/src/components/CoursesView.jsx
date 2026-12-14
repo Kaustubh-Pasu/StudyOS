@@ -159,22 +159,24 @@ export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit 
                     aria-hidden="true"
                   />
                   <span className="course-card-name">{course.name}</span>
-                  <button
-                    className="btn-secondary btn-secondary--small"
-                    onClick={() => handleEdit(course)}
-                    disabled={openingId !== null || deletingId === course.id}
-                    aria-label={`${course.confirmedAt ? 'Edit' : 'Finish review of'} ${course.name}`}
-                  >
-                    {course.confirmedAt ? 'Edit' : 'Finish review'}
-                  </button>
-                  <button
-                    className="btn-delete"
-                    onClick={() => handleDelete(course)}
-                    disabled={deletingId === course.id}
-                    aria-label={`Delete ${course.name}`}
-                  >
-                    {deletingId === course.id ? 'Deleting…' : 'Delete'}
-                  </button>
+                  <div className="course-card-actions">
+                    <button
+                      className="btn-secondary btn-secondary--small"
+                      onClick={() => handleEdit(course)}
+                      disabled={openingId !== null || deletingId === course.id}
+                      aria-label={`${course.confirmedAt ? 'Edit' : 'Finish review of'} ${course.name}`}
+                    >
+                      {course.confirmedAt ? 'Edit' : 'Finish review'}
+                    </button>
+                    <button
+                      className="btn-delete"
+                      onClick={() => handleDelete(course)}
+                      disabled={deletingId === course.id}
+                      aria-label={`Delete ${course.name}`}
+                    >
+                      {deletingId === course.id ? 'Deleting…' : 'Delete'}
+                    </button>
+                  </div>
                 </div>
 
                 <span className="course-card-meta">

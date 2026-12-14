@@ -9,7 +9,7 @@ function focusAfterMove(id, direction) {
 // `onMove(step, focusIds)` gets -1 or 1.
 export function MoveButtons({ id, name, isFirst, isLast, onMove }) {
   return (
-    <>
+    <div className="move-buttons">
       <button
         type="button"
         id={`${id}-up`}
@@ -30,20 +30,22 @@ export function MoveButtons({ id, name, isFirst, isLast, onMove }) {
       >
         ↓
       </button>
-    </>
+    </div>
   );
 }
 
-// One button for both, so it keeps keyboard focus when it changes to Undo.
-export function RemoveButton({ name, removed, onChange }) {
+// One button for both, so it keeps keyboard focus when it changes to Undo. `compact`
+// shows × in place of the word.
+export function RemoveButton({ name, removed, compact = false, onChange }) {
+  const removeLabel = compact ? '×' : 'Remove';
   return (
     <button
       type="button"
-      className="btn-delete"
+      className={`btn-delete${compact ? ' btn-delete--compact' : ''}`}
       aria-label={removed ? `Undo removing ${name}` : `Remove ${name}`}
       onClick={() => onChange(!removed)}
     >
-      {removed ? 'Undo' : 'Remove'}
+      {removed ? 'Undo' : removeLabel}
     </button>
   );
 }
