@@ -55,14 +55,16 @@ function createCourse({ id, name, mode, createdAt, confirmedAt, modules }) {
   return getCourse(id);
 }
 
-// Returns null when the course does not exist.
-function updateModules(id, modules, { confirmedAt } = {}) {
+// Also sets the name and confirmedAt when they are given. Returns null when the
+// course does not exist.
+function updateModules(id, modules, { confirmedAt, name } = {}) {
   return transaction(() => {
     const db = getDb();
     if (!db.prepare('SELECT 1 FROM courses WHERE id = ?').get(id)) return null;
     if (confirmedAt !== undefined) {
       db.prepare('UPDATE courses SET confirmed_at = ? WHERE id = ?').run(confirmedAt, id);
     }
+    if (name !== undefined) db.prepare('UPDATE courses SET name = ? WHERE id = ?').run(name, id);
     syncModules(id, modules);
     return getCourse(id);
   });
