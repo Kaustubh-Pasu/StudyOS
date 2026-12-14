@@ -89,7 +89,7 @@ Names may be blank and `modules` of a date may be empty, because a draft can be 
 ```json
 {
   "fileNames": ["week5-slides.pdf"],
-  "matchedCount": 9,
+  "matched": [{ "name": "Big-O", "concept": "c4" }],
   "modules": [{ "key": "add-1", "name": "Graphs" }],
   "concepts": [
     { "module": "m1", "name": "Memoization", "difficulty": 4, "alsoIn": null },
@@ -103,6 +103,7 @@ Names may be blank and `modules` of a date may be empty, because a draft can be 
 }
 ```
 
+- `matched` lists the file's topics that the course already has: `name` is the file's name for it, `concept` the draft key it was matched to. Each topic from the file appears once. Two differently named ones can share a `concept`. It is for information only.
 - `module`, `modules`, `alsoIn` and `sameDayAs` hold keys from the request, or `add-…` keys from this answer. `alsoIn` is another module that has a topic with that name.
 - `sameDayAs` is an existing date of the same type on the same day with a different description.
 - `fill.modules` is a subset of that date's modules, and empty when the model didn't say. `new.modules` can be empty too. Several `fill`s can name one `key`; their modules never overlap.
@@ -227,7 +228,7 @@ multer gives file names as latin1: use `Buffer.from(name, 'latin1').toString('ut
 **Interfaces — produces:**
 - `parsePreviewOutline(json) → outline`: checks the contract's shape, with unique keys and dates naming only listed modules. Throws `RequestError('Could not read this request.')`.
 - `describeOutline(outline) → string`: one line per item, labelled `M1…`, `T1…` (counted across modules) and `D1…` **by position in this outline**. An empty module says `(no topics yet)`; a blank name says `(no name)`.
-- `buildSuggestions(outline, answer) → { matchedCount, modules, concepts, dates }`
+- `buildSuggestions(outline, answer) → { matched, modules, concepts, dates }`
 - `parseAdditionalFile(outlineText, documentText) → Promise<answer>` in `ai.js`, with one stricter retry that carries the outline and the document again.
 
 The answer asked of the model:
@@ -246,9 +247,9 @@ Names are compared after trimming, joining repeated spaces and lower-casing. Bla
 
 | Topic from the model | Result |
 |---|---|
-| `match` is a known `T`, or its module has that name | Counted once in `matchedCount`, nothing suggested |
+| `match` is a known `T`, or its module has that name | Listed in `matched` with that topic's key, nothing suggested. A known `match` wins over a name |
 | `match` is unknown | Treated as `null` |
-| Repeated in the answer, same module | Once |
+| Repeated in the answer: same name in the same module, or same name matched to the same topic | Once |
 | Another existing module has that name | Suggested with `alsoIn` |
 | `module` isn't a label but is a module's name | That module |
 | `module` can't be found | Goes to a new module `Other topics`, shared by all such topics |
@@ -277,6 +278,11 @@ test('labels follow positions, not draft keys', () => {
   expect(buildSuggestions(outline, answer).dates).toEqual([{ kind: 'conflict', key: 'D3', date: '2027-02-17' }]);
 });
 test('three dates for one undated group fill separate modules, and the overlapping one is new')
+test('matched pairs the file\'s name with the draft key', () => {
+  // the model matches "Big-O" to T4, whose key is 'c4' and name 'Asymptotic analysis'
+  expect(buildSuggestions(outline, answer).matched).toEqual([{ name: 'Big-O', concept: 'c4' }]);
+});
+test('two names matched to one topic are both listed; the same name twice is listed once')
 test('an answer with nothing in it gives empty lists')
 test('new-… modules of the draft receive topics')
 test('the input outline is not changed')
@@ -381,14 +387,14 @@ test('toPreviewOutline leaves out removed modules, topics and dates, and keeps b
 **Adding.** Use `setDraft((d) => applySuggestions(d, …))`. Clear `pendingDates` for each date the student chose to fill or change, or the old typed day would still show over it.
 
 **Copy in the review:**
-- `9 topics are already in your course. Nothing changes for them.` (hidden at 0)
+- `9 topics are already in your course. Nothing changes for them.` (hidden at 0), with `Show`, which lists each as `"Big-O" → Asymptotic analysis`. The second name comes from the draft. There is nothing to choose here: the student can type in a missed topic after closing the panel
 - `4 new topics` with one checkbox for all and `Show` for each one, with its module and difficulty
 - `"Review" is also in Module 2. Add it here too?`
 - New modules: `New module: Graphs`
 - Conflict, as radio buttons: `Keep Feb 10` (selected) · `Use Feb 17 from this file`
 - Fill: `Set the date to May 8 (you have no date yet)`, then the module checkboxes and `Choose all` when the date covers more than one
 - New date with `sameDayAs`: `You already have a midterm on Feb 10: Covers weeks 1–5. Add this one too?`
-- Nothing to add: `Nothing new was found in week5-slides.pdf.` with only `Close`. Its name isn't added to the course
+- Nothing to add: `Nothing new was found in week5-slides.pdf.` with the list of matched topics and only `Close`. Its name isn't added to the course
 
 `Add to draft` is disabled while there is a choice problem or nothing is chosen. An added topic shows `from week5-slides.pdf` until the save. Dates show their year when it isn't the current one.
 
@@ -406,6 +412,7 @@ test('a second read after stop shows only the second answer')
 test('fields, Save and Load the latest version are disabled while reading and reviewing')
 test('using the file date replaces a half-typed one')
 test('a save after midnight sends the new day')                   // fake timers: read before midnight, save after
+test('Show lists each matched topic with the name it has in the draft')  // also when nothing is new
 test('nothing new offers only Close and leaves the draft clean')
 ```
 
@@ -430,4 +437,4 @@ Also each line of copy above, a date without a module blocking `Add to draft`, a
 
 ## Not in this PR
 
-Everything about images, including `unreadableImages`, photos in messages and the number check. Stopping the provider's own work when a read is stopped: no adapter takes a signal today. Showing which existing topic each matched one was matched to.
+Everything about images, including `unreadableImages`, photos in messages and the number check. Stopping the provider's own work when a read is stopped: no adapter takes a signal today. Correcting a wrong match inside the panel; the student types the topic in instead.

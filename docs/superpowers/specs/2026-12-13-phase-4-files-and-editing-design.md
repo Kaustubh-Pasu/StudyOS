@@ -187,7 +187,8 @@ MODULE 1  [Recursion            ]                       [↑] [↓] [Remove]
 
 ```
 week5-slides.pdf
-  9 topics are already in your course. Nothing changes for them.
+  9 topics are already in your course. Nothing changes for them.   [Show]
+      "Big-O" → Asymptotic analysis
   [x] 4 new topics                                        [Show]
   [ ] "Review" is also in Module 2. Add it here too?
   Midterm:   (•) Keep Feb 10     ( ) Use Feb 17 from this file
@@ -475,7 +476,7 @@ POST /courses/:id/files/preview      multipart/form-data
 ```json
 → 200 {
   "fileNames": ["week5-slides.pdf"],
-  "matchedCount": 9,
+  "matched": [{ "name": "Big-O", "concept": "c4-uuid" }],
   "concepts": [{ "module": "m-uuid", "name": "Memoization", "difficulty": 4, "alsoIn": null }],
   "modules":  [{ "key": "add-1", "name": "Graphs" }],
   "dates": [
@@ -488,7 +489,8 @@ POST /courses/:id/files/preview      multipart/form-data
 ```
 
 `module` is a draft key or an `add-…` key from the same response, which the editor replaces
-with its own. `alsoIn` is the key of another module that has a topic with that name, and
+with its own. `matched` pairs the file's name for a topic with the draft key it was matched to, and
+lists each topic from the file once. `alsoIn` is the key of another module that has a topic with that name, and
 `sameDayAs` the key of a date of the same type on the same day. `unreadableImages` comes with the
 images PR.
 
@@ -644,7 +646,8 @@ DECISIONS and ERRORS. The images PR also adds the converter's licence and source
 ## Known limits
 
 - Matching depends on the model. Missed matches appear as new topics to untick. A wrong match
-  hides a new topic; only the number of matched topics is shown.
+  keeps a new topic out of the suggestions. The review lists what was matched to what, so the
+  student can notice and type the topic in.
 - Stopping a read doesn't stop the provider's work, which may still be charged for.
 - Long textbooks won't fit in a local model, which is limited to about 32,000 tokens
   (`services/providers/ollama.js:7`). The existing "too long" message appears.
@@ -664,5 +667,6 @@ Checked against the merged editor and a scratch copy. Each is also made in its s
 | Suggestions, not only reading, lock the editor and count as unsaved | They refer to the draft that was sent |
 | Rules for several dates in one undated group, and for two assessments on one day | The design didn't cover them |
 | `alsoIn` is a key; `sameDayAs` is new | The screen shows the module's number |
+| `matched` replaces `matchedCount`, and the review can list it | A count gives no way to notice a wrong match |
 | `flaggedModules` is removed | Only the removed screen used it |
 | Hosted providers also receive the course's topic names and dates | Matching needs them. Settings and the README will say so |
