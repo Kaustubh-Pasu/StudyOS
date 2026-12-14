@@ -3,10 +3,13 @@ const { listCourses, getCourse } = require('../db/courses');
 const { removeCourse } = require('../services/planner');
 const { describeCourse, saveOutline } = require('../services/courseEditor');
 const { groupDates } = require('../services/outline');
+const { parsePreviewOutline, describeOutline, buildSuggestions } = require('../services/suggestions');
+const { parseAdditionalFile } = require('../services/ai');
 const { isValidDate } = require('../lib/dates');
 const { resolveToday } = require('../lib/today');
 const { RequestError, sendError } = require('../lib/errors');
 const { isValidCourseId } = require('../lib/paths');
+const { receiveDocument, readDocument } = require('../lib/uploads');
 
 const router = express.Router();
 
@@ -76,6 +79,26 @@ router.put('/:id/outline', express.json({ limit: '1mb' }), (req, res) => {
     res.json(saveOutline(id, req.body, resolveToday(req.body.today)));
   } catch (err) {
     sendError(res, err, 'PUT /courses/:id/outline error', 'Failed to save this course. Nothing was changed.');
+  }
+});
+
+// POST /courses/:id/files/preview — what a document would add to the editor's unsaved
+// draft. Stores nothing: the student chooses, and the next save sends the result.
+router.post('/:id/files/preview', receiveDocument, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!isValidCourseId(id)) {
+      return res.status(400).json({ error: 'Invalid course id.' });
+    }
+    if (!getCourse(id)) {
+      return res.status(404).json({ error: 'Course not found.' });
+    }
+    const outline = parsePreviewOutline(req.body.outline);
+    const { text, fileName } = await readDocument(req);
+    const answer = await parseAdditionalFile(describeOutline(outline), text);
+    res.json({ fileNames: [fileName], ...buildSuggestions(outline, answer) });
+  } catch (err) {
+    sendError(res, err, 'POST /courses/:id/files/preview error', 'Failed to read this file. Nothing was changed.');
   }
 });
 

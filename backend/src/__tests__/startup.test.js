@@ -128,6 +128,19 @@ describe('server startup', () => {
       });
     });
 
+    it.each([
+      ['a file over 20 MB', 'syllabus', () => new Blob([Buffer.alloc(21 * 1024 * 1024)]),
+        'This file is too big. The limit is 20 MB.'],
+      ['an outline over 1 MB', 'outline', () => 'x'.repeat(1100 * 1024),
+        'This course is too big to add files to.'],
+    ])('refuses %s added to a course with a readable error', async (_what, field, content, error) => {
+      const body = new FormData();
+      body.append(field, content());
+      const res = await fetch(`http://127.0.0.1:${port}/courses/big/files/preview`, { method: 'POST', body });
+      expect(res.status).toBe(413);
+      expect(await res.json()).toEqual({ error });
+    });
+
     it('does not let another website delete the data', async () => {
       const res = await send('OPTIONS', '/data', {
         Origin: 'http://evil.example',

@@ -1,10 +1,14 @@
+jest.mock('../services/ai');
+
 const request = require('supertest');
 const express = require('express');
 const coursesRouter = require('../routes/courses');
-const { createCourse, getCourse } = require('../db/courses');
+const { createCourse, getCourse, deleteCourse } = require('../db/courses');
 const { getPreferences, savePreferences } = require('../db/preferences');
 const { getPlan, getSchedule, completeConcept } = require('../db/plan');
 const { rebuildPlan } = require('../services/planner');
+const { parseAdditionalFile } = require('../services/ai');
+const { ProviderError } = require('../services/providers/errors');
 const { getDb } = require('../db');
 const { useTempData } = require('./helpers/tempData');
 
@@ -429,5 +433,164 @@ describe('PUT /courses/:id/outline', () => {
     expect(res.status).toBe(500);
     expect(res.body).toEqual({ error: 'Failed to save this course. Nothing was changed.' });
     jest.restoreAllMocks();
+  });
+});
+
+// ── POST /courses/:id/files/preview ──────────────────────────────────────────
+
+describe('POST /courses/:id/files/preview', () => {
+  const ANSWER = {
+    topics: [
+      { match: 'T2', module: 'M1', name: 'Ordering algorithms', difficulty: 3 },
+      { match: null, module: 'M1', name: 'Hashing', difficulty: 4 },
+      { match: null, module: 'N1', name: 'Breadth-first search', difficulty: 4 },
+    ],
+    newModules: [{ label: 'N1', name: 'Graphs' }],
+    dates: [{ match: 'D1', type: 'exam', date: '2099-12-08', description: 'Midterm', modules: ['M1'] }],
+  };
+
+  beforeEach(() => parseAdditionalFile.mockReset());
+  afterEach(() => jest.restoreAllMocks());
+
+  // What the editor sends for the stored course.
+  function outlineOf(course) {
+    return {
+      modules: course.modules.map(({ id, name, concepts }) => ({
+        key: id, name, concepts: concepts.map((c) => ({ key: c.id, name: c.name })),
+      })),
+      dates: [{ key: 'D1', type: 'exam', date: '2099-12-01', description: 'Midterm', modules: [course.modules[0].id] }],
+    };
+  }
+
+  const preview = (outline, id = 'cs101') =>
+    request(app)
+      .post(`/courses/${id}/files/preview`)
+      .field('outline', JSON.stringify(outline))
+      .field('syllabusText', 'Week 5: hashing');
+
+  const everyTable = () =>
+    getDb()
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+      .all()
+      .map(({ name }) => [name, getDb().prepare(`SELECT * FROM ${name}`).all()]);
+
+  function makePlannedCourse() {
+    const course = createCourse(COURSE_A);
+    setPrefs();
+    rebuildPlan(TODAY);
+    completeConcept(course.modules[0].concepts[0].id, TODAY);
+    return course;
+  }
+
+  it('returns suggestions and stores nothing', async () => {
+    const course = makePlannedCourse();
+    const [arrays] = course.modules;
+    const before = everyTable();
+    parseAdditionalFile.mockResolvedValueOnce(ANSWER);
+
+    const res = await preview(outlineOf(course));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      fileNames: ['Pasted text'],
+      matched: [{ name: 'Ordering algorithms', concept: arrays.concepts[1].id }],
+      modules: [{ key: 'add-1', name: 'Graphs' }],
+      concepts: [
+        { module: arrays.id, name: 'Hashing', difficulty: 4, alsoIn: null },
+        { module: 'add-1', name: 'Breadth-first search', difficulty: 4, alsoIn: null },
+      ],
+      dates: [{ kind: 'conflict', key: 'D1', date: '2099-12-08' }],
+    });
+    expect(everyTable()).toEqual(before);
+    const [outlineText, documentText] = parseAdditionalFile.mock.calls[0];
+    expect(outlineText).toContain('T2 Sorting');
+    expect(documentText).toBe('Week 5: hashing');
+  });
+
+  it('describes the unsaved draft, not the stored course', async () => {
+    const outline = outlineOf(createCourse(COURSE_A));
+    outline.modules.push({ key: 'new-1', name: 'Typed just now', concepts: [] });
+    parseAdditionalFile.mockResolvedValueOnce({
+      topics: [{ match: null, module: 'M3', name: 'Hashing', difficulty: 4 }], newModules: [], dates: [],
+    });
+
+    const res = await preview(outline);
+
+    expect(parseAdditionalFile.mock.calls[0][0]).toContain('M3 Typed just now');
+    expect(res.body.concepts[0].module).toBe('new-1');
+  });
+
+  it('can be saved: the topic gets a day and the file is listed', async () => {
+    const course = makePlannedCourse();
+    parseAdditionalFile.mockResolvedValueOnce(ANSWER);
+    const { body: suggestions } = await preview(outlineOf(course));
+
+    const { body: stored } = await request(app).get('/courses/cs101');
+    const [{ name, difficulty }] = suggestions.concepts;
+    stored.modules[0].concepts.push({ key: 'new-1', name, difficulty });
+    const res = await request(app).put('/courses/cs101/outline').send({
+      version: stored.version,
+      today: TODAY,
+      name: stored.name,
+      modules: stored.modules.map(({ id, name: moduleName, concepts }) => ({ id, name: moduleName, concepts })),
+      dates: stored.dates,
+      removedConcepts: [],
+      removedDates: [],
+      newFiles: suggestions.fileNames,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.course.files.map((file) => file.name)).toEqual(['Pasted text']);
+    const added = res.body.course.modules[0].concepts.find((concept) => concept.name === 'Hashing');
+    expect(getPlan().map((entry) => entry.conceptId)).toContain(added.id);
+    expect(res.body.course.finishedIds).toEqual([course.modules[0].concepts[0].id]);
+  });
+
+  it('does not bring back a course deleted while the AI was answering', async () => {
+    const course = createCourse(COURSE_A);
+    parseAdditionalFile.mockImplementationOnce(async () => {
+      deleteCourse('cs101');
+      return ANSWER;
+    });
+    await preview(outlineOf(course));
+    expect(getCourse('cs101')).toBeNull();
+  });
+
+  it('refuses a problem with the request before asking the AI', async () => {
+    const outline = outlineOf(createCourse(COURSE_A));
+
+    const missing = await preview(outline, 'missing');
+    expect([missing.status, missing.body]).toEqual([404, { error: 'Course not found.' }]);
+
+    const unsafe = await preview(outline, '..%2f..%2fpreferences');
+    expect([unsafe.status, unsafe.body]).toEqual([400, { error: 'Invalid course id.' }]);
+
+    const badOutline = await preview({ modules: 'x' });
+    expect([badOutline.status, badOutline.body]).toEqual([400, { error: 'Could not read this request.' }]);
+
+    const nothing = await request(app)
+      .post('/courses/cs101/files/preview')
+      .field('outline', JSON.stringify(outline));
+    expect([nothing.status, nothing.body]).toEqual([400, { error: 'Choose a PDF or paste some text.' }]);
+
+    const notAForm = await request(app).post('/courses/cs101/files/preview').send({ outline });
+    expect([notAForm.status, notAForm.body]).toEqual([400, { error: 'Could not read this request.' }]);
+
+    expect(parseAdditionalFile).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['passes on a provider error', new ProviderError('Slow down.', 429), 429, 'Slow down.'],
+    ['hides an unexpected one', new Error('secret detail'), 500, 'Failed to read this file. Nothing was changed.'],
+  ])('%s and changes nothing', async (_what, failure, status, error) => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const course = makePlannedCourse();
+    const before = everyTable();
+    parseAdditionalFile.mockRejectedValueOnce(failure);
+
+    const res = await preview(outlineOf(course));
+
+    expect([res.status, res.body]).toEqual([status, { error }]);
+    expect(everyTable()).toEqual(before);
   });
 });
