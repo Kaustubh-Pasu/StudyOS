@@ -262,10 +262,11 @@ A new module with the name of an existing or earlier new one is that module. One
 | Matched, and the same day or no real date | Nothing |
 | Matched, on a different real day | `conflict`. A second different day for the same `key` is `new` |
 | Matched to one without a real date (`null`, "TBD", 2026-02-30) | `fill`, with the model's modules that the date covers. If it covers only one, that one |
-| A later `fill` for the same `key` | Only modules no earlier `fill` took. None left, or an earlier one is empty: `new` |
-| No valid match, but exactly one existing date has the same type and description | As if matched. If both descriptions are blank, only for `midterm` and `final` |
+| A later `fill` for the same `key` | Same day: joined with the earlier one. Another day: only modules no earlier `fill` took. None left, or an earlier one is empty: `new` |
+| No valid match, but exactly one existing date and exactly one unmatched date in the answer have that type and description | As if matched. Weekly dates all called "Homework" are therefore not matched to one of yours. If both descriptions are blank, only for `midterm` and `final` |
 | No match, same type and real day, and the descriptions are equal or one is blank | Nothing |
 | No match, same type and real day, different descriptions | `new` with `sameDayAs` |
+| No type, day or description | Nothing |
 | Otherwise | `new`. Equal new ones are joined, with the modules of both |
 
 Text that isn't a real date becomes `null`. Nothing suggested can remove or rename anything.
