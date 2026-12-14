@@ -44,7 +44,7 @@ The columns are independent: B builds against the contract below with a stubbed 
 
 **Builder A owns:** everything under `backend/`.
 **Builder B owns:** everything under `frontend/`.
-**Task 9 owns:** `README.md`, `brd.md`, `CLAUDE.md`, `docs/` (except `docs/superpowers/`). Nobody edits these earlier.
+**Task 9 owns:** `README.md`, `brd.md`, `docs/` (except `docs/superpowers/`). Nobody edits these earlier.
 
 Both share one folder and one git index, so:
 - stage and commit only your own paths: `git add <paths> && git commit -m "…" -- <paths>`. Never `git add -A`, `git commit -a`, `git stash`, `checkout`, `reset` or `rebase`;
@@ -425,9 +425,9 @@ Also each line of copy above, a date without a module blocking `Add to draft`, a
 
 ### Task 9 (one builder, after Tasks 5 and 8): Docs and checks in the real app
 
-**Files:** Modify `README.md`, `brd.md`, `CLAUDE.md`, `docs/API.md`, `DATABASE.md`, `AI_PROMPTS.md`, `FRONTEND.md`, `DECISIONS.md`, `ERRORS.md`.
+**Files:** Modify `README.md`, `brd.md`, `docs/API.md`, `DATABASE.md`, `AI_PROMPTS.md`, `FRONTEND.md`, `DECISIONS.md`, `ERRORS.md`.
 
-- [ ] Docs. API: the contract and the removed route. DATABASE: the table, one transaction for all pending entries followed by the import, and `files` in exports. AI_PROMPTS: replace section 2. FRONTEND: new components, `lib/` files, and the view flow without `SUPPLEMENT`. DECISIONS: suggestions only, names only, why the format stays at 1. ERRORS: every new message, the scanned-PDF entry, and the "Failed to fetch" note where it no longer applies. README: features, privacy (names and dates in the course are sent too; stopping a read doesn't cancel it at the provider, which may still charge for it), exports, structure. `brd.md` line 36: the editor offers files instead of the chatbot. `CLAUDE.md`: only add `uploads.js` to the `lib/` list.
+- [ ] Docs. API: the contract and the removed route. DATABASE: the table, one transaction for all pending entries followed by the import, and `files` in exports. AI_PROMPTS: replace section 2. FRONTEND: new components, `lib/` files, and the view flow without `SUPPLEMENT`. DECISIONS: suggestions only, names only, why the format stays at 1. ERRORS: every new message, the scanned-PDF entry, and the "Failed to fetch" note where it no longer applies. README: features, privacy (names and dates in the course are sent too; stopping a read doesn't cancel it at the provider, which may still charge for it), exports, structure. `brd.md` line 36: the editor offers files instead of the chatbot. `CLAUDE.md` isn't changed here: adding `uploads.js` to its `lib/` list is left to the user.
 - [ ] `grep -rniE "supplement|flaggedModules" README.md brd.md docs/*.md frontend/src backend/src` finds only `docs/PLAN.md`, if anything.
 - [ ] Run `npm test` in `backend` and in `frontend`, then `npm run build`.
 - [ ] **Upgrade.** Export `15a9cdf` with `git archive` to a scratch folder. With a throwaway `DATA_DIR`, use it to import a hand-made export with a plan, then finish some topics. Copy that folder, start the new code on the copy, and compare Today, Schedule, progress and an export before and after; only `files: []` may differ. Start the old code on the upgraded copy: it must refuse. Import the old export into an empty new app.

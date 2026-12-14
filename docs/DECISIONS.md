@@ -64,6 +64,13 @@ are one transaction. Removed topics and dates must be listed, and a save made fr
 version is refused, so an old tab or a faulty request can't delete finished work. The design
 is in `docs/superpowers/specs/2026-12-13-phase-4-files-and-editing-design.md`.
 
+**A file only suggests changes.**
+A file added to a course is read together with the editor's draft, and the student chooses what
+to add. Nothing is stored until Save. The AI's answer can't express a removal or a rename, and
+`services/suggestions.js`, which is pure, checks every label in it. When the file has another
+date for an assessment, the student's date stays selected. Only the file's name and the time are
+kept.
+
 **The student's hours are kept, and impossible plans are reported.**
 If the work before an assessment won't fit in the daily hours, the plan doesn't
 quietly exceed them. `GET /schedule/warnings` names the assessments affected and a
@@ -151,6 +158,12 @@ dev servers meanwhile.
 - **A hash as the course version, not a counter column** — it needs no schema change and
   can't get out of step with what is stored. Finishing a topic doesn't change it, so
   marking work done never blocks an open editor.
+- **The AI matches topics by label, and code also compares names** — comparing names alone would
+  add "Big-O" beside "Asymptotic analysis". The trade-off is that a weaker model matches some
+  topics wrongly, so the review lists each match.
+- **File names in exports without a new format version** — the field is optional, so old exports
+  still import and older versions of StudyOS can read new ones. A higher number would make them
+  refuse the whole file.
 - **JSON export over a copy of `studyos.db`** — it is readable, can hold a single
   course to add, and can be checked field by field. Opening a database file someone
   else sent is harder to do safely. The trade-off is keeping our own checks.
