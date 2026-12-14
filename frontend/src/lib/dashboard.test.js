@@ -8,6 +8,7 @@ import {
   perCourseProgress,
   dayLabel,
   shortDate,
+  dateWithYear,
 } from './dashboard';
 
 describe('toDateStr', () => {
@@ -132,6 +133,13 @@ describe('dayLabel', () => {
     expect(dayLabel(1)).toBe('Tomorrow');
     expect(dayLabel(4)).toBe('In 4d');
     expect(dayLabel(4, { capitalize: false })).toBe('in 4d');
+  });
+});
+
+describe('dateWithYear', () => {
+  it('leaves the current year out', () => {
+    expect(dateWithYear('2026-07-08', '2026-12-13')).toBe('Jul 8');
+    expect(dateWithYear('2027-05-08', '2026-12-13')).toBe('May 8, 2027');
   });
 });
 

@@ -26,6 +26,7 @@ function makeCourse(overrides = {}) {
     ],
     dates: [{ id: 'D1', type: 'final', date: '2027-05-08', description: '', modules: ['m1', 'm2'] }],
     finishedIds: ['c1'],
+    files: [],
     ...overrides,
   };
 }
@@ -174,7 +175,61 @@ describe('notes', () => {
 
   it('says when a module has no topics', () => {
     open(makeCourse({ modules: [{ id: 'm1', name: 'Arrays', concepts: [] }], dates: [], finishedIds: [] }));
-    screen.getByText('No topics yet. Type them in.');
+    screen.getByText('No topics yet. Add a file, or type them in.');
+  });
+});
+
+describe('the files of a course', () => {
+  it('lists their names and the day each was added', () => {
+    open(makeCourse({ files: [
+      { name: 'syllabus.pdf', addedAt: new Date(2025, 11, 1, 23, 30).toISOString() },
+      { name: 'Pasted text', addedAt: new Date(2026, 8, 4, 0, 30).toISOString() },
+    ] }));
+    const files = screen.getByRole('list', { name: 'Files' });
+    expect(within(files).getAllByRole('listitem').map((li) => li.textContent))
+      .toEqual(['syllabus.pdf · Dec 1, 2025', 'Pasted text · Sep 4']);
+  });
+
+  it('shows nothing when there are none', () => {
+    open();
+    expect(screen.queryByRole('list', { name: 'Files' })).toBeNull();
+  });
+});
+
+describe('modules without topics after an upload', () => {
+  const emptied = (overrides) => makeCourse({
+    confirmedAt: undefined,
+    finishedIds: [],
+    dates: [],
+    modules: [
+      { id: 'm1', name: 'Arrays', concepts: [] },
+      { id: 'm2', name: 'Trees', concepts: [] },
+      { id: 'm3', name: 'Graphs', concepts: [] },
+      { id: 'm4', name: 'Sets', concepts: [{ id: 'c4', name: 'Union', difficulty: 2 }] },
+    ],
+    ...overrides,
+  });
+  const notice = () => screen.queryByText(/^No topics were found for/)?.textContent;
+
+  it('are named until they have topics or are removed', () => {
+    open(emptied());
+    const end = '. Add a file that covers them, or type them in.';
+    expect(notice()).toBe(`No topics were found for Arrays, Trees and Graphs${end}`);
+    click('Remove module Graphs');
+    expect(notice()).toBe(`No topics were found for Arrays and Trees${end}`);
+    click('Add a topic to Arrays');
+    expect(notice()).toBe('No topics were found for Trees. Add a file that covers it, or type them in.');
+    click('Add a topic to Trees');
+    expect(notice()).toBeUndefined();
+  });
+
+  it('are not named when the student added them, or on a later edit', () => {
+    open(emptied({ modules: [] }));
+    click('+ Add a module');
+    expect(notice()).toBeUndefined();
+    cleanup();
+    open(emptied({ confirmedAt: '2026-07-02T18:05:00.000Z' }));
+    expect(notice()).toBeUndefined();
   });
 });
 

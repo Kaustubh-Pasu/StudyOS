@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestJSON, sendJSON } from '../lib/api';
-import { pluralize } from '../lib/format';
+import { dateWithYear, toDateStr } from '../lib/dashboard';
+import { joinNames, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
 import {
   addModule,
@@ -45,6 +46,34 @@ function RemovalSummary({ finished, unfinishedCount, dates }) {
         <p>{pluralize(dates.length, 'date')} will be removed: {dates.join('; ')}.</p>
       )}
     </>
+  );
+}
+
+// The files the course was read from, and those whose suggestions aren't saved yet.
+function FileList({ files, newFiles, today }) {
+  if (files.length + newFiles.length === 0) return null;
+  const addedOn = (file) => dateWithYear(toDateStr(new Date(file.addedAt)), today);
+  return (
+    <div className="editor-files">
+      <span aria-hidden="true">Files:</span>
+      <ul aria-label="Files">
+        {files.map((file, i) => <li key={i}>{file.name} · {addedOn(file)}</li>)}
+        {newFiles.map((name, i) => <li key={`new-${i}`}>{name} · not saved yet</li>)}
+      </ul>
+    </div>
+  );
+}
+
+// Names the modules of a new syllabus that came without topics.
+function EmptyModulesNotice({ modules }) {
+  const empty = modules.filter((m) => m.id && !m.removed && m.concepts.every((c) => c.removed));
+  if (empty.length === 0) return null;
+  const names = empty.map((m) => m.name.trim() || 'a module without a name');
+  return (
+    <p className="editor-notice">
+      No topics were found for {joinNames(names)}. Add a file that covers{' '}
+      {empty.length === 1 ? 'it' : 'them'}, or type them in.
+    </p>
   );
 }
 
@@ -169,6 +198,8 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
             onChange={(e) => edit((d) => renameCourse(d, e.target.value))}
           />
         </label>
+        <FileList files={course.files} newFiles={draft.newFiles} today={today} />
+        {firstReview && <EmptyModulesNotice modules={draft.modules} />}
 
         <EditorDates
           draft={draft}

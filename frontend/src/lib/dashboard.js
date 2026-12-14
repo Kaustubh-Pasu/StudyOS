@@ -91,3 +91,9 @@ export function shortDate(dateStr) {
   const d = new Date(`${dateStr}T12:00:00`);
   return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
 }
+
+// "Jul 8", or "Jul 8, 2027" when it isn't in the same year as `todayStr`.
+export function dateWithYear(dateStr, todayStr) {
+  const year = dateStr.slice(0, 4);
+  return year === todayStr.slice(0, 4) ? shortDate(dateStr) : `${shortDate(dateStr)}, ${year}`;
+}

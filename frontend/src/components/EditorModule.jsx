@@ -92,7 +92,7 @@ function ModuleNotes({ module, hasUpcomingDate }) {
   return (
     <>
       {module.concepts.every((c) => c.removed) && (
-        <p className="editor-note">No topics yet. Type them in.</p>
+        <p className="editor-note">No topics yet. Add a file, or type them in.</p>
       )}
       {!hasUpcomingDate && (
         <p className="editor-note">

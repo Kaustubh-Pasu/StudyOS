@@ -1,35 +1,27 @@
 import { useState } from 'react';
-import { API_BASE } from '../lib/api';
+import { requestJSON } from '../lib/api';
+import { NO_DOCUMENT, addDocument, documentProblem } from '../lib/documents';
+import DocumentInput from './DocumentInput';
 
 export default function CourseCreation({ onSuccess }) {
   const [courseName, setCourseName] = useState('');
-  const [mode, setMode] = useState('pdf');
-  const [file, setFile] = useState(null);
-  const [text, setText] = useState('');
+  const [document, setDocument] = useState(NO_DOCUMENT);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  // Leaving this screen doesn't cancel the upload: the server stores the course anyway.
   async function handleSubmit(e) {
     e.preventDefault();
-    setError(null);
-
-    if (mode === 'pdf' && !file) return setError('Please select a PDF file.');
-    if (mode === 'text' && !text.trim()) return setError('Please paste your syllabus text.');
+    const problem = documentProblem(document);
+    setError(problem);
+    if (problem) return;
 
     setLoading(true);
     try {
       const body = new FormData();
       body.append('courseName', courseName.trim() || 'Untitled Course');
-      if (mode === 'pdf') {
-        body.append('syllabus', file);
-      } else {
-        body.append('syllabusText', text);
-      }
-
-      const res = await fetch(`${API_BASE}/upload`, { method: 'POST', body });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed.');
-      onSuccess(data);
+      addDocument(body, document);
+      onSuccess(await requestJSON('/upload', { method: 'POST', body }, 'Upload failed.'));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -52,35 +44,14 @@ export default function CourseCreation({ onSuccess }) {
           />
         </label>
 
-        <div>
-          <div style={{ fontSize: '0.9rem', fontWeight: 600, color: '#333', marginBottom: '0.4rem' }}>
-            Syllabus
-          </div>
-          <div className="toggle" role="group" aria-label="Syllabus input method" style={{ marginBottom: '0.6rem' }}>
-            <button type="button" className={mode === 'pdf' ? 'active' : ''} aria-pressed={mode === 'pdf'} onClick={() => setMode('pdf')}>
-              Upload PDF
-            </button>
-            <button type="button" className={mode === 'text' ? 'active' : ''} aria-pressed={mode === 'text'} onClick={() => setMode('text')}>
-              Paste text
-            </button>
-          </div>
+        <DocumentInput
+          document={document}
+          onChange={setDocument}
+          textPlaceholder="Paste your syllabus here…"
+          disabled={loading}
+        />
 
-          {mode === 'pdf' ? (
-            <input
-              type="file"
-              accept=".pdf"
-              onChange={(e) => setFile(e.target.files[0] ?? null)}
-            />
-          ) : (
-            <textarea
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Paste your syllabus here…"
-            />
-          )}
-        </div>
-
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
 
         <button type="submit" className="btn-primary" disabled={loading}>
           {loading ? 'Parsing syllabus…' : 'Parse Syllabus'}

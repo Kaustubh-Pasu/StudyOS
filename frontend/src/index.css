@@ -334,34 +334,6 @@ input[type='file'] {
   padding: 1.1rem 1.1rem 1.25rem;
 }
 
-.flagged-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
-}
-
-.flagged-list li {
-  font-size: 0.875rem;
-  color: var(--warning-fg);
-  background: var(--warning-tint);
-  border: 1px solid var(--warning);
-  border-radius: var(--radius-sm);
-  padding: 0.45rem 0.75rem;
-}
-
-.confirm-row {
-  margin-top: 1.5rem;
-}
-
-.confirm-row .btn-primary {
-  width: 100%;
-  align-self: stretch;
-  padding: 0.75rem;
-  font-size: 1rem;
-}
-
 /* ── Chat ── */
 .chat-thread {
   display: flex;
@@ -1964,6 +1936,42 @@ input[type='file'] {
 .icon-button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+.editor-files {
+  display: flex;
+  gap: var(--space-2);
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+
+.editor-files ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.editor-notice {
+  padding: 0.6rem 0.8rem;
+  background: var(--warning-tint);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+  color: var(--warning-fg);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.document-input {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.document-input .toggle {
+  align-self: flex-start;
 }
 
 .editor-dates {

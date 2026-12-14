@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDate, pluralize } from './format';
+import { formatBytes, formatDate, joinNames, pluralize } from './format';
 
 describe('formatBytes', () => {
   it.each([
@@ -24,4 +24,12 @@ describe('formatDate', () => {
     expect(formatDate('someday')).toBeNull();
     expect(formatDate('2026-12-12T12:00:00')).toContain('2026');
   });
+});
+
+describe('joinNames', () => {
+  it.each([
+    [['Arrays'], 'Arrays'],
+    [['Arrays', 'Trees'], 'Arrays and Trees'],
+    [['Arrays', 'Trees', 'Graphs'], 'Arrays, Trees and Graphs'],
+  ])('%j', (names, text) => expect(joinNames(names)).toBe(text));
 });

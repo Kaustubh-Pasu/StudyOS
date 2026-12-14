@@ -171,6 +171,7 @@ describe('editing a course', () => {
     modules: [{ id: 'm1', name: 'Arrays', concepts: [{ id: 'c1', name: 'Sorting', difficulty: 3 }] }],
     dates: [],
     finishedIds: [],
+    files: [],
   };
   const UNREVIEWED = { ...REVIEWED, confirmedAt: undefined };
   const PANEL = 'You have unsaved changes.';
@@ -189,8 +190,11 @@ describe('editing a course', () => {
         stored = { ...REVIEWED, name: body.name, version: 'v2' };
         return ok({ course: stored, plan: 'updated', warnings: { assessments: [], fix: null } });
       },
-      'POST /upload': () => ok({ ...UNREVIEWED, flaggedModules: ['Arrays'] }),
-      'POST /upload/supplement': () => ok({ ...UNREVIEWED, flaggedModules: [] }),
+      'POST /upload': () => ok({
+        ...UNREVIEWED,
+        modules: [{ id: 'm1', name: 'Arrays', concepts: [] }],
+        files: [{ name: 'Pasted text', addedAt: '2026-12-13T18:00:00.000Z' }],
+      }),
       'POST /chat': () => ok({ message: 'Which days?' }),
       'GET /data': () => ok({
         folder: '/data', inDocker: false, files: [], environmentKeys: [],
@@ -322,20 +326,36 @@ describe('editing a course', () => {
     screen.getByRole('heading', { name: 'Settings' });
   });
 
-  it('goes from upload through extra material to the review', async () => {
-    stubCourse(null);
-    const { container } = render(<App />);
+  it('opens the review straight after an upload, and saves it with an empty module', async () => {
+    const fetchMock = stubCourse(null);
+    render(<App />);
     await screen.findByRole('heading', { name: 'Add a Course' });
-    fireEvent.change(container.querySelector('input[type="text"]'), { target: { value: 'CS 1' } });
+    rename('CS 1');
     click('Paste text');
-    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Week 1: arrays' } });
-    fireEvent.submit(container.querySelector('form'));
-    await screen.findByText(/modules had no topics/);
-    click('Paste text');
-    fireEvent.change(container.querySelector('textarea'), { target: { value: 'Sorting' } });
-    fireEvent.submit(container.querySelector('form'));
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Week 1: arrays' } });
+    click('Parse Syllabus');
     await screen.findByRole('heading', { name: 'Review your course' });
-    screen.getByDisplayValue('Sorting');
+    screen.getByText(/^No topics were found for Arrays\./);
+    const upload = fetchMock.mock.calls.find(([url]) => url.endsWith('/upload'))[1].body;
+    expect([...upload.entries()]).toEqual([['courseName', 'CS 1'], ['syllabusText', 'Week 1: arrays']]);
+    click('Save and continue');
+    await screen.findByText('Which days?');
+  });
+
+  it('says when an upload cannot reach the server, and keeps the text', async () => {
+    const fetchMock = stubCourse(null);
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Add a Course' });
+    click('Parse Syllabus');
+    screen.getByText('Choose a PDF.');
+    click('Paste text');
+    click('Parse Syllabus');
+    screen.getByText('Paste some text.');
+    fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Week 1: arrays' } });
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    click('Parse Syllabus');
+    await screen.findByText("Can't reach StudyOS. Check that it is running, then try again.");
+    expect(screen.getByLabelText('Text').value).toBe('Week 1: arrays');
   });
 
   it('keeps unsaved edits when an upload started earlier finishes', async () => {
@@ -355,7 +375,7 @@ describe('editing a course', () => {
     rename('CS 2');
     finish({
       ok: true,
-      json: async () => ({ ...UNREVIEWED, courseId: 'bio', name: 'BIO 110', flaggedModules: ['Cells'] }),
+      json: async () => ({ ...UNREVIEWED, courseId: 'bio', name: 'BIO 110' }),
     });
     await new Promise((resolve) => setTimeout(resolve));
     expect(nameField().value).toBe('CS 2');
@@ -405,7 +425,7 @@ describe('editing a course', () => {
     click('Courses');
     click('Add course');
     typeSyllabus('Week 1: cells');
-    await answerUpload({ ...UNREVIEWED, flaggedModules: [] });
+    await answerUpload(UNREVIEWED);
     expect(container.querySelector('textarea').value).toBe('Week 1: cells');
   });
 

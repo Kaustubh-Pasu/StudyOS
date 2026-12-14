@@ -18,3 +18,9 @@ export function formatBytes(bytes) {
   if (kilobytes < 1024) return `${Math.ceil(kilobytes)} KB`;
   return `${(kilobytes / 1024).toFixed(1)} MB`;
 }
+
+// "Arrays", "Arrays and Trees", "Arrays, Trees and Graphs".
+export function joinNames(names) {
+  if (names.length < 2) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
