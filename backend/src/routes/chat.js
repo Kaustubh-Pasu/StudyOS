@@ -1,6 +1,5 @@
 const express = require('express');
 const { chatSetup, chatReschedule } = require('../services/ai');
-const { ProviderError } = require('../services/providers/errors');
 const { reschedule } = require('../services/planner');
 const { getPreferences, savePreferences } = require('../db/preferences');
 const { getSchedule } = require('../db/plan');
@@ -73,10 +72,6 @@ router.post('/', async (req, res) => {
       mode === 'reschedule' ? await handleReschedule(messages, today) : await handleSetup(messages, course);
     res.json(result);
   } catch (err) {
-    if (err instanceof ProviderError) {
-      console.error('Chat error:', err);
-      return res.status(err.status).json({ error: err.message });
-    }
     sendError(res, err, 'Chat error', 'Chat failed.');
   }
 });

@@ -139,64 +139,6 @@ async function parseSyllabus(syllabusText) {
   });
 }
 
-function supplementPrompt(moduleNames, text) {
-  return `You are a study material parser. Extract concepts for the following modules from the material below. Return ONLY valid JSON matching this exact schema. Do not include markdown, code blocks, or any explanation — return the raw JSON object only.
-
-Schema:
-${SCHEMA}
-
-Rules:
-- Include ONLY the modules listed in the target list below, by their exact names
-- difficulty must be an integer from 1 to 5
-- assessmentDates must be an empty array
-- If no concepts are found for a module, include it with an empty concepts array
-
-Target modules:
-${moduleNames.map((n, i) => `${i + 1}. ${n}`).join('\n')}
-
-Material:
-${text}`;
-}
-
-function validateSupplement(data) {
-  if (!data || !Array.isArray(data.modules)) {
-    throw new Error('Supplement response missing modules array');
-  }
-  for (const mod of data.modules) {
-    if (typeof mod.name !== 'string') throw new Error('Module missing name');
-    if (!Array.isArray(mod.concepts)) mod.concepts = [];
-    for (const c of mod.concepts) {
-      if (typeof c.name !== 'string') throw new Error('Concept missing name');
-      const d = Number(c.difficulty);
-      if (!Number.isInteger(d) || d < 1 || d > 5) {
-        c.difficulty = Math.min(5, Math.max(1, Math.round(d) || 3));
-      } else {
-        c.difficulty = d;
-      }
-    }
-    if (!Array.isArray(mod.assessmentDates)) mod.assessmentDates = [];
-  }
-}
-
-function supplementRetryPrompt(moduleNames, text) {
-  return `RETURN ONLY RAW JSON. No markdown. No \`\`\`json. No explanation.
-
-Required schema: {"modules":[{"name":"string","concepts":[{"name":"string","difficulty":1}],"assessmentDates":[]}]}
-
-Target modules: ${moduleNames.join(', ')}
-
-Material:
-${text}`;
-}
-
-async function parseModuleSupplement(moduleNames, supplementText) {
-  return askForJSON({
-    messages: [userMessage(supplementPrompt(moduleNames, supplementText))],
-    retryMessages: [userMessage(supplementRetryPrompt(moduleNames, supplementText))],
-    validate: validateSupplement,
-  });
-}
-
 function chatSetupSystemPrompt(course, existingPrefs) {
   const courseInfo = course
     ? `The course being set up is: "${course.name}" (ID: ${course.id}).`
@@ -336,4 +278,4 @@ async function chatReschedule(messages, preferences, scheduleSummary) {
   });
 }
 
-module.exports = { parseSyllabus, parseModuleSupplement, chatSetup, chatReschedule };
+module.exports = { parseSyllabus, chatSetup, chatReschedule };

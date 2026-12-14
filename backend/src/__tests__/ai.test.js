@@ -4,7 +4,6 @@ const { generateText } = require('../services/providers');
 const { ProviderError } = require('../services/providers/errors');
 const {
   parseSyllabus,
-  parseModuleSupplement,
   chatSetup,
   chatReschedule,
 } = require('../services/ai');
@@ -16,84 +15,6 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.restoreAllMocks();
-});
-
-describe('parseModuleSupplement', () => {
-  it('returns parsed concepts for the given module names', async () => {
-    const moduleNames = ['Module A'];
-    const expected = {
-      modules: [
-        {
-          name: 'Module A',
-          concepts: [{ name: 'Concept 1', difficulty: 3 }],
-          assessmentDates: [],
-        },
-      ],
-    };
-
-    generateText.mockResolvedValueOnce(JSON.stringify(expected));
-
-    const result = await parseModuleSupplement(moduleNames, 'textbook content');
-
-    expect(result.modules).toHaveLength(1);
-    expect(result.modules[0].name).toBe('Module A');
-    expect(result.modules[0].concepts[0].name).toBe('Concept 1');
-    expect(result.modules[0].assessmentDates).toEqual([]);
-  });
-
-  it('includes module names in the prompt', async () => {
-    const moduleNames = ['Intro to Graphs', 'Hashing'];
-    const response = {
-      modules: [
-        { name: 'Intro to Graphs', concepts: [{ name: 'BFS', difficulty: 4 }], assessmentDates: [] },
-        { name: 'Hashing', concepts: [{ name: 'Hash functions', difficulty: 3 }], assessmentDates: [] },
-      ],
-    };
-
-    generateText.mockResolvedValueOnce(JSON.stringify(response));
-
-    await parseModuleSupplement(moduleNames, 'textbook');
-
-    const promptText = generateText.mock.calls[0][0].messages[0].content;
-    expect(promptText).toContain('Intro to Graphs');
-    expect(promptText).toContain('Hashing');
-  });
-
-  it('retries when first response is not valid JSON', async () => {
-    const moduleNames = ['Module A'];
-    const valid = {
-      modules: [
-        { name: 'Module A', concepts: [{ name: 'C1', difficulty: 2 }], assessmentDates: [] },
-      ],
-    };
-
-    generateText
-      .mockResolvedValueOnce('not valid json at all')
-      .mockResolvedValueOnce(JSON.stringify(valid));
-
-    const result = await parseModuleSupplement(moduleNames, 'content');
-
-    expect(result.modules[0].name).toBe('Module A');
-    expect(generateText).toHaveBeenCalledTimes(2);
-  });
-
-  it('normalises out-of-range difficulty values', async () => {
-    const moduleNames = ['Module A'];
-    const raw = {
-      modules: [
-        {
-          name: 'Module A',
-          concepts: [{ name: 'C1', difficulty: 99 }],
-          assessmentDates: [],
-        },
-      ],
-    };
-
-    generateText.mockResolvedValueOnce(JSON.stringify(raw));
-
-    const result = await parseModuleSupplement(moduleNames, 'content');
-    expect(result.modules[0].concepts[0].difficulty).toBe(5);
-  });
 });
 
 describe('chatSetup', () => {
