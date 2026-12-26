@@ -142,10 +142,6 @@ cd frontend && npm test   # Vitest
 | `docs/DECISIONS.md` | Unsure about an architectural choice, or asked to change the stack |
 | `docs/ERRORS.md` | Debugging a failure or unexpected behavior |
 
-The desktop app (`desktop/`) bundles Electron 31, which lacks `node:sqlite`, so
-desktop builds won't work until Electron is upgraded. Use Docker or the local
-dev servers.
-
 `docs/PLAN.md` is historical (a pre-implementation plan for a stack that was
 never built) — see the banner at the top of that file. `brd.md` is the
 current product spec.

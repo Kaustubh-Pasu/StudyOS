@@ -1,6 +1,5 @@
 require('dotenv').config();
 const express = require('express');
-const path = require('path');
 const cors = require('cors');
 const uploadRouter = require('./routes/upload');
 const chatRouter = require('./routes/chat');
@@ -31,19 +30,6 @@ app.use('/chat', chatRouter);
 app.use('/preferences', preferencesRouter);
 app.use('/schedule', scheduleRouter);
 app.use('/settings', settingsRouter);
-
-// Packaged (desktop) mode: FRONTEND_DIST points at the built React app.
-// Serve it statically with an SPA fallback. Placed after all API routers so
-// this never shadows an API route. In dev, FRONTEND_DIST is unset and this
-// block is skipped entirely — current dev behavior is unchanged.
-if (process.env.FRONTEND_DIST) {
-  const dist = process.env.FRONTEND_DIST;
-  app.use(express.static(dist));
-  app.get('*', (req, res, next) => {
-    if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
-    res.sendFile(path.join(dist, 'index.html'));
-  });
-}
 
 // There is no login, so only this computer can connect by default. The Docker
 // image sets HOST=0.0.0.0 because the port has to be reachable from outside the

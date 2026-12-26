@@ -126,8 +126,7 @@ link, the setup prompt and the "Choose an AI provider" banner (`ready` is false)
 - `api.js` — exports `API_BASE` (`import.meta.env.VITE_API_BASE ?? 'http://localhost:3001'`).
   Also `requestJSON` and `sendJSON`, which call the backend and throw its error message.
   The error's `status` is the HTTP status. An answer that breaks off counts as unreachable.
-  The desktop build leaves `VITE_API_BASE` empty, so calls are same-origin; Docker
-  sets it to the backend's published address.
+  Docker sets `VITE_API_BASE` to the backend's published address.
 - `calendar.js` — pure month-grid + cell-state helpers for `CalendarView` (unit-tested).
 - `outline.js` — **pure** functions for the editor's draft: every edit, what blocks saving,
   what will be removed, and the request body. Unit-tested.

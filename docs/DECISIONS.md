@@ -105,10 +105,9 @@ is required: the AI provider can be chosen in Settings. GitHub Actions runs the
 backend and frontend tests, the frontend build and a Docker build on every pull
 request and push to `main`.
 
-**The desktop app waits for a newer Electron.**
-`desktop/` ships Electron 31, whose Node lacks `node:sqlite`, so desktop builds
-won't work until Electron is upgraded. Its code stays. Use Docker or the local
-dev servers meanwhile.
+**There is no desktop app.**
+An Electron app for macOS existed until December 2026. Its Node lacked `node:sqlite`, and
+Docker already runs StudyOS locally on every system, so it was removed instead of upgraded.
 
 ---
 

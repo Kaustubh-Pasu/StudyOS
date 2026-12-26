@@ -154,8 +154,7 @@ this copy of StudyOS knows, for example after switching back to an older checkou
 
 ### `No such built-in module: node:sqlite`
 **Symptom:** The backend or its tests fail to load `node:sqlite`.
-**Cause:** StudyOS needs Node 24 or newer. The desktop app's Electron 31 is
-older too, so desktop builds fail the same way until Electron is upgraded.
+**Cause:** StudyOS needs Node 24 or newer.
 **Fix:** Install Node 24+ (`node -v`), or use Docker.
 
 ### The plan starts on the wrong day
