@@ -1,10 +1,21 @@
 const express = require('express');
 const { getSchedule, completeConcept, reopenConcept } = require('../db/plan');
 const { rebuildPlan, getWarnings } = require('../services/planner');
+const { conceptMinutes } = require('../services/scheduler');
 const { resolveToday } = require('../lib/today');
 const { sendError } = require('../lib/errors');
 
 const router = express.Router();
+
+// Adds how long the plan allows for each task.
+function withMinutes(schedule) {
+  return Object.fromEntries(
+    Object.entries(schedule).map(([date, tasks]) => [
+      date,
+      tasks.map((task) => ({ ...task, minutes: conceptMinutes(task.difficulty) })),
+    ])
+  );
+}
 
 // GET /schedule — planned and finished tasks by date
 router.get('/', (req, res) => {
@@ -13,7 +24,7 @@ router.get('/', (req, res) => {
     if (!schedule) {
       return res.status(404).json({ error: 'No schedule found. Generate one first.' });
     }
-    res.json(schedule);
+    res.json(withMinutes(schedule));
   } catch (err) {
     sendError(res, err, 'GET /schedule error', 'Failed to read schedule.');
   }

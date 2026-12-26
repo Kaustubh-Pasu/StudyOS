@@ -56,6 +56,14 @@ describe('generateText', () => {
     save(provider, values);
     await expect(generateText({ messages })).rejects.toMatchObject({ status: 400, message });
   });
+
+  it('asks to choose a provider when none was chosen', async () => {
+    expect(needsImageCheck()).toBe(false);
+    await expect(generateText({ messages })).rejects.toMatchObject({
+      status: 400,
+      message: 'Choose an AI provider in Settings.',
+    });
+  });
 });
 
 describe('images', () => {

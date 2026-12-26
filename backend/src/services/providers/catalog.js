@@ -96,10 +96,12 @@ const PROVIDERS = [
   },
 ];
 
-const DEFAULT_PROVIDER = 'gemini';
+// The only provider before there was a choice. An install that sets nothing but its key in
+// the environment keeps using it; any other install has to choose a provider.
+const LEGACY_PROVIDER = 'gemini';
 
 function getProvider(id) {
   return PROVIDERS.find((p) => p.id === id) || null;
 }
 
-module.exports = { PROVIDERS, DEFAULT_PROVIDER, getProvider };
+module.exports = { PROVIDERS, LEGACY_PROVIDER, getProvider };

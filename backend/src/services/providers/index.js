@@ -30,9 +30,11 @@ function adapterFor(config) {
   return ADAPTERS[getProvider(config.id).adapter];
 }
 
+// Null until a provider is chosen.
 function activeConfig() {
   const settings = readSettings();
-  return resolveConfig(activeProviderId(settings), {}, settings);
+  const id = activeProviderId(settings);
+  return id && resolveConfig(id, {}, settings);
 }
 
 // A text-only model can answer from the prompt alone and invent a course, so nothing is
@@ -62,6 +64,7 @@ function explainImageRefusal(err) {
 
 async function generateText({ system = '', messages, json = true }) {
   const config = activeConfig();
+  if (!config) throw new ProviderError('Choose an AI provider in Settings.', 400);
   const missing = missingField(config);
   if (missing) throw missingFieldError(config, missing);
 
@@ -76,7 +79,7 @@ async function generateText({ system = '', messages, json = true }) {
 
 // Whether images need the number check of services/imageCheck.js.
 function needsImageCheck() {
-  return getProvider(activeConfig().id).images === 'check';
+  return getProvider(activeConfig()?.id)?.images === 'check';
 }
 
 // `overrides` are unsaved values from the Settings form.

@@ -39,7 +39,7 @@ describe('GET /settings', () => {
   it('describes every provider on a fresh install', async () => {
     const res = await get();
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ provider: 'gemini', ready: false });
+    expect(res.body).toMatchObject({ provider: null, ready: false });
     expect(res.body.providers).toHaveLength(7);
     expect(providerIn(res, 'ollama')).toEqual({
       id: 'ollama',
