@@ -85,7 +85,7 @@ describe('POST /upload', () => {
     expect(getCourse(res.body.id).files).toEqual(res.body.files);
   });
 
-  it('reads photos and says which could not be read, storing only their names', async () => {
+  it('reads photos and says which could not be read, storing only the names of the others', async () => {
     parseSyllabus.mockResolvedValueOnce({
       modules: [{ name: 'Intro', concepts: [], assessmentDates: [] }],
       unreadableImages: ['IMG_2.heic'],
@@ -101,7 +101,7 @@ describe('POST /upload', () => {
     expect(res.body).toMatchObject({ fromImages: true, unreadableImages: ['IMG_2.heic'] });
     expect(parseSyllabus.mock.calls[0][0].images).toHaveLength(2);
     const stored = getCourse(res.body.id);
-    expect(stored.files.map((f) => f.name)).toEqual(['IMG_1.heic', 'IMG_2.heic']);
+    expect(stored.files.map((f) => f.name)).toEqual(['IMG_1.heic']);
     expect(JSON.stringify(stored)).not.toContain(jpeg(40, 30).toString('base64'));
   });
 

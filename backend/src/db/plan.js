@@ -63,6 +63,28 @@ function completeConcept(conceptId, today) {
   });
 }
 
+// Undoes completeConcept: the concept is work to do again, on the day it was planned for.
+// Returns false when there is no such finished concept or planned one.
+function reopenConcept(conceptId) {
+  return transaction(() => {
+    const db = getDb();
+    if (db.prepare('SELECT 1 FROM plan WHERE concept_id = ?').get(conceptId)) return true;
+
+    const finished = db
+      .prepare('SELECT planned_on, position FROM completions WHERE concept_id = ?')
+      .get(conceptId);
+    if (!finished) return false;
+
+    db.prepare('INSERT INTO plan (concept_id, planned_on, position) VALUES (?, ?, ?)').run(
+      conceptId,
+      finished.planned_on,
+      finished.position
+    );
+    db.prepare('DELETE FROM completions WHERE concept_id = ?').run(conceptId);
+    return true;
+  });
+}
+
 // ── export and import ────────────────────────────────────────────────────────
 
 // Map of concept id to { planned: { date, position } } or
@@ -134,6 +156,7 @@ module.exports = {
   replacePlan,
   getFinished,
   completeConcept,
+  reopenConcept,
   getProgress,
   addProgress,
   getSchedule,

@@ -23,12 +23,13 @@ router.post('/', receiveDocument, async (req, res) => {
     const document = await readDocument(req);
     const { modules, unreadableImages = [] } = await parseSyllabus(document);
 
+    const readNames = document.fileNames.filter((name) => !unreadableImages.includes(name));
     const createdAt = new Date().toISOString();
     const course = createCourse({
       id: generateCourseId(courseName),
       name: courseName,
       createdAt,
-      files: document.fileNames.map((name) => ({ name, addedAt: createdAt })),
+      files: readNames.map((name) => ({ name, addedAt: createdAt })),
       modules,
     });
 

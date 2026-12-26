@@ -1,5 +1,5 @@
 const express = require('express');
-const { getSchedule, completeConcept } = require('../db/plan');
+const { getSchedule, completeConcept, reopenConcept } = require('../db/plan');
 const { rebuildPlan, getWarnings } = require('../services/planner');
 const { resolveToday } = require('../lib/today');
 const { sendError } = require('../lib/errors');
@@ -38,7 +38,8 @@ router.post('/generate', (req, res) => {
   }
 });
 
-// PATCH /schedule/complete — mark a task finished. `date` is the day the
+// PATCH /schedule/complete — mark a task finished, or not finished with
+// `completed: false`. `date` is the day the
 // browser showed it on; the task itself is found by id, since a rebuild may
 // have moved it since.
 router.patch('/complete', (req, res) => {
@@ -48,7 +49,8 @@ router.patch('/complete', (req, res) => {
       return res.status(400).json({ error: 'date and taskId are required.' });
     }
     const today = resolveToday(req.body.today);
-    if (!completeConcept(taskId, today)) {
+    const found = req.body.completed === false ? reopenConcept(taskId) : completeConcept(taskId, today);
+    if (!found) {
       return res.status(404).json({ error: 'Task not found.' });
     }
     res.json({ ok: true });

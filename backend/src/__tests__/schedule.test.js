@@ -276,6 +276,18 @@ describe('PATCH /schedule/complete', () => {
     ]);
   });
 
+  it('takes a finished mark back', async () => {
+    const task = await plannedTask();
+    const send = (completed) => request(app)
+      .patch('/schedule/complete')
+      .send({ date: TODAY, taskId: task.id, today: TODAY, completed });
+    await send(true);
+    const res = await send(false);
+    expect(res.status).toBe(200);
+    expect(getFinished()).toEqual([]);
+    expect(Object.values(getSchedule()).flat().find((t) => t.id === task.id).completed).toBe(false);
+  });
+
   it('marks a task done after it moved to another day', async () => {
     const task = await plannedTask();
     await generate('2026-07-13'); // rebuilt a week later: the task now sits on a new date

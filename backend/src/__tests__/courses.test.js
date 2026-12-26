@@ -103,6 +103,7 @@ describe('GET /courses', () => {
     const res = await request(app).get('/courses');
 
     expect(res.body[0].assessmentCount).toBe(3); // the final and two separate quizzes
+    expect(res.body[0].assessments).toEqual([final, quiz, quiz]);
   });
 
   it('returns one summary per course', async () => {
