@@ -1,3 +1,5 @@
+import Icon from './Icon';
+
 // Buttons shared by the dates and the modules in the course editor.
 
 // Keeps keyboard focus when an item moves: the pressed button, else the opposite one,
@@ -18,7 +20,7 @@ export function MoveButtons({ id, name, isFirst, isLast, onMove }) {
         disabled={isFirst}
         onClick={() => onMove(-1, focusAfterMove(id, 'up'))}
       >
-        ↑
+        <Icon name="up" />
       </button>
       <button
         type="button"
@@ -28,7 +30,7 @@ export function MoveButtons({ id, name, isFirst, isLast, onMove }) {
         disabled={isLast}
         onClick={() => onMove(1, focusAfterMove(id, 'down'))}
       >
-        ↓
+        <Icon name="down" />
       </button>
     </div>
   );

@@ -1,7 +1,15 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
+import { shortDate } from '../lib/dashboard';
 import { localToday } from '../lib/today';
+import ChatThread from './ChatThread';
+import Icon from './Icon';
 import PlanWarning from './PlanWarning';
+import ReplanButton from './ReplanButton';
+import Suggestions from './Suggestions';
+
+// Common reasons to reschedule, sent as they are.
+const SUGGESTIONS = ['I missed the last few days', 'I can study an hour more each day', 'I need a lighter week'];
 
 export default function RescheduleModal({ open, onClose, onRescheduled }) {
   const [messages, setMessages] = useState([]);
@@ -10,7 +18,7 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
   const [error, setError] = useState(null);
   const [diff, setDiff] = useState(null);
   const [warnings, setWarnings] = useState(null);
-  const bottomRef = useRef(null);
+  const dialogRef = useRef(null);
   const didSeedRef = useRef(false);
   const msgIdRef = useRef(0);
 
@@ -42,9 +50,18 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
     }
   }, [open]);
 
+  // Keyboard focus moves into the window and back to the button that opened it.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    dialogRef.current.focus();
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      opener?.focus?.();
+    };
+  }, [open]);
 
   async function sendMessages(msgs) {
     setLoading(true);
@@ -70,11 +87,10 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
     }
   }
 
-  async function handleSend(e) {
-    e.preventDefault();
-    if (!input.trim() || loading) return;
+  async function send(text) {
+    if (!text.trim() || loading) return;
 
-    const userMsg = { role: 'user', content: input.trim(), id: msgIdRef.current++ };
+    const userMsg = { role: 'user', content: text.trim(), id: msgIdRef.current++ };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput('');
@@ -94,80 +110,77 @@ export default function RescheduleModal({ open, onClose, onRescheduled }) {
     }
   }
 
+  // Without an AI provider there is no chat, but the plan can still be spread out again.
+  const chatFailed = Boolean(error) && messages.length === 0;
+
+  function handleReplanned() {
+    onRescheduled();
+    onClose();
+  }
+
   if (!open) return null;
 
   return (
-    <div
-      className="modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Reschedule Assistant"
-    >
-      <div className="modal">
+    <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Reschedule Assistant"
+        ref={dialogRef}
+        tabIndex={-1}
+      >
         <div className="modal-header">
           <h2>Reschedule Assistant</h2>
-          <button className="modal-close" onClick={onClose} aria-label="Close">
-            ×
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close">
+            <Icon name="close" />
           </button>
         </div>
 
-        <div className="chat-thread modal-chat-thread" role="log" aria-live="polite">
-          {messages.map((m) => (
-            <div
-              key={m.id}
-              className={`chat-bubble ${
-                m.role === 'user' ? 'chat-bubble--user' : 'chat-bubble--bot'
-              }`}
-            >
-              {m.content}
-            </div>
-          ))}
-          {loading && (
-            <div
-              className="chat-bubble chat-bubble--bot chat-bubble--loading"
-              aria-label="Assistant is typing"
-            >
-              …
-            </div>
-          )}
-          <div ref={bottomRef} />
-        </div>
-
-        {error && (
-          <p className="error" role="alert" style={{ margin: '0 1.25rem 0.5rem' }}>
-            {error}
-          </p>
+        {!chatFailed && <ChatThread messages={messages} loading={loading} />}
+        {error && <p className="error" role="alert">{error}</p>}
+        {chatFailed && (
+          <div className="modal__fallback">
+            <p>You can still spread your unfinished topics over the days ahead, without the chat.</p>
+            <ReplanButton onReplanned={handleReplanned} />
+          </div>
         )}
 
         {diff ? (
-          <>
-            <div className="diff-summary">
-              Schedule updated — {diff.newTotal} tasks
-              {diff.newRange
-                ? ` scheduled from ${diff.newRange.start} to ${diff.newRange.end}`
-                : ''}
-              .
-            </div>
+          <div className="modal-foot">
+            <p className="diff-summary" role="status">
+              <Icon name="check" />
+              Schedule updated: {diff.newTotal} tasks
+              {diff.newRange ? ` from ${shortDate(diff.newRange.start)} to ${shortDate(diff.newRange.end)}` : ''}.
+            </p>
             <PlanWarning warnings={warnings} />
-          </>
+            <button type="button" className="btn-primary" onClick={onClose}>Done</button>
+          </div>
         ) : (
-          <form onSubmit={handleSend} className="chat-form modal-chat-form">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Type your reply…"
-              aria-label="Message"
-              disabled={loading}
-            />
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={loading || !input.trim()}
+          <div className="modal-foot">
+            {messages.length > 0 && messages.length <= 2 && !loading && (
+              <Suggestions texts={SUGGESTIONS} onPick={send} />
+            )}
+            <form
+              className="chat-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                send(input);
+              }}
             >
-              Send
-            </button>
-          </form>
+              <input
+                type="text"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Type your reply…"
+                aria-label="Message"
+                disabled={loading}
+              />
+              <button type="submit" className="btn-primary" disabled={loading || !input.trim()}>
+                Send
+              </button>
+            </form>
+          </div>
         )}
       </div>
     </div>

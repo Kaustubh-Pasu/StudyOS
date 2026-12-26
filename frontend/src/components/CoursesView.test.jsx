@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import CoursesView from './CoursesView';
 
 const COUNTS = { moduleCount: 2, conceptCount: 5, assessmentCount: 1 };
@@ -14,13 +14,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function open(onEdit = vi.fn(async () => {})) {
+async function open(onEdit = vi.fn(async () => {}), courses = COURSES) {
   vi.stubGlobal('fetch', vi.fn(async (url) => ({
     ok: true,
-    json: async () => (url.includes('/courses') ? COURSES : {}),
+    json: async () => (url.includes('/courses') ? courses : {}),
   })));
   render(<CoursesView onAddCourse={() => {}} onEdit={onEdit} />);
-  await screen.findByText('CS 1');
+  await screen.findByText(courses[0].name);
   return onEdit;
 }
 
@@ -48,5 +48,23 @@ describe('opening a course', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Edit CS 1' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Course not found.');
     expect(screen.getByRole('button', { name: 'Edit CS 1' }).disabled).toBe(false);
+  });
+});
+
+describe('the sample semester', () => {
+  const SAMPLE = { id: 'sample-cs', name: 'Sample CS', ...COUNTS };
+
+  it('can be removed, which keeps the courses of the student', async () => {
+    await open(undefined, [SAMPLE, COURSES[0]]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the sample' }));
+
+    const deleted = () => fetch.mock.calls.filter(([, options]) => options?.method === 'DELETE').map(([url]) => url);
+    await waitFor(() => expect(deleted()).toHaveLength(1));
+    expect(deleted()[0]).toContain('/courses/sample-cs?today=');
+  });
+
+  it('is not mentioned otherwise', async () => {
+    await open();
+    expect(screen.queryByRole('button', { name: 'Remove the sample' })).toBeNull();
   });
 });

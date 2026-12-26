@@ -1,23 +1,32 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
 import {
-  upcomingAssessments,
   computeStreak,
-  perCourseProgress,
+  countOverdue,
+  dailyLoad,
   dayLabel,
+  nextStudyDay,
+  perCourseProgress,
+  semesterSpan,
   shortDate,
+  upcomingAssessments,
+  weekdayShort,
 } from '../lib/dashboard';
+import { useCourseStyle } from '../lib/courseColor';
+import { formatMinutes, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
-import RescheduleModal from './RescheduleModal';
+import { useSchedule } from '../lib/useSchedule';
+import ComingUp from './ComingUp';
+import EmptyState from './EmptyState';
+import Icon from './Icon';
 import PlanWarning from './PlanWarning';
+import ProgressBar from './ProgressBar';
 import ProgressRing from './ProgressRing';
-
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-const DIFFICULTY_LABELS = ['', '●', '●●', '●●●', '●●●●', '●●●●●'];
+import ReplanButton from './ReplanButton';
+import RescheduleModal from './RescheduleModal';
+import SemesterPath from './SemesterPath';
+import TaskList from './TaskList';
+import WeekLoad from './WeekLoad';
 
 function greeting(hour) {
   if (hour < 12) return 'Good morning';
@@ -25,37 +34,67 @@ function greeting(hour) {
   return 'Good evening';
 }
 
-// The Today home: greeting, stat tiles, today's plan, upcoming assessments, and
-// per-course progress. needsSetup: no study days and hours are saved.
+function describeDay(tasks) {
+  const left = tasks.filter((t) => !t.completed);
+  if (tasks.length === 0) return 'Nothing is planned for today. Enjoy the breather.';
+  if (left.length === 0) return `Everything for today is done. That's ${pluralize(tasks.length, 'topic')}.`;
+  const minutes = left.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
+  const time = minutes > 0 ? `, about ${formatMinutes(minutes)}` : '';
+  return `${pluralize(left.length, 'topic')} left today${time}.`;
+}
+
+// "Next up is Linked lists on Mon, Dec 28, with 2 more topics."
+function describeNext(next) {
+  if (!next) return null;
+  const [first, ...others] = next.tasks;
+  const more = others.length > 0 ? `, with ${pluralize(others.length, 'more topic')}` : '';
+  return `Next up is ${first.conceptName} on ${weekdayShort(next.date)}, ${shortDate(next.date)}${more}.`;
+}
+
+// Work left on days that have passed.
+function Overdue({ count, onReplanned }) {
+  if (count === 0) return null;
+  return (
+    <div className="notice">
+      <Icon name="tune" />
+      <div className="notice__text">
+        <p className="notice__title">{pluralize(count, 'topic')} left from earlier days</p>
+        <p>Replanning spreads all unfinished work over the days ahead.</p>
+      </div>
+      <ReplanButton onReplanned={onReplanned} />
+    </div>
+  );
+}
+
+function CourseProgress({ courses }) {
+  const courseStyle = useCourseStyle();
+  if (courses.length === 0) return null;
+  return (
+    <section className="dash-section" aria-labelledby="progress-title">
+      <h2 id="progress-title">Course progress</h2>
+      <div className="course-progress">
+        {courses.map((c) => (
+          <div className="course-progress__card" key={c.id} style={courseStyle(c.id)}>
+            <span className="course-progress__name">{c.name}</span>
+            <span className="course-progress__percent">{c.pct}%</span>
+            <ProgressBar value={c.pct} label={`${c.name} progress`} />
+            <span className="course-progress__meta">{c.done} / {c.total} topics</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// The Today home. needsSetup: no study days and hours are saved.
 export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) {
-  const today = new Date();
+  const now = new Date();
   const todayStr = localToday();
-  const [schedule, setSchedule] = useState(null);
+  const { schedule, error, taskError, busyId, reload, setCompleted } = useSchedule();
   const [courses, setCourses] = useState([]);
   const [warnings, setWarnings] = useState(null);
   const warningsRequest = useRef(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [completing, setCompleting] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
-
-  function fetchSchedule(signal) {
-    setLoading(true);
-    setError(null);
-    fetch(`${API_BASE}/schedule`, { signal })
-      .then((r) => {
-        if (r.status === 404) return {}; // no schedule yet — show the empty state
-        if (!r.ok) throw new Error('Failed to load schedule.');
-        return r.json();
-      })
-      .then((data) => setSchedule(data))
-      .catch((err) => {
-        if (err.name !== 'AbortError') setError(err.message);
-      })
-      .finally(() => {
-        if (!signal?.aborted) setLoading(false);
-      });
-  }
 
   // Only the latest warnings request may update the banner: starting one aborts
   // the previous. A failure is silent and keeps whatever the banner showed.
@@ -75,18 +114,11 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-    fetchSchedule(controller.signal);
     fetchWarnings();
-    return () => {
-      controller.abort();
-      warningsRequest.current?.abort();
-    };
+    return () => warningsRequest.current?.abort();
   }, []);
 
-  // Course summaries (incl. nextAssessment) feed the stat row, upcoming
-  // assessments, and per-course progress — fetched independently of the
-  // schedule so a slow/failed courses request never blocks the plan itself.
+  // Fetched apart from the plan, so a slow or failed request never blocks it.
   useEffect(() => {
     const controller = new AbortController();
     fetch(`${API_BASE}/courses?today=${todayStr}`, { signal: controller.signal })
@@ -96,57 +128,30 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
     return () => controller.abort();
   }, []);
 
-  async function markComplete(taskId) {
-    setCompleting(taskId);
-    try {
-      const res = await fetch(`${API_BASE}/schedule/complete`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: todayStr, taskId, today: localToday() }),
-      });
-      if (!res.ok) throw new Error('Failed to mark complete.');
-      setSchedule((prev) => ({
-        ...prev,
-        [todayStr]: (prev[todayStr] ?? []).map((t) => (t.id === taskId ? { ...t, completed: true } : t)),
-      }));
-      fetchWarnings();
-    } catch {
-      // non-fatal — task stays uncompleted
-    } finally {
-      setCompleting(null);
-    }
+  async function handleToggle(taskId, completed) {
+    if (await setCompleted(todayStr, taskId, completed)) fetchWarnings();
   }
 
   function handleRescheduled() {
-    fetchSchedule();
+    reload();
     fetchWarnings();
   }
 
-  const tasks = schedule?.[todayStr] ?? [];
+  const plan = schedule ?? {};
+  const tasks = plan[todayStr] ?? [];
   const done = tasks.filter((t) => t.completed).length;
-  const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const hasAnySchedule = schedule && Object.keys(schedule).length > 0;
-
-  // Derived dashboard data — guarded against `schedule` still being null
-  // (pre-fetch) so these are safe to compute unconditionally on every render.
-  const streak = computeStreak(schedule || {}, todayStr);
-  const activeCourses = courses.length;
+  const allDone = tasks.length > 0 && done === tasks.length;
+  const hasPlan = Object.keys(plan).length > 0;
   const assessments = upcomingAssessments(courses, todayStr);
-  const nextA = assessments[0] || null;
-  const upcomingDays = Object.keys(schedule || {})
-    .filter((d) => d > todayStr)
-    .sort()
-    .slice(0, 7)
-    .map((d) => ({ date: d, count: schedule?.[d]?.length ?? 0 }));
-  const courseProgress = perCourseProgress(schedule || {}, courses);
+  const streak = computeStreak(plan, todayStr) + (allDone ? 1 : 0);
+  const span = hasPlan ? semesterSpan(plan, courses, todayStr) : null;
 
   const setupPrompt = needsSetup && courses.length > 0 && (
-    <div className="card settings-row">
-      <div className="settings-row-text">
-        <p className="settings-row-title">Finish setting up</p>
-        <p className="settings-row-desc">
-          Choose your study days and hours so StudyOS can plan your courses.
-        </p>
+    <div className="notice notice--accent">
+      <Icon name="tune" />
+      <div className="notice__text">
+        <p className="notice__title">Finish setting up</p>
+        <p>Choose your study days and hours so StudyOS can plan your courses.</p>
       </div>
       <button className="btn-primary" onClick={onSetup}>Finish setup</button>
     </div>
@@ -154,197 +159,88 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
 
   return (
     <div className="dashboard">
-      <header className="dashboard__header">
-        <div>
-          <h1 className="dashboard__greeting">{greeting(today.getHours())}</h1>
-          <p className="dashboard__date">
-            {DAY_NAMES[today.getDay()]}, {MONTH_NAMES[today.getMonth()]} {today.getDate()}
-          </p>
+      <header className={`hero${allDone ? ' hero--done' : ''}`}>
+        <div className="hero__top">
+          <div className="hero__text">
+            <p className="hero__date">
+              {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            </p>
+            <h1>{greeting(now.getHours())}</h1>
+            {hasPlan && <p className="hero__summary">{describeDay(tasks)}</p>}
+            {hasPlan && (
+              <ul className="hero__facts">
+                {streak > 0 && <li><Icon name="flame" />{streak}-day streak</li>}
+                {assessments.length > 0 && (
+                  <li>
+                    <Icon name="flag" />
+                    {assessments[0].description || assessments[0].type || 'Assessment'}{' '}
+                    {dayLabel(assessments[0].days, { capitalize: false })}
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+          {tasks.length > 0 && (
+            <ProgressRing value={(done / tasks.length) * 100} size={112} stroke={11}>
+              {allDone ? <Icon name="check" /> : <span><b>{done}</b>/{tasks.length}</span>}
+            </ProgressRing>
+          )}
         </div>
-        {hasAnySchedule && (
-          <button className="btn-secondary" onClick={() => setModalOpen(true)}>
-            Reschedule
-          </button>
-        )}
+        {span && <SemesterPath span={span} todayStr={todayStr} />}
+        {allDone && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>}
       </header>
 
       <PlanWarning warnings={warnings} onReschedule={() => setModalOpen(true)} />
 
-      {loading ? (
-        <div className="dashboard__loading">
-          <div className="skeleton" style={{ height: '3.5rem' }} />
-          <div className="skeleton" style={{ height: '3.5rem' }} />
-          <div className="skeleton" style={{ height: '3.5rem' }} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {!error && schedule === null && (
+        <div className="skeleton-stack" aria-hidden="true">
+          <div className="skeleton" style={{ height: '4rem' }} />
+          <div className="skeleton" style={{ height: '4rem' }} />
+          <div className="skeleton" style={{ height: '4rem' }} />
         </div>
-      ) : error ? (
-        <p className="error" role="alert">{error}</p>
-      ) : !hasAnySchedule ? (
+      )}
+      {schedule !== null && !hasPlan && (
         setupPrompt || (
-          <div className="empty-state">
-            <div className="empty-state__icon" aria-hidden="true">📚</div>
-            <p className="empty-state__title">No study plan yet</p>
-            <p className="empty-state__body">
-              Add a course and generate a schedule to see your daily plan here.
-            </p>
+          <EmptyState
+            icon="courses"
+            title="No study plan yet"
+            body="Add a course and generate a schedule to see your daily plan here."
+          >
             <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
-          </div>
+          </EmptyState>
         )
-      ) : (
+      )}
+      {hasPlan && (
         <>
           {setupPrompt}
-          <div className="stat-grid">
-            <div className="stat-tile">
-              <span className="stat-tile__label">Today</span>
-              <div className="stat-tile__row">
-                <ProgressRing value={pct} done={done === tasks.length && tasks.length > 0}>
-                  {done}/{tasks.length}
-                </ProgressRing>
-                <span className="stat-tile__sub">Topics today</span>
+          {!needsSetup && <Overdue count={countOverdue(plan, todayStr)} onReplanned={handleRescheduled} />}
+          <div className="dash-columns">
+            <section className="dash-section" aria-labelledby="today-title">
+              <div className="section-header">
+                <h2 id="today-title">Today&rsquo;s plan</h2>
+                <button type="button" className="btn-secondary btn-secondary--small" onClick={() => setModalOpen(true)}>
+                  Reschedule
+                </button>
               </div>
-            </div>
-
-            <div className="stat-tile">
-              <span className="stat-tile__label">Streak</span>
-              <div className="stat-tile__value">{streak}</div>
-              <div className="stat-tile__sub">day streak</div>
-            </div>
-
-            <div className="stat-tile">
-              <span className="stat-tile__label">Courses</span>
-              <div className="stat-tile__value">{activeCourses}</div>
-              <div className="stat-tile__sub">active</div>
-            </div>
-
-            <div className={`stat-tile${nextA && nextA.days <= 3 ? ' stat-tile--urgent' : ''}`}>
-              <span className="stat-tile__label">Next up</span>
-              <div className="stat-tile__value">{nextA ? dayLabel(nextA.days) : '—'}</div>
-              <div className="stat-tile__sub">
-                {nextA ? `${nextA.course} ${nextA.type}` : 'Nothing scheduled'}
-              </div>
+              {taskError && <p className="error" role="alert">{taskError}</p>}
+              {tasks.length > 0 ? (
+                <TaskList tasks={tasks} busyId={busyId} onToggle={handleToggle} />
+              ) : (
+                <EmptyState
+                  inline
+                  icon="sun"
+                  title="Nothing scheduled today"
+                  body={describeNext(nextStudyDay(plan, todayStr))}
+                />
+              )}
+            </section>
+            <div className="dash-side">
+              <ComingUp assessments={assessments} />
+              <WeekLoad days={dailyLoad(plan, todayStr)} />
             </div>
           </div>
-
-          <section className="dash-section">
-            <div className="section-header">
-              <span className="eyebrow">Today&rsquo;s plan</span>
-              {tasks.length > 0 && (
-                <span className="section-header__meta">{done} / {tasks.length} complete</span>
-              )}
-            </div>
-
-            {tasks.length === 0 ? (
-              <div className="empty-state empty-state--inline">
-                <div className="empty-state__icon" aria-hidden="true">✓</div>
-                <p className="empty-state__title">Nothing scheduled today</p>
-                <p className="empty-state__body">Enjoy the breather — you&rsquo;re all caught up.</p>
-              </div>
-            ) : (
-              <>
-                <div
-                  className="progress-bar"
-                  role="progressbar"
-                  aria-valuenow={pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="Today's progress"
-                >
-                  <div
-                    className={`progress-bar__fill${done === tasks.length ? ' progress-bar__fill--done' : ''}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-
-                <div className="task-list">
-                  {tasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className={`task-card${task.completed ? ' task-card--done' : ''}`}
-                    >
-                      <div className="task-info">
-                        <span className="task-name">{task.conceptName}</span>
-                        <span className="task-meta">
-                          {task.courseName}
-                          <span
-                            className="difficulty-dots"
-                            title={`Difficulty ${task.difficulty}/5`}
-                            aria-label={`Difficulty ${task.difficulty} out of 5`}
-                          >
-                            {DIFFICULTY_LABELS[task.difficulty] ?? task.difficulty}
-                          </span>
-                        </span>
-                      </div>
-                      {task.completed ? (
-                        <span className="done-check" aria-label="Completed">✓</span>
-                      ) : (
-                        <button
-                          className="btn-complete"
-                          onClick={() => markComplete(task.id)}
-                          disabled={completing === task.id}
-                          aria-label={`Mark "${task.conceptName}" complete`}
-                        >
-                          {completing === task.id ? '…' : 'Done'}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </section>
-
-          {(assessments.length > 0 || upcomingDays.length > 0) && (
-            <section className="dash-section">
-              <div className="section-header">
-                <span className="eyebrow">Upcoming</span>
-              </div>
-              <div>
-                {assessments.map((a) => (
-                  <div className="assessment-row" key={`${a.course}-${a.date}`}>
-                    <span>{a.course}</span>
-                    <span className="badge">{a.type}</span>
-                    <span>{dayLabel(a.days, { capitalize: false })}</span>
-                  </div>
-                ))}
-                {upcomingDays.map((d) => (
-                  <div className="assessment-row" key={d.date}>
-                    <span>{shortDate(d.date)}</span>
-                    <span className="section-header__meta">
-                      {d.count} task{d.count === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {courses.length > 0 && (
-            <section className="dash-section">
-              <div className="section-header">
-                <span className="eyebrow">Course progress</span>
-              </div>
-              <div className="course-progress">
-                {courseProgress.map((c) => (
-                  <div className="course-progress__card" key={c.id}>
-                    <div className="course-progress__name">{c.name}</div>
-                    <div className="course-progress__meta">{c.done} / {c.total} topics</div>
-                    <div
-                      className="progress-bar"
-                      role="progressbar"
-                      aria-valuenow={c.pct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={`${c.name} progress`}
-                    >
-                      <div
-                        className={`progress-bar__fill${c.pct === 100 ? ' progress-bar__fill--done' : ''}`}
-                        style={{ width: `${c.pct}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+          <CourseProgress courses={perCourseProgress(plan, courses)} />
         </>
       )}
 

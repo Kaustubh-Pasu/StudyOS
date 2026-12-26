@@ -14,13 +14,14 @@ export default function Settings({
   onDataChanged,
   onDataDeleted,
   onSetup,
+  setupDone = false,
   theme,
   setTheme = () => {},
 }) {
   return (
     <div className="screen screen--narrow">
       <h1>Settings</h1>
-      <p className="subtitle">Manage your appearance, AI provider and data.</p>
+      <p className="subtitle">Your theme, AI provider and data.</p>
 
       <div className="card settings-card">
         <div className="settings-row">
@@ -44,8 +45,24 @@ export default function Settings({
         </div>
       </div>
 
+      {setupDone && (
+        <div className="card settings-card">
+          <div className="settings-row">
+            <div className="settings-row-text">
+              <h2 className="settings-row-title">Study time</h2>
+              <p className="settings-row-desc">Your study days, daily hours and the pace of each course.</p>
+            </div>
+            <button type="button" className="btn-secondary" onClick={onSetup}>Change study time</button>
+          </div>
+        </div>
+      )}
+
       <AiProviderSettings onSaved={onSaved} />
       <DataSettings onChanged={onDataChanged} onDeleted={onDataDeleted} onSetup={onSetup} />
+      <p className="settings-foot">
+        StudyOS is open source.{' '}
+        <a href="/third-party-licenses.txt" target="_blank" rel="noreferrer">Licenses of the software it uses</a>
+      </p>
     </div>
   );
 }

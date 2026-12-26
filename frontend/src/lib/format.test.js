@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes, formatDate, isSameName, joinNames, pluralize } from './format';
+import { describeFiles, formatBytes, formatDate, formatMinutes, isSameName, joinNames, pluralize } from './format';
 
 describe('formatBytes', () => {
   it.each([
@@ -38,5 +38,22 @@ describe('isSameName', () => {
   it('ignores capitals and extra spaces only', () => {
     expect(isSameName(' chain  Rule', 'Chain rule')).toBe(true);
     expect(isSameName('Chain rule', 'Chain rules')).toBe(false);
+  });
+});
+
+describe('formatMinutes', () => {
+  it.each([
+    [0, '0 min'],
+    [45, '45 min'],
+    [60, '1 h'],
+    [150, '2 h 30 min'],
+  ])('%d is %s', (minutes, text) => expect(formatMinutes(minutes)).toBe(text));
+});
+
+describe('describeFiles', () => {
+  it('names up to two files and counts more', () => {
+    expect(describeFiles(['a.pdf'])).toBe('a.pdf');
+    expect(describeFiles(['a.jpg', 'b.jpg'])).toBe('a.jpg and b.jpg');
+    expect(describeFiles(['a.jpg', 'b.jpg', 'c.jpg'])).toBe('3 photos');
   });
 });

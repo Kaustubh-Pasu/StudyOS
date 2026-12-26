@@ -6,7 +6,7 @@
 // each list in the order of the suggestions. Modules the file would add have add-… keys
 // until applySuggestions gives them keys of the draft.
 
-import { isSameName } from './format';
+import { describeFiles, isSameName } from './format';
 import {
   addConcept,
   addDate,
@@ -111,7 +111,7 @@ export function applySuggestions(draft, suggestions, choices) {
     .map((d, i) => ({ ...d, modules: dateModules(suggestions, choices, i) }))
     .filter((_, i) => choices.dates[i].use);
   const ofKind = (kind) => chosenDates.filter((d) => d.kind === kind);
-  const source = suggestions.fileNames.join(', ');
+  const source = describeFiles(suggestions.fileNames);
   const keys = new Map(); // add-… key → key in the draft
   const keyOf = (key) => keys.get(key) ?? key;
 

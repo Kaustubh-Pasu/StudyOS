@@ -1,9 +1,91 @@
 import { useState, useEffect } from 'react';
 import { API_BASE } from '../lib/api';
 import { localToday } from '../lib/today';
-import { perCourseProgress } from '../lib/dashboard';
-import { courseDotColor } from '../lib/courseColor';
+import { dayLabel, perCourseProgress, upcomingAssessments } from '../lib/dashboard';
+import { useCourseStyle } from '../lib/courseColor';
 import { formatDate, pluralize } from '../lib/format';
+import { isSampleCourse, removeSample } from '../lib/sampleData';
+import EmptyState from './EmptyState';
+import Icon from './Icon';
+import ProgressBar from './ProgressBar';
+
+function CourseCard({ course, progress, busy, deleting, onEdit, onDelete }) {
+  const courseStyle = useCourseStyle();
+  const [next] = upcomingAssessments([course], localToday());
+  const createdDate = formatDate(course.createdAt);
+  return (
+    <article className="course-card" style={courseStyle(course.id)}>
+      <h2 className="course-card__name">{course.name}</h2>
+      <p className="course-card__meta">
+        {pluralize(course.moduleCount, 'module')} · {pluralize(course.conceptCount, 'topic')} ·{' '}
+        {pluralize(course.assessmentCount, 'assessment')}
+      </p>
+      {!course.confirmedAt && <p className="badge badge--warn">Not reviewed yet</p>}
+      {next && (
+        <p className="course-card__next">
+          <Icon name="flag" />
+          {next.description || next.type || 'Assessment'} {dayLabel(next.days, { capitalize: false })}
+        </p>
+      )}
+      {progress?.total > 0 && (
+        <div className="course-card__progress">
+          <ProgressBar value={progress.pct} label={`${course.name} progress`} />
+          <span>{progress.done} / {progress.total} topics</span>
+        </div>
+      )}
+      <div className="course-card__foot">
+        <span>{createdDate && `Added ${createdDate}`}</span>
+        <button
+          type="button"
+          className="btn-delete"
+          onClick={onDelete}
+          disabled={deleting}
+          aria-label={`Delete ${course.name}`}
+        >
+          {deleting ? 'Deleting…' : 'Delete'}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary btn-secondary--small"
+          onClick={onEdit}
+          disabled={busy || deleting}
+          aria-label={`${course.confirmedAt ? 'Edit' : 'Finish review of'} ${course.name}`}
+        >
+          {course.confirmedAt ? 'Edit' : 'Finish review'}
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function SampleNotice({ ids, onRemoved, onError }) {
+  const [busy, setBusy] = useState(false);
+
+  async function handleRemove() {
+    setBusy(true);
+    try {
+      await removeSample(ids);
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setBusy(false);
+      onRemoved(); // some may be gone even after an error
+    }
+  }
+
+  return (
+    <div className="notice notice--accent">
+      <Icon name="spark" />
+      <div className="notice__text">
+        <p className="notice__title">You&apos;re exploring a sample semester</p>
+        <p>Remove its courses when you want to add your own.</p>
+      </div>
+      <button type="button" className="btn-secondary" disabled={busy} onClick={handleRemove}>
+        {busy ? 'Removing…' : 'Remove the sample'}
+      </button>
+    </div>
+  );
+}
 
 export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit }) {
   const [courses, setCourses] = useState(null);
@@ -86,134 +168,75 @@ export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit 
     perCourseProgress(schedule, courses).forEach((p) => { progressById[p.id] = p; });
   }
 
-  if (loading) {
-    return (
-      <div className="screen">
-        <div className="courses-header">
-          <h1>Courses</h1>
-        </div>
-        <div className="course-grid">
-          <div className="skeleton" style={{ height: '8rem' }} />
-          <div className="skeleton" style={{ height: '8rem' }} />
-        </div>
-      </div>
-    );
+  function reloadAll() {
+    fetchAll(new AbortController().signal);
   }
 
-  if (error) {
-    return (
-      <div className="screen">
-        <div className="courses-header">
-          <h1>Courses</h1>
-          <button className="btn-primary" onClick={onAddCourse}>
-            Add a course
-          </button>
+  function content() {
+    if (loading) {
+      return (
+        <div className="course-grid" aria-hidden="true">
+          <div className="skeleton" style={{ height: '12rem' }} />
+          <div className="skeleton" style={{ height: '12rem' }} />
         </div>
-        <p className="error">{error}</p>
-        <button
-          className="btn-secondary"
-          onClick={() => {
-            const controller = new AbortController();
-            fetchAll(controller.signal);
-          }}
-        >
-          Try again
-        </button>
-      </div>
+      );
+    }
+    if (error) {
+      return (
+        <>
+          <p className="error" role="alert">{error}</p>
+          <button type="button" className="btn-secondary" onClick={reloadAll}>Try again</button>
+        </>
+      );
+    }
+    if (courses.length === 0) {
+      return (
+        <EmptyState icon="courses" title="No courses yet" body="Add your first course to generate a study plan.">
+          <button type="button" className="btn-primary" onClick={onAddCourse}>Add a course</button>
+        </EmptyState>
+      );
+    }
+    return (
+      <>
+        {courses.some((course) => isSampleCourse(course.id)) && (
+          <SampleNotice
+            ids={courses.map((course) => course.id)}
+            onError={setActionError}
+            onRemoved={() => {
+              reloadAll();
+              onChanged();
+            }}
+          />
+        )}
+        <div className="course-grid">
+          {courses.map((course) => (
+            <CourseCard
+              key={course.id}
+              course={course}
+              progress={progressById[course.id]}
+              busy={openingId !== null}
+              deleting={deletingId === course.id}
+              onEdit={() => handleEdit(course)}
+              onDelete={() => handleDelete(course)}
+            />
+          ))}
+        </div>
+      </>
     );
   }
 
   return (
     <div className="screen">
-      <div className="courses-header">
+      <div className="screen-head">
         <h1>Courses</h1>
-        <button className="btn-primary" onClick={onAddCourse}>
-          Add a course
-        </button>
+        {courses?.length > 0 && (
+          <div className="screen-head__actions">
+            <button type="button" className="btn-primary" onClick={onAddCourse}>Add a course</button>
+          </div>
+        )}
       </div>
-
-      {actionError && (
-        <p className="error action-error" role="alert">
-          {actionError}
-        </p>
-      )}
-
-      {courses.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-state__icon" aria-hidden="true">📚</div>
-          <p className="empty-state__title">No courses yet</p>
-          <p className="empty-state__body">Add your first course to generate a study plan.</p>
-          <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
-        </div>
-      ) : (
-        <div className="course-grid">
-          {courses.map((course) => {
-            const createdDate = formatDate(course.createdAt);
-            const p = progressById[course.id];
-            return (
-              <div key={course.id} className="course-card">
-                <div className="course-card-head">
-                  <span
-                    className="course-card-dot"
-                    style={{ background: courseDotColor(course.id) }}
-                    aria-hidden="true"
-                  />
-                  <span className="course-card-name">{course.name}</span>
-                  <div className="course-card-actions">
-                    <button
-                      className="btn-secondary btn-secondary--small"
-                      onClick={() => handleEdit(course)}
-                      disabled={openingId !== null || deletingId === course.id}
-                      aria-label={`${course.confirmedAt ? 'Edit' : 'Finish review of'} ${course.name}`}
-                    >
-                      {course.confirmedAt ? 'Edit' : 'Finish review'}
-                    </button>
-                    <button
-                      className="btn-delete"
-                      onClick={() => handleDelete(course)}
-                      disabled={deletingId === course.id}
-                      aria-label={`Delete ${course.name}`}
-                    >
-                      {deletingId === course.id ? 'Deleting…' : 'Delete'}
-                    </button>
-                  </div>
-                </div>
-
-                <span className="course-card-meta">
-                  {pluralize(course.moduleCount, 'module')} ·{' '}
-                  {pluralize(course.conceptCount, 'topic')} ·{' '}
-                  {pluralize(course.assessmentCount, 'assessment')}
-                </span>
-
-                {!course.confirmedAt && <span className="course-card-meta">Not reviewed yet</span>}
-
-                {p && p.total > 0 && (
-                  <div className="course-card-progress">
-                    <div
-                      className="progress-bar"
-                      role="progressbar"
-                      aria-valuenow={p.pct}
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-label={`${course.name} progress`}
-                    >
-                      <div
-                        className={`progress-bar__fill${p.done === p.total ? ' progress-bar__fill--done' : ''}`}
-                        style={{ width: `${p.pct}%` }}
-                      />
-                    </div>
-                    <span className="course-card-progress-label">
-                      {p.done} / {p.total} topics
-                    </span>
-                  </div>
-                )}
-
-                {createdDate && <span className="course-card-date">Added {createdDate}</span>}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {actionError && <p className="error" role="alert">{actionError}</p>}
+      {content()}
     </div>
   );
 }

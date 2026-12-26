@@ -9,6 +9,12 @@ import {
   dayLabel,
   shortDate,
   dateWithYear,
+  countOverdue,
+  dailyLoad,
+  nextStudyDay,
+  semesterSpan,
+  shiftDate,
+  weekdayShort,
 } from './dashboard';
 
 describe('toDateStr', () => {
@@ -40,22 +46,23 @@ describe('isRealDate', () => {
 });
 
 describe('upcomingAssessments', () => {
-  const course = (name, date) => ({
+  const course = (name, ...dates) => ({
+    id: name,
     name,
-    nextAssessment: date === undefined ? null : { type: 'exam', date, description: '' },
+    assessments: dates.map((date) => ({ type: 'exam', date, description: '' })),
   });
 
   it('lists only real dates, soonest first, with the days left', () => {
     const courses = [
       course('Undated', 'TBD'),
-      course('Later', '2026-07-20'),
+      course('Later', '2026-07-20', '2026-07-01'),
       course('Impossible', '2026-02-30'),
       course('None'),
       course('Sooner', '2026-07-10'),
     ];
     expect(upcomingAssessments(courses, '2026-07-06')).toEqual([
-      { course: 'Sooner', type: 'exam', date: '2026-07-10', description: '', days: 4 },
-      { course: 'Later', type: 'exam', date: '2026-07-20', description: '', days: 14 },
+      { course: 'Sooner', courseId: 'Sooner', type: 'exam', date: '2026-07-10', description: '', days: 4 },
+      { course: 'Later', courseId: 'Later', type: 'exam', date: '2026-07-20', description: '', days: 14 },
     ]);
   });
 });
@@ -147,5 +154,72 @@ describe('shortDate', () => {
   it('formats a short month + day', () => {
     expect(shortDate('2026-07-08')).toBe('Jul 8');
     expect(shortDate('2026-12-25')).toBe('Dec 25');
+  });
+});
+
+describe('shiftDate', () => {
+  it('counts days across months and years', () => {
+    expect(shiftDate('2026-12-30', 3)).toBe('2027-01-02');
+    expect(shiftDate('2028-03-01', -1)).toBe('2028-02-29');
+  });
+});
+
+describe('weekdayShort', () => {
+  it('names the day of the local date', () => {
+    expect(weekdayShort('2026-07-08')).toBe('Wed');
+  });
+});
+
+describe('nextStudyDay', () => {
+  const plan = { '2026-07-09': ['later'], '2026-07-06': ['today'], '2026-07-07': [], '2026-07-08': ['next'] };
+
+  it('is the first later day with work', () => {
+    expect(nextStudyDay(plan, '2026-07-06')).toEqual({ date: '2026-07-08', tasks: ['next'] });
+    expect(nextStudyDay(plan, '2026-07-09')).toBeNull();
+  });
+});
+
+describe('countOverdue', () => {
+  it('counts only unfinished work before today', () => {
+    const plan = {
+      '2026-07-04': [{ completed: true }, { completed: false }],
+      '2026-07-05': [{ completed: false }],
+      '2026-07-06': [{ completed: false }],
+    };
+    expect(countOverdue(plan, '2026-07-06')).toBe(2);
+  });
+});
+
+describe('dailyLoad', () => {
+  const task = (courseId, minutes) => ({ courseId, courseName: courseId.toUpperCase(), minutes });
+
+  it('adds up the minutes of each course, also for days without work', () => {
+    const plan = { '2026-07-07': [task('cs', 60), task('bio', 30), task('cs', 90)] };
+    expect(dailyLoad(plan, '2026-07-06', 2)).toEqual([
+      { date: '2026-07-06', courses: [], minutes: 0 },
+      {
+        date: '2026-07-07',
+        courses: [
+          { courseId: 'cs', courseName: 'CS', minutes: 150 },
+          { courseId: 'bio', courseName: 'BIO', minutes: 30 },
+        ],
+        minutes: 180,
+      },
+    ]);
+  });
+});
+
+describe('semesterSpan', () => {
+  const exam = (date) => ({ id: 'cs', name: 'CS', assessments: [{ type: 'exam', date, description: '' }] });
+
+  it('places today, the exams and the months between the first and last day', () => {
+    const span = semesterSpan({ '2026-06-21': [] }, [exam('2026-07-11')], '2026-07-06');
+    expect(span.today).toBe(0.75);
+    expect(span.months).toEqual([{ label: 'Jul', at: 0.5 }]);
+    expect(span.assessments).toMatchObject([{ courseId: 'cs', date: '2026-07-11', days: 5, at: 1 }]);
+  });
+
+  it('is empty when everything is on one day', () => {
+    expect(semesterSpan({ '2026-07-06': [] }, [exam('TBD')], '2026-07-06')).toBeNull();
   });
 });

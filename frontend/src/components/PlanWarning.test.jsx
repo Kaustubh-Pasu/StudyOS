@@ -40,7 +40,7 @@ describe('PlanWarning', () => {
     const entry = WARNINGS.assessments[0];
     const merged = { ...WARNINGS, assessments: [{ ...entry, conceptCount: 5 }, { ...entry, conceptCount: 7 }] };
     const { container } = render(<PlanWarning warnings={merged} />);
-    const items = container.querySelectorAll('.plan-warning__item');
+    const items = container.querySelectorAll('.notice__title');
     expect(items).toHaveLength(1);
     expect(items[0].textContent).toBe("12 topics won't fit before your CS 101 exam Jul 10.");
   });

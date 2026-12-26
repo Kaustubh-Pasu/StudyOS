@@ -101,6 +101,18 @@ describe('fields', () => {
     expect(screen.queryByText('Found 1 model.')).toBeNull();
   });
 
+  it('favors no provider on a first run', async () => {
+    mockFetch.mockReset().mockResolvedValueOnce(jsonResponse({ ...SETTINGS, provider: null, ready: false }));
+    await renderSettings();
+    expect(screen.getByLabelText('Provider').selectedOptions[0].textContent).toBe('Choose a provider');
+    expect(screen.queryByLabelText('Model')).toBeNull();
+    expect(saveButton().disabled).toBe(true);
+
+    choose('ollama');
+    expect(screen.getByLabelText('Model').value).toBe('llama-x');
+    expect(saveButton().disabled).toBe(false);
+  });
+
   it('shows an error when settings cannot be loaded', async () => {
     mockFetch.mockReset().mockResolvedValueOnce(jsonResponse({}, false));
     render(<AiProviderSettings />);

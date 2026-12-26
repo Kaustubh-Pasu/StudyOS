@@ -1,6 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { requestJSON } from '../lib/api';
-import { NO_DOCUMENT, addDocument, documentProblem, hasDocument } from '../lib/documents';
+import {
+  NO_DOCUMENT,
+  addDocument,
+  describeDocument,
+  documentProblem,
+  hasDocument,
+} from '../lib/documents';
 import { mayMoveFocus } from '../lib/focus';
 import { toPreviewOutline } from '../lib/outline';
 import DocumentInput from './DocumentInput';
@@ -82,7 +88,7 @@ export default function AddFile({ courseId, draft, disabled, onReading, onChosen
         Add a file
       </h2>
       <p>
-        Slides, notes or a newer syllabus. You choose what to add from it before anything in your
+        Slides, notes, photos or a newer syllabus. You choose what to add from it before anything in your
         course changes.
       </p>
       <DocumentInput
@@ -99,8 +105,7 @@ export default function AddFile({ courseId, draft, disabled, onReading, onChosen
             Stop
           </button>
           <p role="status">
-            Reading {chosen.mode === 'pdf' ? chosen.file.name : 'the pasted text'}… This can take a
-            few minutes with a local model.
+            Reading {describeDocument(chosen)}… This can take a few minutes with a local model.
           </p>
         </div>
       ) : (

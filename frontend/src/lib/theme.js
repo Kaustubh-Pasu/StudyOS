@@ -12,7 +12,7 @@ function prefersDark() {
 
 function resolvedBg(theme) {
   const dark = theme === 'dark' || (theme === 'system' && prefersDark());
-  return dark ? '#191918' : '#f7f7f5';
+  return dark ? '#090e22' : '#eef1f8';
 }
 
 // Applies the theme to <html> and keeps the theme-color meta in sync with the
