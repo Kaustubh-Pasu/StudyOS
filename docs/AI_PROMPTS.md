@@ -34,12 +34,29 @@ routes its response through this before validating.
 
 ---
 
-## 1. Syllabus parsing — `parseSyllabus(syllabusText)`
+## Photos
+
+`parseSyllabus` and `parseAdditionalFile` take a document from `lib/uploads.js`: either
+`{ fileNames, text }` or `{ fileNames, images }`. With images, `askAboutDocument` in `ai.js`
+changes the same prompts in three ways:
+
+- The images go with the message, and the prompt says that the material is in them, in order.
+- The model must leave out what it can't read, and list the photos it couldn't read as
+  `unreadableImages`. The student sees those names. If it lists all of them, nothing is stored.
+- A text-only model can answer from the prompt alone and invent a course. `images` in
+  `providers/catalog.js` says how that is prevented for each provider: ask it whether the model
+  reads images, rely on its refusal, or, for a server StudyOS knows nothing about, add an image
+  that shows a random number and refuse the answer unless the model reads it back
+  (`services/imageCheck.js`).
+
+---
+
+## 1. Syllabus parsing — `parseSyllabus(document)`
 
 **Called from:** `POST /upload`.
 
-**Input:** raw syllabus text (pasted, or extracted from a PDF via
-`pdf-parse` in `lib/uploads.js`).
+**Input:** the syllabus as text (pasted, or extracted from a PDF via `pdf-parse` in
+`lib/uploads.js`) or as photos.
 
 **Output contract** (`SCHEMA` in `ai.js`):
 ```json
@@ -70,13 +87,13 @@ parse or validate.
 
 ---
 
-## 2. Added file — `parseAdditionalFile(outlineText, documentText)`
+## 2. Added file — `parseAdditionalFile(outlineText, document)`
 
 **Called from:** `POST /courses/:id/files/preview`, when the student adds a file to a course
 in the editor.
 
 **Input:** the draft of the course, as `describeOutline` in `services/suggestions.js` writes
-it, and the text of the document. Each item has a short label:
+it, and the document. Each item has a short label:
 
 ```
 M1 Recursion

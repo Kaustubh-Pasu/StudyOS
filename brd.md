@@ -31,10 +31,11 @@ A personal web application that ingests a course syllabus, extracts every module
 ## Core Features
 
 ### 1. Syllabus Upload & Parsing
-- User uploads a PDF or pastes syllabus text per course
+- User uploads a PDF, adds photos or screenshots, or pastes syllabus text per course
+- iPhone photos (HEIC) are converted automatically, and a model that can't read images is refused instead of trusted
 - The chosen AI model parses the syllabus and returns structured JSON: modules, concepts per module, quiz/exam dates, and due dates
 - If the syllabus lacks clearly defined concepts (e.g. only lists textbook chapters), the editor names the modules without concepts, and the user adds the relevant textbook or other material there
-- User can add more files to a course at any time (PDF or pasted text); a file only suggests concepts, modules and dates, the user chooses which to add, and their own dates stay selected when the file disagrees
+- User can add more files to a course at any time (PDF, photos or pasted text); a file only suggests concepts, modules and dates, the user chooses which to add, and their own dates stay selected when the file disagrees
 - User reviews what was found, and can reopen the same editor at any time to correct names, dates, modules and concepts
 - Saving an edit updates the plan; renaming or moving a concept keeps its progress, and finished work is deleted only after the user confirms it
 
@@ -59,7 +60,7 @@ A personal web application that ingests a course syllabus, extracts every module
 ### 5. Daily Schedule View
 - Outputs a daily task list per course: what concept to study, from which course
 - Per-course toggle: **On Pace** (match class schedule) vs. **Ahead** (aim to finish each module 7 days before its assessment, since StudyOS knows assessment dates but not class dates)
-- User marks concepts complete; progress is stored locally, separately from the plan, so rescheduling never erases it
+- User marks concepts complete, or takes that back; progress is stored locally, separately from the plan, so rescheduling never erases it
 
 ### 6. Your Data
 - Settings shows what StudyOS stores and where
@@ -68,6 +69,10 @@ A personal web application that ingests a course syllabus, extracts every module
 - Adding courses never changes existing courses, finished work or study hours, and leaves out the file's finished work unless asked
 - A file is checked in full before anything changes; an import happens completely or not at all
 - User deletes everything after typing a confirmation; there is no undo
+
+### 7. First Look
+- User can open a made-up sample semester without a syllabus or an AI provider, and remove it again
+- Every screen works on a phone, a tablet and a computer, in a light and a dark theme
 
 ---
 

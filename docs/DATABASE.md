@@ -56,7 +56,8 @@ courses ─< course_files
   `completions`, so rescheduling cannot erase finished work. Finishing a task
   (`completeConcept`) inserts the completion, keeping the date and position the
   task was planned for, and removes its `plan` row, in one transaction.
-  Finishing twice is a no-op that keeps the first `finished_on`.
+  Finishing twice is a no-op that keeps the first `finished_on`. `reopenConcept` does the
+  opposite, and puts the task back on the same date and position.
 - **`GET /schedule` joins both tables.** Finished tasks stay on their planned
   date, which keeps the calendar, course progress and the streak intact.
 - **Study mode lives on the course** (`courses.mode`: `on-pace`, `ahead` or

@@ -71,6 +71,16 @@ to add. Nothing is stored until Save. The AI's answer can't express a removal or
 date for an assessment, the student's date stays selected. Only the file's name and the time are
 kept.
 
+**Photos are converted in the browser, and checked before a model invents something.**
+The browser turns every photo into an upright JPEG of at most 2,000 pixels, without its location
+data, so every provider gets a kind it can read. HEIC is opened by the browser itself where it can
+(Safari), and otherwise by `heic-to`, a 3 MB file that is only loaded then. Models that can't
+read images are caught before or after they answer (`docs/AI_PROMPTS.md`). Photos aren't kept.
+
+**No AI provider is preselected.**
+Until one is chosen, nothing is sent anywhere. The plan, the calendar, replanning from today and
+the sample semester work without one.
+
 **The student's hours are kept, and impossible plans are reported.**
 If the work before an assessment won't fit in the daily hours, the plan doesn't
 quietly exceed them. `GET /schedule/warnings` names the assessments affected and a
@@ -118,6 +128,10 @@ Docker already runs StudyOS locally on every system, so it was removed instead o
   for little gain. An official SDK per provider would mean near-identical files.
 - **No `openai` package** — the API is one streamed request. `undici` is used for it because
   Node's built-in `fetch` gives up after 5 minutes, too soon for slow local models.
+- **`heic-to`, unmodified and in a file of its own** — converting on the server would need a native
+  library in the Docker image. It is under the LGPL, which asks that people can replace it; that is
+  why it isn't bundled with the app's own code. Its license is in
+  `frontend/public/third-party-licenses.txt`.
 - **Ollama's own API, not its OpenAI-style one** — only the native API can set the
   context size, and without it long syllabi are cut off with no warning.
 - **The backend listens on this computer only** — there is no login, so anyone on

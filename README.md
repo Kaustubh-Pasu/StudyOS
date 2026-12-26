@@ -1,104 +1,62 @@
 # StudyOS
 
-StudyOS turns a course syllabus into a day-by-day study plan — it tells you
-exactly what to study today, not just what's due and when.
+**Turns your syllabus into a day-by-day study plan, so you know what to study today and
+not only what's due.**
 
-It's a personal tool: upload a syllabus, and the AI model you choose, hosted or
-local, extracts every module and topic. StudyOS weights them by difficulty
-and how close they are to a quiz or exam, and lays them out across the days
-you're actually free to study. No accounts, no cloud service — your data lives
-in a single SQLite file next to the backend code.
+![Opening the sample semester, finishing today's topics and looking at the month](docs/images/demo.gif)
 
----
+Give it a syllabus as a PDF, as photos or as text. The AI model you choose, hosted or on your
+own computer, finds the topics and exam dates. StudyOS then spreads the topics over the days
+you can study, with the ones for the next exam first. It runs on your computer, without
+an account, and keeps its data there.
 
-## Features
+## Quickstart
 
-- **Bring your own AI** — Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio
-  or any OpenAI-compatible server.
-- **Syllabus upload & parsing** — PDF or pasted text, per course. The AI
-  returns structured modules, topics, difficulty scores, and assessment
-  dates.
-- **Fix what the AI gets wrong** — correct names, difficulty and exam dates, and
-  add, move or remove topics and modules, right after the upload or any time
-  later. The plan updates when you save, and finished work is only deleted if
-  you confirm it.
-- **Add files at any time** — add slides, notes or a newer syllabus (PDF or pasted
-  text) to a course. StudyOS shows what is new, what you already have and which dates
-  differ, and you choose what to add. This also fills modules the syllabus left without
-  topics, for example when it only lists textbook chapters.
-- **Setup chat** — a short conversation with the assistant collects your
-  available days, daily study hours, and per-course mode (On Pace vs.
-  Ahead) before generating a plan. Revisitable any time.
-- **Schedule generation** — a day-by-day plan across every course,
-  prioritizing topics closest to their next assessment. Every topic is
-  placed, and if work won't fit in your daily hours before a quiz or exam,
-  StudyOS says which one and what would fix it.
-- **Progress you can trust** — finished work is stored apart from the plan, so
-  rescheduling never erases it.
-- **Daily + calendar schedule views** — work the plan as a focused daily
-  list, or see the whole month at a glance.
-- **Chatbot rescheduler** — tell it you missed some days or your
-  availability changed; it rebuilds the plan from today without losing
-  completed work or scheduling into the past. **Ahead** aims to finish a
-  course's modules a week before each assessment.
-- **Your data, in your hands** — see what StudyOS stores and where, export it to
-  one file, restore it or add courses from someone else's, and delete everything,
-  all from Settings.
-- **Multi-course management** — see every course you've added with
-  module/topic counts, add another from the Courses view or the
-  schedule's empty state, and remove one when a semester ends.
+You need [Docker](https://docs.docker.com/get-started/get-docker/).
 
----
+```bash
+git clone https://github.com/Kaustubh-Pasu/studyos.git
+cd studyos
+docker compose up -d --build
+```
 
-## Stack
+Open **http://localhost:3000** and choose **Explore a sample**. It loads a made-up semester with
+four courses, and needs no syllabus or AI key. To add your own courses, remove the sample in
+**Courses** and pick an AI provider in **Settings**.
 
-| Layer | Technology |
+| | |
 |---|---|
-| Frontend | Vite 5 + React 18 (plain JS/JSX), single-file CSS (`frontend/src/index.css`) |
-| Backend | Node.js 24 + Express 4 |
-| AI | Your choice of provider — see [AI providers](#ai-providers) |
-| Storage | SQLite (`node:sqlite`, built into Node 24) in `backend/data/studyos.db` |
-| Auth | None — personal, local, single-user tool |
-| Tests | Jest + Supertest (backend), Vitest (frontend) |
-| Deploy | Docker Compose (Node backend image + nginx-served frontend image) |
-| Desktop | Self-contained macOS app via Electron 31 + electron-builder (`desktop/`) — needs a newer Electron, see [Desktop app](#desktop-app-macos) |
+| Stop | `docker compose down` |
+| Update | `git pull`, then `docker compose up -d --build` |
+| Back up | **Settings → Your data → Export** |
+
+Your courses and progress stay when you stop, update or rebuild. See [Your data](#your-data).
 
 ---
 
-## Quickstart (Docker)
+## What it does
 
-```bash
-cp .env.example .env
-# optional: edit .env to set a provider, or choose one later in Settings
+![The Today screen: the semester as a path with every exam on it, today's topics, what is coming up and the hours of the next days](docs/images/today.png)
 
-docker compose up --build
-```
+- **Reads your syllabus.** PDF, pasted text, or up to 8 photos and screenshots, including
+  iPhone photos (HEIC), which are converted in your browser.
+- **Lets you fix what the AI got wrong.** Correct names, difficulty and dates, and add,
+  move or remove topics, right after the upload or any time later. The plan follows.
+- **Plans every topic.** Harder topics get more time, and the next exam comes first. If the work
+  won't fit in your hours before an exam, StudyOS says which one and what would fix it.
+- **Recovers from missed days.** Replan with one button, or tell the assistant what changed.
+  Finished work is stored apart from the plan, so rescheduling never erases it.
+- **Takes more material later.** Add slides, notes or a newer syllabus to a course. StudyOS
+  shows what is new and which dates differ, and you choose what to add.
+- **Works with your AI.** Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio or any
+  OpenAI-compatible server.
+- **Gives you your data.** See what is stored, export it, import it or delete it all.
 
-Open **http://localhost:3000**. The frontend container serves on port 80
-internally (mapped to host `3000`); the backend listens on `3001` (mapped
-1:1) and the frontend is built to call it at `http://localhost:3001` — see
-`docker-compose.yml`. Both ports are published on `127.0.0.1` only, so other
-computers on your network can't reach StudyOS (there is no login).
+![The month, with the topics of each day and every quiz and exam in its course's color](docs/images/calendar.png)
 
-### Back up your data
+It has a light and a dark theme, and adapts to a phone's screen.
 
-Open **Settings → Your data** and choose **Export**. See
-[Your data](#your-data) for what the file holds and how to restore it.
-
-You can also copy the database itself out of the `backend_data` volume. Stop the
-backend first so no write is half-finished:
-
-```bash
-docker compose stop backend
-docker compose cp backend:/app/data/studyos.db ./studyos-backup.db
-docker compose start backend
-```
-
-### Upgrading from the JSON version
-
-Older versions kept data in `courses/`, `preferences.json` and `schedule.json`.
-On first start, StudyOS imports them into the database automatically and leaves
-the old files untouched. See [`docs/DATABASE.md`](docs/DATABASE.md).
+![StudyOS at phone size: today's plan, the month in the dark theme, and a syllabus added as photos](docs/images/phone.png)
 
 ---
 
@@ -108,7 +66,7 @@ Pick a provider in **Settings**, or set it in `.env`. You only need one.
 
 | Provider | What you need | `.env` |
 |---|---|---|
-| Google Gemini (default) | [API key](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` |
+| Google Gemini | [API key](https://aistudio.google.com/apikey) | `GEMINI_API_KEY` |
 | OpenAI | [API key](https://platform.openai.com/api-keys) | `OPENAI_API_KEY` |
 | Anthropic | [API key](https://platform.claude.com/settings/keys) | `ANTHROPIC_API_KEY` |
 | Mistral | [API key](https://console.mistral.ai/api-keys) | `MISTRAL_API_KEY` |
@@ -119,10 +77,12 @@ Pick a provider in **Settings**, or set it in `.env`. You only need one.
 In Settings, **Load models** lists what the provider offers and checks that the
 connection works. In `.env`, set `AI_PROVIDER` and `AI_MODEL`.
 
-- **Privacy:** hosted providers receive the text of your files and your chat messages.
+- **Privacy:** hosted providers receive the text of your files, your photos and your chat messages.
   Adding a file to a course also sends the course's topic names and dates, so new topics can
   be matched to yours. Ollama and LM Studio keep all of this on your own computer. StudyOS
   keeps only the names of your files.
+- **Photos** need a model that reads images. StudyOS checks this before it sends them, or
+  passes on the provider's refusal, so a text-only model can't invent a course.
 - **Stopping a read:** StudyOS stops waiting, but the provider may still finish the request
   and charge for it.
 - **Local model quality:** reading a syllabus means returning a lot of
@@ -139,68 +99,36 @@ it with `generate` and `listModels`.
 
 ---
 
-## Local development (without Docker)
+## Local development
 
-Requires **Node.js 24 or newer** (the backend uses the built-in `node:sqlite`).
-Run the backend and frontend in two terminals:
-
-```bash
-# Backend — http://localhost:3001
-cd backend
-npm install
-npm run dev
-
-# Frontend — http://localhost:5173
-cd frontend
-npm install
-npm run dev
-```
-
-The backend reads its config from `.env` (or exported environment
-variables). If you need the frontend dev server to call a backend at
-something other than `http://localhost:3001`, set `VITE_API_BASE` in
-`frontend/.env.local` — see `frontend/src/lib/api.js`.
-
----
-
-## Desktop app (macOS)
-
-> **Currently not buildable.** The desktop app bundles Electron 31, whose Node
-> lacks `node:sqlite`, which the backend now needs. Desktop builds won't work
-> until Electron is upgraded. Use Docker or the local dev servers meanwhile.
-
-StudyOS also ships as a self-contained macOS app — double-click to launch,
-with no terminal and no separate server to start. The Electron shell in
-`desktop/` forks the existing Express backend as a child process, points its
-data directory at `~/Library/Application Support/StudyOS/`, and has that
-backend serve the built React frontend. The whole app therefore runs on a
-single local origin: no CORS, and nothing exposed to the network (the
-bundled backend binds `127.0.0.1` only).
-
-Because a shipped app has no `.env`, you choose an AI provider in the app's
-**Settings** screen; it's saved in that data directory and read per request.
+Needs **Node.js 24 or newer**, because the backend uses the built-in `node:sqlite`. Run each
+half in its own terminal:
 
 ```bash
-cd desktop
-npm install
-npm start          # dev run against the repo's backend/ and frontend/dist
-npm run dist       # build a distributable .app + .dmg into desktop/dist/
+cd backend && npm install && npm run dev     # http://localhost:3001
+cd frontend && npm install && npm run dev    # http://localhost:5173
 ```
 
-`npm run dist` first stages a production-only copy of the backend and a
-same-origin frontend build (`scripts/prepare-resources.mjs`), then packages
-them with electron-builder. The build is unsigned (no Apple Developer ID), so
-the first launch needs a right-click → **Open** to get past Gatekeeper.
+Run the tests with `npm test` in either folder.
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 18 and Vite 8, plain JSX, one stylesheet (`frontend/src/index.css`) |
+| Backend | Node.js 24 and Express 4 |
+| Storage | SQLite (`node:sqlite`, built into Node) |
+| Tests | Jest and Supertest (backend), Vitest and Testing Library (frontend) |
+| Deployment | Docker Compose: a Node image, and nginx for the built frontend |
 
 ---
 
 ## Environment variables
 
-All optional. Values saved in Settings take priority over the AI ones.
+All optional. To use them, copy `.env.example` to `.env`. Values saved in Settings take priority
+over the AI ones.
 
 | Variable | Description |
 |---|---|
-| `AI_PROVIDER` | `gemini` (default), `openai`, `anthropic`, `mistral`, `ollama`, `lmstudio` or `openai-compatible`. |
+| `AI_PROVIDER` | `gemini`, `openai`, `anthropic`, `mistral`, `ollama`, `lmstudio` or `openai-compatible`. |
 | `AI_MODEL` | Model for `AI_PROVIDER`. Only Gemini has a default (`gemini-2.5-flash`). |
 | `GEMINI_MODEL` | Gemini model, used when `AI_MODEL` doesn't apply. |
 | Provider keys and URLs | See [AI providers](#ai-providers). |
@@ -209,11 +137,8 @@ All optional. Values saved in Settings take priority over the AI ones.
 | `HOST` | Interface the backend listens on. Defaults to `127.0.0.1`, so only this computer can connect; the Docker image sets `0.0.0.0`. Opening it up is not enough on its own: see [Using your own server](#using-your-own-server). |
 | `ALLOWED_HOSTS` | Extra host names or addresses StudyOS may be opened with, separated by commas, without `http://` or a port. Empty by default: only `localhost`, `127.0.0.1` and `[::1]` are answered. `*` doesn't work. |
 | `STUDYOS_IN_DOCKER` | Set by the Docker image so Settings can explain that the data is in a Docker volume. You don't need to set it. |
-| `FRONTEND_DIST` | If set, the backend also serves this built frontend directory (used by the desktop app for same-origin serving). |
 | `FRONTEND_URL` | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
 | `VITE_API_BASE` | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
-
-See `.env.example` for a template.
 
 ### Using your own server
 
@@ -235,7 +160,7 @@ uses Docker and a server called `studyos.home`:
 2. `FRONTEND_URL: http://studyos.home:3000` under the backend's `environment` in
    `docker-compose.yml`, which doesn't pass it through by default.
 3. `VITE_API_BASE: http://studyos.home:3001` under the frontend's build `args` in
-   `docker-compose.yml`. Rebuild afterwards with `docker compose up --build`.
+   `docker-compose.yml`. Rebuild afterwards with `docker compose up -d --build`.
 4. Both `ports` entries in `docker-compose.yml`, which are published on
    `127.0.0.1` only. Without Docker, set `HOST` instead.
 
@@ -244,31 +169,6 @@ from another computer, by tunnel or by name, has not been tested.
 
 **Updating from an older version?** If you already open StudyOS from another
 computer by its name or address, set `ALLOWED_HOSTS` or it will stop loading.
-
----
-
-## Running tests
-
-```bash
-cd backend && npm test    # Jest + Supertest
-cd frontend && npm test   # Vitest
-```
-
----
-
-## Data storage
-
-StudyOS keeps its data in a SQLite database under `backend/data/`
-(gitignored, created automatically on first start):
-
-```
-backend/data/
-├── studyos.db              # courses, concepts, preferences, the plan and finished work
-└── settings.json           # AI provider, models and API keys (stored as plain text)
-```
-
-See `docs/DATABASE.md` for the tables, and how data from older versions is
-imported.
 
 ---
 
@@ -290,9 +190,37 @@ imported.
   including API keys. There is no undo, so export first. Keys set in `.env` and
   files you already exported are not deleted.
 
-With Docker, the data is in the `backend_data` volume, which you can't open in
-Finder or File Explorer; Export is the way to get a copy. `docker compose down -v`
-deletes it.
+### Where it is
+
+Everything is in two files, and never leaves your computer except for what your AI
+provider has to read:
+
+| File | Holds |
+|---|---|
+| `studyos.db` | Courses, study hours, the plan and finished work ([SQLite](docs/DATABASE.md)) |
+| `settings.json` | AI provider, model and API keys, as plain text |
+
+PDFs and photos are read once and not kept; only their names are.
+
+With Docker, both files are in a Docker volume, `studyos_backend_data` (named after the
+folder you cloned into). It stays when you stop,
+update or rebuild StudyOS. Only `docker compose down -v` deletes it. You can't open a
+volume in Finder or File Explorer, so to copy the files themselves, stop the backend first
+so no write is half-finished:
+
+```bash
+docker compose stop backend
+docker compose cp backend:/app/data ./studyos-backup
+docker compose start backend
+```
+
+Without Docker, they are in `backend/data/`.
+
+### Upgrading from the JSON version
+
+Older versions kept data in `courses/`, `preferences.json` and `schedule.json`.
+On first start, StudyOS imports them into the database automatically and leaves
+the old files untouched. See [`docs/DATABASE.md`](docs/DATABASE.md).
 
 ---
 
@@ -300,69 +228,44 @@ deletes it.
 
 ```
 studyos/
-├── backend/
-│   ├── src/
-│   │   ├── index.js              # Express app + route mounting
-│   │   ├── routes/                # upload, chat, preferences, schedule, courses, settings, data
-│   │   ├── services/
-│   │   │   ├── ai.js              # prompts and checks for every AI feature
-│   │   │   ├── providers/         # one adapter per kind of AI provider
-│   │   │   ├── scheduler.js       # pure scheduling logic
-│   │   │   ├── planner.js         # loads data, runs the scheduler, saves the plan
-│   │   │   ├── outline.js         # pure: rules for editing a course
-│   │   │   ├── courseEditor.js    # saves an edited course and replans
-│   │   │   ├── suggestions.js     # pure: what an added file would change
-│   │   │   ├── backupFile.js      # pure: builds and checks the export file
-│   │   │   └── ownData.js         # export, import and delete everything
-│   │   ├── db/                    # SQLite storage, schema versions, one-time JSON import
-│   │   ├── lib/                   # paths, dates, today, errors, uploads, AI settings
-│   │   └── __tests__/             # Jest + Supertest
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx                 # view-state routing
-│   │   ├── components/             # CourseCreation, CourseEditor, AddFile, FileSuggestions,
-│   │   │                           # SetupChat, ScheduleView, CalendarView,
-│   │   │                           # RescheduleModal, CoursesView, Sidebar, Settings,
-│   │   │                           # DataSettings, ImportPanel, DeleteDataPanel
-│   │   └── lib/
-│   │       ├── api.js              # API_BASE — the only place a base URL is defined
-│   │       └── calendar.js         # calendar grid/date helpers
-│   └── Dockerfile
-├── desktop/                        # Electron shell → self-contained macOS app
-│   ├── main.js                     # forks the backend, waits for /health, opens the window
-│   ├── preload.js
-│   ├── scripts/prepare-resources.mjs  # stages prod backend + same-origin frontend build
-│   └── electron-builder.yml
-├── docs/                           # API.md, DATABASE.md, AI_PROMPTS.md, FRONTEND.md, ...
-├── docker-compose.yml
-├── brd.md                          # product requirements
-└── CLAUDE.md                       # conventions for AI-assisted development
+├── backend/src/
+│   ├── index.js         # Express app
+│   ├── routes/          # upload, chat, preferences, schedule, courses, settings, data
+│   ├── services/
+│   │   ├── ai.js            # prompts and checks for every AI feature
+│   │   ├── providers/       # one adapter per kind of AI provider
+│   │   ├── scheduler.js     # pure: places work and finds what won't fit
+│   │   ├── planner.js       # loads data, runs the scheduler, saves the plan
+│   │   ├── suggestions.js   # pure: what an added file would change
+│   │   └── …                # the course editor, export and import
+│   ├── db/              # SQLite storage, schema versions, one-time import of older data
+│   ├── lib/             # paths, dates, uploads, images, errors, AI settings
+│   └── __tests__/
+├── frontend/src/
+│   ├── App.jsx          # which screen is shown
+│   ├── components/      # one file per screen or part of one
+│   ├── lib/             # API calls and pure helpers, each with its tests
+│   └── index.css        # the whole design, from tokens to screens
+├── docs/                # the documents below, and the pictures in this file
+└── docker-compose.yml
 ```
-
----
 
 ## Documentation
 
-- [`brd.md`](brd.md) — product requirements
-- [`dev-flow.md`](dev-flow.md) — feature-by-feature build order
-- [`docs/API.md`](docs/API.md) — backend routes
-- [`docs/DATABASE.md`](docs/DATABASE.md) — the SQLite schema and the import of older data
-- [`docs/AI_PROMPTS.md`](docs/AI_PROMPTS.md) — the AI prompts and provider adapters
-- [`docs/FRONTEND.md`](docs/FRONTEND.md) — component map and view flow
-- [`CLAUDE.md`](CLAUDE.md) — conventions for AI-assisted development
+- [`brd.md`](brd.md): product requirements
+- [`docs/API.md`](docs/API.md): backend routes
+- [`docs/DATABASE.md`](docs/DATABASE.md): the SQLite schema and the import of older data
+- [`docs/AI_PROMPTS.md`](docs/AI_PROMPTS.md): the AI prompts and what they return
+- [`docs/FRONTEND.md`](docs/FRONTEND.md): components, view flow and the design
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): what was chosen, and why
+- [`docs/ERRORS.md`](docs/ERRORS.md): error messages and their fixes
 
----
+## Scope
 
-## A note on scope
-
-StudyOS is built for one person, running locally or on a private server they
-control. There's no login, no multi-user support, and no cloud service —
-that tradeoff is what keeps the project simple and easy to self-host. See
-`brd.md` for the full product scope.
-
----
+StudyOS is built for one person, on their own computer or a private server they control. There is
+no login, no multi-user support and no cloud service, which keeps it simple to run yourself.
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+MIT, see [`LICENSE`](LICENSE). The licenses of the software in the app are in
+[`third-party-licenses.txt`](frontend/public/third-party-licenses.txt).
