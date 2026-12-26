@@ -137,9 +137,8 @@ export function perCourseProgress(schedule, courses) {
 
 // "Today" / "Tomorrow" / "In 4d" — pass { capitalize: false } for inline use.
 export function dayLabel(days, { capitalize = true } = {}) {
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Tomorrow';
-  return capitalize ? `In ${days}d` : `in ${days}d`;
+  const label = days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days}d`;
+  return capitalize ? label : label.toLowerCase();
 }
 
 const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

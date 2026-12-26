@@ -138,21 +138,33 @@ export function buildSampleExport(today) {
   };
 }
 
-const FAILED = 'Failed to load the sample.';
+const LOAD_FAILED = 'Failed to load the sample.';
+const REMOVE_FAILED = 'Failed to remove the sample.';
+
+const storedCourses = (failed) => requestJSON(`/courses?today=${localToday()}`, undefined, failed);
+
+const replaceEverything = (file, failed) =>
+  sendJSON('/data/import', 'POST', { mode: 'replace', file, today: localToday() }, failed);
 
 // Importing it replaces everything, so it is only for a StudyOS without courses.
 export async function loadSample() {
-  const today = localToday();
-  const courses = await requestJSON(`/courses?today=${today}`, undefined, FAILED);
-  if (courses.length > 0) throw new Error('You already have courses, so the sample was not loaded.');
-  await sendJSON('/data/import', 'POST', { mode: 'replace', file: buildSampleExport(today), today }, FAILED);
-  await sendJSON('/schedule/generate', 'POST', { today }, FAILED);
+  if ((await storedCourses(LOAD_FAILED)).length > 0) {
+    throw new Error('You already have courses, so the sample was not loaded.');
+  }
+  await replaceEverything(buildSampleExport(localToday()), LOAD_FAILED);
+  await sendJSON('/schedule/generate', 'POST', { today: localToday() }, LOAD_FAILED);
 }
 
-// `ids` are the stored courses; the student's own are kept.
-export async function removeSample(ids) {
-  for (const id of ids.filter(isSampleCourse)) {
+// The student's own courses are kept. Without any, the sample's study hours go too, so that
+// they don't pass for the student's.
+export async function removeSample() {
+  const courses = await storedCourses(REMOVE_FAILED);
+  if (courses.every(({ id }) => isSampleCourse(id))) {
+    await replaceEverything({ app: 'studyos', formatVersion: 1, courses: [] }, REMOVE_FAILED);
+    return;
+  }
+  for (const { id } of courses.filter((course) => isSampleCourse(course.id))) {
     const path = `/courses/${encodeURIComponent(id)}?today=${localToday()}`;
-    await requestJSON(path, { method: 'DELETE' }, 'Failed to remove the sample.');
+    await requestJSON(path, { method: 'DELETE' }, REMOVE_FAILED);
   }
 }

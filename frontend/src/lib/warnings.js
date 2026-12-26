@@ -22,7 +22,7 @@ function itemText(assessment, fix) {
 function adviceText(fix) {
   switch (fix?.action) {
     case 'reschedule':
-      return 'Reschedule to fit them in.';
+      return 'Replan to fit them in.';
     case 'increase_hours':
       return `${fix.dailyHours} h/day would cover them.`;
     default:

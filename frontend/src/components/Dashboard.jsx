@@ -146,6 +146,9 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
   const streak = computeStreak(plan, todayStr) + (allDone ? 1 : 0);
   const span = hasPlan ? semesterSpan(plan, courses, todayStr) : null;
 
+  // Not twice: the warning has the same button when planning again solves it.
+  const offerReplan = !needsSetup && warnings?.fix?.action !== 'reschedule';
+
   const setupPrompt = needsSetup && courses.length > 0 && (
     <div className="notice notice--accent">
       <Icon name="tune" />
@@ -190,7 +193,11 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
         {allDone && <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>}
       </header>
 
-      <PlanWarning warnings={warnings} onReschedule={() => setModalOpen(true)} />
+      <PlanWarning
+        warnings={warnings}
+        onReschedule={() => setModalOpen(true)}
+        onReplanned={handleRescheduled}
+      />
 
       {error && <p className="error" role="alert">{error}</p>}
       {!error && schedule === null && (
@@ -214,7 +221,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
       {hasPlan && (
         <>
           {setupPrompt}
-          {!needsSetup && <Overdue count={countOverdue(plan, todayStr)} onReplanned={handleRescheduled} />}
+          {offerReplan && <Overdue count={countOverdue(plan, todayStr)} onReplanned={handleRescheduled} />}
           <div className="dash-columns">
             <section className="dash-section" aria-labelledby="today-title">
               <div className="section-header">

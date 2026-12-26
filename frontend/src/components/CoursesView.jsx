@@ -58,13 +58,13 @@ function CourseCard({ course, progress, busy, deleting, onEdit, onDelete }) {
   );
 }
 
-function SampleNotice({ ids, onRemoved, onError }) {
+function SampleNotice({ onRemoved, onError }) {
   const [busy, setBusy] = useState(false);
 
   async function handleRemove() {
     setBusy(true);
     try {
-      await removeSample(ids);
+      await removeSample();
     } catch (err) {
       onError(err.message);
     } finally {
@@ -200,7 +200,6 @@ export default function CoursesView({ onAddCourse, onChanged = () => {}, onEdit 
       <>
         {courses.some((course) => isSampleCourse(course.id)) && (
           <SampleNotice
-            ids={courses.map((course) => course.id)}
             onError={setActionError}
             onRemoved={() => {
               reloadAll();

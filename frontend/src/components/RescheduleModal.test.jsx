@@ -66,7 +66,7 @@ describe('RescheduleModal', () => {
 
     const banner = (await screen.findByText(/aren't planned/)).closest('[role="status"]');
     expect(banner.textContent).toContain("3 topics aren't planned before your CS 101 exam Jul 10.");
-    expect(banner.textContent).toContain('Reschedule to fit them in.');
+    expect(banner.textContent).toContain('Replan to fit them in.');
     expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull();
     expect(onRescheduled).toHaveBeenCalled();
   });

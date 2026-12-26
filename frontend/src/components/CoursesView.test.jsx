@@ -63,6 +63,17 @@ describe('the sample semester', () => {
     expect(deleted()[0]).toContain('/courses/sample-cs?today=');
   });
 
+  it('takes its study hours along when there are no other courses', async () => {
+    await open(undefined, [SAMPLE]);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove the sample' }));
+
+    const imports = () => fetch.mock.calls.filter(([url]) => url.endsWith('/data/import'));
+    await waitFor(() => expect(imports()).toHaveLength(1));
+    const { mode, file } = JSON.parse(imports()[0][1].body);
+    expect(mode).toBe('replace');
+    expect(file).toEqual({ app: 'studyos', formatVersion: 1, courses: [] });
+  });
+
   it('is not mentioned otherwise', async () => {
     await open();
     expect(screen.queryByRole('button', { name: 'Remove the sample' })).toBeNull();

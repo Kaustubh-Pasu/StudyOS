@@ -47,8 +47,8 @@ export default function App() {
 
   // Re-checks whether saved preferences (setup) exist and an AI provider is
   // ready, syncing the flags that gate the sidebar's setup link and the
-  // AI provider banner. Reused on mount and after course deletions (deleting the last course
-  // clears preferences server-side) — so it must flip flags back to false too.
+  // AI provider banner. Reused after data was imported or deleted, so it must be able to turn
+  // them off again too.
   function refresh(signal) {
     fetch(`${API_BASE}/preferences`, { signal })
       .then((res) => setSetupDone(res.ok))

@@ -45,9 +45,16 @@ describe('PlanWarning', () => {
     expect(items[0].textContent).toBe("12 topics won't fit before your CS 101 exam Jul 10.");
   });
 
+  it('offers to plan again when that solves it', () => {
+    const replan = { ...WARNINGS, fix: { action: 'reschedule' } };
+    render(<PlanWarning warnings={replan} onReschedule={() => {}} onReplanned={() => {}} />);
+    screen.getByRole('button', { name: 'Replan from today' });
+    expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull();
+  });
+
   it('offers a Reschedule button when given a handler', () => {
     const onReschedule = vi.fn();
-    render(<PlanWarning warnings={WARNINGS} onReschedule={onReschedule} />);
+    render(<PlanWarning warnings={WARNINGS} onReschedule={onReschedule} onReplanned={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
     expect(onReschedule).toHaveBeenCalledTimes(1);
   });

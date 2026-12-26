@@ -140,6 +140,7 @@ describe('dayLabel', () => {
     expect(dayLabel(1)).toBe('Tomorrow');
     expect(dayLabel(4)).toBe('In 4d');
     expect(dayLabel(4, { capitalize: false })).toBe('in 4d');
+    expect(dayLabel(1, { capitalize: false })).toBe('tomorrow');
   });
 });
 

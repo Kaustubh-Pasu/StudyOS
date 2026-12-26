@@ -35,7 +35,7 @@ describe('warningLines', () => {
       items: [
         { key: 'c1|exam|2026-07-10', text: "3 topics aren't planned before your CS 101 exam Jul 10." },
       ],
-      advice: 'Reschedule to fit them in.',
+      advice: 'Replan to fit them in.',
     });
   });
 

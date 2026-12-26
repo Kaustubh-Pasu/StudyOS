@@ -243,6 +243,13 @@ describe('work left from earlier days', () => {
     expect(callsTo(fetchMock, '/chat')).toHaveLength(0);
   });
 
+  it('is only mentioned once when the warning offers to plan again', async () => {
+    stubApi({ schedule: OVERDUE, warnings: { ...WARNINGS, fix: { action: 'reschedule' } } });
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByText('Replan to fit them in.');
+    expect(screen.getAllByRole('button', { name: 'Replan from today' })).toHaveLength(1);
+  });
+
   it('is not offered before setup, or when nothing is left', async () => {
     stubApi({ schedule: OVERDUE });
     render(<Dashboard needsSetup />);
