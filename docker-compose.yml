@@ -19,11 +19,16 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       DATA_DIR: /app/data
     volumes:
-      - backend_data:/app/data
+      - backend_data:/app/data # your courses and settings; stays when the containers are rebuilt
     extra_hosts:
       - "host.docker.internal:host-gateway" # needed on Linux
     ports:
       - "127.0.0.1:3001:3001" # there is no login, so only this computer can connect
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
 
   frontend:
     build:
@@ -34,7 +39,8 @@ services:
     ports:
       - "127.0.0.1:3000:80" # same reason as the backend port
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy # so the first page already has its data
 
 volumes:
   backend_data:
