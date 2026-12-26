@@ -15,23 +15,24 @@ function generateCourseId(name) {
   return `${slug}-${Date.now().toString(36)}`;
 }
 
-// POST /upload — accept PDF or pasted text, call the AI, save the course
+// POST /upload — read a PDF, photos or pasted text with the AI and save the course.
+// The answer also says which photos couldn't be read, which isn't stored.
 router.post('/', receiveDocument, async (req, res) => {
   try {
     const courseName = (req.body.courseName || 'Untitled Course').trim();
-    const { text, fileName } = await readDocument(req);
-    const { modules } = await parseSyllabus(text);
+    const document = await readDocument(req);
+    const { modules, unreadableImages = [] } = await parseSyllabus(document);
 
     const createdAt = new Date().toISOString();
     const course = createCourse({
       id: generateCourseId(courseName),
       name: courseName,
       createdAt,
-      files: [{ name: fileName, addedAt: createdAt }],
+      files: document.fileNames.map((name) => ({ name, addedAt: createdAt })),
       modules,
     });
 
-    res.json(describeCourse(course));
+    res.json({ ...describeCourse(course), fromImages: Boolean(document.images), unreadableImages });
   } catch (err) {
     sendError(res, err, 'Upload error', 'Failed to process syllabus.');
   }

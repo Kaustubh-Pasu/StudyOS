@@ -4,6 +4,8 @@ const express = require('express');
 const request = require('supertest');
 const { receiveDocument, readDocument } = require('../lib/uploads');
 const { sendError } = require('../lib/errors');
+const { drawNumber } = require('../services/imageCheck');
+const { jpeg, webp } = require('./helpers/images');
 
 const MB = 1024 * 1024;
 const SAMPLES = path.join(__dirname, '../../../docs/sample-syllabi');
@@ -42,7 +44,7 @@ function blankPdf() {
 it('reads the text of a PDF', async () => {
   const res = await sendFile(fs.readFileSync(SAMPLE), 'cs2114.pdf');
   expect(res.status).toBe(200);
-  expect(res.body.fileName).toBe('cs2114.pdf');
+  expect(res.body.fileNames).toEqual(['cs2114.pdf']);
   expect(res.body.text).toContain('Data Structures');
 });
 
@@ -61,12 +63,12 @@ it('reads several small PDFs one after another', async () => {
 
 it('reads pasted text', async () => {
   const res = await send().field('syllabusText', 'Week 1: Übung');
-  expect(res.body).toEqual({ text: 'Week 1: Übung', fileName: 'Pasted text' });
+  expect(res.body).toEqual({ text: 'Week 1: Übung', fileNames: ['Pasted text'] });
 });
 
 it('uses the file when both are sent', async () => {
   const res = await sendFile(fs.readFileSync(SAMPLE)).field('syllabusText', 'other');
-  expect(res.body.fileName).toBe('a.pdf');
+  expect(res.body.fileNames).toEqual(['a.pdf']);
 });
 
 it.each(['Übung 1.pdf', '週5 🎓.pdf'])('keeps the name %s', async (name) => {
@@ -76,13 +78,61 @@ it.each(['Übung 1.pdf', '週5 🎓.pdf'])('keeps the name %s', async (name) => 
   try {
     await new Promise((resolve) => { server.once('listening', resolve); });
     const res = await fetch(`http://127.0.0.1:${server.address().port}/`, { method: 'POST', body });
-    expect((await res.json()).fileName).toBe(name);
+    expect((await res.json()).fileNames).toEqual([name]);
   } finally {
     server.close();
   }
 });
 
-const NOTHING = 'Choose a PDF or paste some text.';
+describe('photos', () => {
+  const png = Buffer.from(drawNumber('12').data, 'base64');
+  const sendImages = (...images) =>
+    images.reduce((req, [content, name]) => req.attach('images', content, name), send());
+
+  it('reads a set in order, with the real type and size of each', async () => {
+    const res = await sendImages(
+      [jpeg(400, 300), 'IMG_1.heic'], // converted in the browser, under its old name
+      [png, 'b.png'],
+      [webp(64, 48), 'c.jpg']
+    );
+    expect(res.status).toBe(200);
+    expect(res.body.fileNames).toEqual(['IMG_1.heic', 'b.png', 'c.jpg']);
+    expect(res.body).not.toHaveProperty('text');
+    expect(res.body.images).toEqual([
+      { mimeType: 'image/jpeg', width: 400, height: 300, data: jpeg(400, 300).toString('base64') },
+      { mimeType: 'image/png', width: 240, height: 176, data: png.toString('base64') },
+      { mimeType: 'image/webp', width: 64, height: 48, data: webp(64, 48).toString('base64') },
+    ]);
+  });
+
+  it('uses the PDF when both are sent, and photos over text', async () => {
+    const both = await sendImages([png, 'a.png']).attach('syllabus', fs.readFileSync(SAMPLE), 'a.pdf');
+    expect(both.body.fileNames).toEqual(['a.pdf']);
+    const withText = await sendImages([png, 'a.png']).field('syllabusText', 'Week 1');
+    expect(withText.body.fileNames).toEqual(['a.png']);
+  });
+
+  const padded = (megabytes) => Buffer.concat([png, Buffer.alloc(megabytes * MB)]);
+
+  it.each([
+    ['text named .jpg', [[Buffer.from('Week 1: Arrays, and a lot more text'), 'notes.jpg']], 400,
+      "notes.jpg isn't a PNG, JPEG or WebP image, or it is damaged."],
+    ['a photo cut off at the start', [[jpeg(400, 300).subarray(0, 6), 'a.jpg']], 400,
+      "a.jpg isn't a PNG, JPEG or WebP image, or it is damaged."],
+    ['an empty photo', [[Buffer.alloc(0), 'a.jpg']], 400,
+      "a.jpg isn't a PNG, JPEG or WebP image, or it is damaged."],
+    ['a ninth photo', Array(9).fill([png, 'a.png']), 400, 'Add up to 8 photos at a time.'],
+    ['a tenth photo', Array(10).fill([png, 'a.png']), 400, 'Add up to 8 photos at a time.'],
+    ['over 12 MB together', [[padded(7), 'a.png'], [padded(6), 'b.png']], 413,
+      'These photos are too big together. The limit is 12 MB. Add fewer at a time.'],
+  ])('refuses %s', async (_what, images, status, error) => {
+    const res = await sendImages(...images);
+    expect(res.status).toBe(status);
+    expect(res.body).toEqual({ error });
+  });
+});
+
+const NOTHING = 'Choose a PDF, add photos, or paste some text.';
 const UNREADABLE = 'Could not read this request.';
 const BAD_PDF =
   "This PDF couldn't be read. It may be damaged, locked, or another kind of file. " +
@@ -95,7 +145,7 @@ it.each([
   ['an empty file', () => sendFile(Buffer.alloc(0)), 400, BAD_PDF],
   ['half a PDF', () => sendFile(fs.readFileSync(SAMPLE).subarray(0, 3000)), 400, BAD_PDF],
   ['a PDF without text', () => sendFile(blankPdf()), 400,
-    'This PDF has no readable text. Paste the text instead.'],
+    'This PDF has no readable text. Add photos or screenshots of its pages instead.'],
   ['a second file', () => sendFile(blankPdf()).attach('syllabus', blankPdf(), 'b.pdf'), 400, UNREADABLE],
   ['a file in another field', () => send().attach('other', blankPdf(), 'a.pdf'), 400, UNREADABLE],
   ['a JSON body', () => send().send({ syllabusText: 'Week 1' }), 400, UNREADABLE],

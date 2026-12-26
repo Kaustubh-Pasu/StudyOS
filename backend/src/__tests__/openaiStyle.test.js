@@ -2,7 +2,7 @@
 jest.mock('undici', () => ({ ...jest.requireActual('undici') }));
 const undici = require('undici');
 
-const { generate, listModels } = require('../services/providers/openaiStyle');
+const { generate, listModels, readsImages } = require('../services/providers/openaiStyle');
 
 const openai = {
   id: 'openai',
@@ -50,6 +50,56 @@ function errorResponse(status, body) {
 function sentBody() {
   return JSON.parse(undici.fetch.mock.calls[0][1].body);
 }
+
+describe('images', () => {
+  it('sends them in order, after the text', async () => {
+    undici.fetch.mockResolvedValue(streamResponse([event({ content: 'ok' })]));
+    const png = (data) => ({ mimeType: 'image/png', width: 10, height: 10, data });
+    await generate({
+      config: openai,
+      system: '',
+      messages: [{ role: 'user', content: 'Read', images: [png('AAA'), png('BBB')] }],
+      json: true,
+    });
+    const image = (data) => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${data}` } });
+    expect(sentBody().messages).toEqual([
+      { role: 'user', content: [{ type: 'text', text: 'Read' }, image('AAA'), image('BBB')] },
+    ]);
+  });
+
+  it.each([
+    [{ capabilities: { vision: true } }, true],
+    [{ capabilities: { vision: false } }, false],
+    [{}, undefined],
+  ])('asks Mistral about the model: %j is %s', async (answer, expected) => {
+    undici.fetch.mockResolvedValue(new Response(JSON.stringify(answer)));
+    const config = { ...openai, id: 'mistral', baseUrl: 'https://api.mistral.ai/v1' };
+    expect(await readsImages({ config })).toBe(expected);
+    const [url, options] = undici.fetch.mock.calls[0];
+    expect(url).toBe('https://api.mistral.ai/v1/models/some-model');
+    expect(options.headers.Authorization).toBe('Bearer secret-key');
+  });
+
+  it.each([
+    ['key', { key: 'local-model' }],
+    ['selected variant', { key: 'x', selected_variant: 'local-model' }],
+    ['variants', { key: 'x', variants: ['a', 'local-model'] }],
+    ['loaded instance', { key: 'x', loaded_instances: [{ id: 'local-model' }] }],
+  ])("finds LM Studio's model by its %s", async (_field, names) => {
+    const models = [
+      { key: 'other', capabilities: { vision: false } },
+      { ...names, capabilities: { vision: true } },
+    ];
+    undici.fetch.mockResolvedValue(new Response(JSON.stringify({ models })));
+    expect(await readsImages({ config: lmstudio })).toBe(true);
+    expect(undici.fetch.mock.calls[0][0]).toBe('http://localhost:1234/api/v1/models');
+  });
+
+  it("doesn't guess when LM Studio doesn't list the model", async () => {
+    undici.fetch.mockResolvedValue(new Response(JSON.stringify({ models: [{ key: 'other' }] })));
+    expect(await readsImages({ config: lmstudio })).toBeUndefined();
+  });
+});
 
 describe('generate request', () => {
   beforeEach(() => {

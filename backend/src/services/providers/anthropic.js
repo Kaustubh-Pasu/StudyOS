@@ -11,6 +11,14 @@ function createClient({ apiKey, baseUrl }) {
   return new Anthropic({ apiKey, authToken: null, baseURL: baseUrl });
 }
 
+function withImages(text, images) {
+  const photos = images.map(({ mimeType, data }) => ({
+    type: 'image',
+    source: { type: 'base64', media_type: mimeType, data },
+  }));
+  return [...photos, { type: 'text', text }];
+}
+
 function toProviderError(config, err) {
   if (err instanceof Anthropic.APIConnectionError) return offline(config);
   if (err instanceof Anthropic.APIError) {
@@ -26,7 +34,7 @@ async function requestMessage(config, system, messages) {
       model: config.model,
       max_tokens: MAX_OUTPUT_TOKENS,
       ...(system && { system }),
-      messages: toAssistantRoles(messages),
+      messages: toAssistantRoles(messages, withImages),
     });
     return await stream.finalMessage();
   } catch (err) {
@@ -51,4 +59,14 @@ async function listModels({ config }) {
   return ids;
 }
 
-module.exports = { generate, listModels };
+// Whether the model reads images, or undefined when the API doesn't say.
+async function readsImages({ config }) {
+  try {
+    const model = await createClient(config).models.retrieve(config.model);
+    return model.capabilities?.image_input?.supported;
+  } catch (err) {
+    throw toProviderError(config, err);
+  }
+}
+
+module.exports = { generate, listModels, readsImages };

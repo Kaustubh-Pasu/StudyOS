@@ -7,6 +7,7 @@ const { ProviderError } = require('../services/providers/errors');
 const uploadRouter = require('../routes/upload');
 const { getCourse, listCourses } = require('../db/courses');
 const { useTempData } = require('./helpers/tempData');
+const { jpeg } = require('./helpers/images');
 
 useTempData();
 
@@ -82,6 +83,26 @@ describe('POST /upload', () => {
 
     expect(res.body.files).toEqual([{ name: 'Pasted text', addedAt: res.body.createdAt }]);
     expect(getCourse(res.body.id).files).toEqual(res.body.files);
+  });
+
+  it('reads photos and says which could not be read, storing only their names', async () => {
+    parseSyllabus.mockResolvedValueOnce({
+      modules: [{ name: 'Intro', concepts: [], assessmentDates: [] }],
+      unreadableImages: ['IMG_2.heic'],
+    });
+
+    const res = await request(app)
+      .post('/upload')
+      .field('courseName', 'Photos')
+      .attach('images', jpeg(40, 30), 'IMG_1.heic')
+      .attach('images', jpeg(40, 30), 'IMG_2.heic');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ fromImages: true, unreadableImages: ['IMG_2.heic'] });
+    expect(parseSyllabus.mock.calls[0][0].images).toHaveLength(2);
+    const stored = getCourse(res.body.id);
+    expect(stored.files.map((f) => f.name)).toEqual(['IMG_1.heic', 'IMG_2.heic']);
+    expect(JSON.stringify(stored)).not.toContain(jpeg(40, 30).toString('base64'));
   });
 
   it('keeps a module without topics, for the editor to point out', async () => {

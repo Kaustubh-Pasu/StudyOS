@@ -1,7 +1,8 @@
 // Every AI feature in StudyOS: the prompts, and the checks on what comes back.
 // Which model answers is decided by services/providers.
-const { generateText } = require('./providers');
+const { generateText, needsImageCheck } = require('./providers');
 const { ProviderError } = require('./providers/errors');
+const { createImageCheck } = require('./imageCheck');
 
 const SCHEMA = `{
   "modules": [
@@ -97,8 +98,55 @@ async function askForJSON({ system, messages, retryMessages, validate }) {
   );
 }
 
-function userMessage(content) {
-  return { role: 'user', content };
+// Stands in for the text of a document that comes as images.
+function describeImages(count, hasCheck) {
+  const photos = count === 1 ? 'photo 1, which is attached' : `photos 1 to ${count}, attached in order`;
+  const check = hasCheck
+    ? `\nOne more image follows the photos. It shows a number and isn't part of the material. Add "checkNumber" to the JSON object: that number, as a string.`
+    : '';
+  return `It is in ${photos}.
+- Use only what the photos show. Never guess a word, a topic or a date that you can't read; leave it out
+- Add "unreadableImages" to the JSON object: a list with the numbers of the photos you can't read, or [] if you can read them all${check}`;
+}
+
+// Asks about one document from lib/uploads.js. `prompts` are the first prompt and the
+// stricter one, as functions of the document's text. For a set of images, the result also
+// has the names of those the model couldn't read, as `unreadableImages`.
+async function askAboutDocument({ document, prompts, validate }) {
+  if (!document.images) {
+    const [messages, retryMessages] = prompts.map((prompt) => [
+      { role: 'user', content: prompt(document.text) },
+    ]);
+    return askForJSON({ messages, retryMessages, validate });
+  }
+
+  const check = needsImageCheck() ? createImageCheck() : null;
+  const text = describeImages(document.images.length, check !== null);
+  const images = check ? [...document.images, check.image] : document.images;
+  const [messages, retryMessages] = prompts.map((prompt) => [
+    { role: 'user', content: prompt(text), images },
+  ]);
+  const { checkNumber, unreadableImages, ...data } = await askForJSON({ messages, retryMessages, validate });
+
+  // Not part of `validate`: asking again wouldn't help, and this needs its own message.
+  if (check && !check.passes(checkNumber)) {
+    throw new ProviderError(
+      "StudyOS couldn't confirm that this model can read images. Try another model, or paste the text instead."
+    );
+  }
+  return { ...data, unreadableImages: unreadableNames(document, unreadableImages) };
+}
+
+function unreadableNames({ fileNames }, numbers) {
+  const listed = new Set(Array.isArray(numbers) ? numbers.map(Number) : []);
+  const names = fileNames.filter((_, i) => listed.has(i + 1));
+  if (names.length < fileNames.length) return names;
+  throw new ProviderError(
+    names.length === 1
+      ? "This photo couldn't be read. Take a sharper one, or paste the text instead."
+      : "None of these photos could be read. Take sharper ones, or paste the text instead.",
+    400
+  );
 }
 
 // Repeats the conversation with extra instructions on the last message.
@@ -131,10 +179,10 @@ function validateSyllabus(data) {
   });
 }
 
-async function parseSyllabus(syllabusText) {
-  return askForJSON({
-    messages: [userMessage(firstPrompt(syllabusText))],
-    retryMessages: [userMessage(retryPrompt(syllabusText))],
+async function parseSyllabus(document) {
+  return askAboutDocument({
+    document,
+    prompts: [firstPrompt, retryPrompt],
     validate: validateSyllabus,
   });
 }
@@ -211,10 +259,12 @@ function validateAdditionalFile(data) {
 
 // What a file adds to a course. `outlineText` comes from describeOutline in
 // suggestions.js, which also reads the labels in the answer.
-async function parseAdditionalFile(outlineText, documentText) {
-  return askForJSON({
-    messages: [userMessage(additionalFilePrompt(outlineText, documentText))],
-    retryMessages: [userMessage(additionalFileRetryPrompt(outlineText, documentText))],
+async function parseAdditionalFile(outlineText, document) {
+  return askAboutDocument({
+    document,
+    prompts: [additionalFilePrompt, additionalFileRetryPrompt].map(
+      (prompt) => (documentText) => prompt(outlineText, documentText)
+    ),
     validate: validateAdditionalFile,
   });
 }

@@ -1,6 +1,7 @@
 jest.mock('../services/providers');
 
-const { generateText } = require('../services/providers');
+const crypto = require('crypto');
+const { generateText, needsImageCheck } = require('../services/providers');
 const { ProviderError } = require('../services/providers/errors');
 const {
   parseSyllabus,
@@ -27,7 +28,7 @@ describe('parseAdditionalFile', () => {
   it('sends the outline and the material, and returns the answer', async () => {
     generateText.mockResolvedValueOnce(answer({ newModules: [], dates: [] }));
 
-    const result = await parseAdditionalFile(OUTLINE, 'Week 5 slides');
+    const result = await parseAdditionalFile(OUTLINE, { text: 'Week 5 slides' });
 
     expect(result.topics).toEqual([{ match: null, module: 'M1', name: 'Memoization', difficulty: 4 }]);
     expect(promptOf(0)).toContain(OUTLINE);
@@ -38,7 +39,7 @@ describe('parseAdditionalFile', () => {
     generateText.mockResolvedValueOnce(
       JSON.stringify({ topics: [{ name: 'A', difficulty: 9 }, { name: 'B' }, { name: 'C', difficulty: '2' }] })
     );
-    const result = await parseAdditionalFile(OUTLINE, 'x');
+    const result = await parseAdditionalFile(OUTLINE, { text: 'x' });
     expect(result.topics.map((t) => t.difficulty)).toEqual([5, 3, 2]);
     expect(result).toMatchObject({ newModules: [], dates: [] });
   });
@@ -51,7 +52,7 @@ describe('parseAdditionalFile', () => {
   ])('asks once more after %s, with the outline and the material', async (_what, bad) => {
     generateText.mockResolvedValueOnce(bad).mockResolvedValueOnce(answer());
 
-    expect((await parseAdditionalFile(OUTLINE, 'Week 5 slides')).topics).toHaveLength(1);
+    expect((await parseAdditionalFile(OUTLINE, { text: 'Week 5 slides' })).topics).toHaveLength(1);
 
     expect(generateText).toHaveBeenCalledTimes(2);
     expect(promptOf(1)).toContain(OUTLINE);
@@ -60,7 +61,7 @@ describe('parseAdditionalFile', () => {
 
   it('does not ask again after a provider error', async () => {
     generateText.mockRejectedValueOnce(new ProviderError('Bad key.', 400));
-    await expect(parseAdditionalFile(OUTLINE, 'x')).rejects.toThrow('Bad key.');
+    await expect(parseAdditionalFile(OUTLINE, { text: 'x' })).rejects.toThrow('Bad key.');
     expect(generateText).toHaveBeenCalledTimes(1);
   });
 });
@@ -308,14 +309,14 @@ describe('parseSyllabus', () => {
 
   it('returns the parsed modules from a fenced answer', async () => {
     generateText.mockResolvedValueOnce('```json\n' + JSON.stringify(syllabus) + '\n```');
-    expect(await parseSyllabus('Week 1')).toEqual(syllabus);
+    expect(await parseSyllabus({ text: 'Week 1' })).toEqual(syllabus);
     expect(generateText.mock.calls[0][0].messages[0].content).toContain('Week 1');
   });
 
   it('names a module the model left blank, since the review screen cannot', async () => {
     const blank = { modules: [syllabus.modules[0], { ...syllabus.modules[0], name: '  ' }] };
     generateText.mockResolvedValueOnce(JSON.stringify(blank));
-    expect((await parseSyllabus('Week 1')).modules.map((m) => m.name)).toEqual(['M', 'Module 2']);
+    expect((await parseSyllabus({ text: 'Week 1' })).modules.map((m) => m.name)).toEqual(['M', 'Module 2']);
   });
 });
 
@@ -349,4 +350,78 @@ describe('answers from different models', () => {
       expect(generateText).toHaveBeenCalledTimes(2);
     }
   );
+});
+
+describe('photos', () => {
+  const photo = (data) => ({ mimeType: 'image/jpeg', width: 100, height: 100, data });
+  const document = {
+    fileNames: ['IMG_1.jpg', 'IMG_2.heic'],
+    images: [photo('AAA'), photo('BBB')],
+  };
+  const answer = (fields) =>
+    JSON.stringify({ modules: [{ name: 'M', concepts: [{ name: 'C', difficulty: 2 }] }], ...fields });
+  const sent = (call) => generateText.mock.calls[call][0].messages[0];
+
+  beforeEach(() => {
+    needsImageCheck.mockReturnValue(false);
+  });
+
+  it('sends them in order, and again when it asks once more', async () => {
+    generateText.mockResolvedValueOnce('no').mockResolvedValueOnce(answer());
+    const result = await parseSyllabus(document);
+    expect(result.modules).toHaveLength(1);
+    expect(result.unreadableImages).toEqual([]);
+    for (const call of [0, 1]) {
+      expect(sent(call).images).toEqual(document.images);
+      expect(sent(call).content).toContain('photos 1 to 2');
+      expect(sent(call).content).not.toContain('checkNumber');
+    }
+  });
+
+  it('sends them with the outline for an added file', async () => {
+    generateText.mockResolvedValueOnce(JSON.stringify({ topics: [], unreadableImages: [1] }));
+    const result = await parseAdditionalFile('M1 Recursion', document);
+    expect(sent(0).content).toContain('M1 Recursion');
+    expect(sent(0).images).toHaveLength(2);
+    expect(result).toEqual({ topics: [], newModules: [], dates: [], unreadableImages: ['IMG_1.jpg'] });
+  });
+
+  it('names a photo that the model could not read', async () => {
+    generateText.mockResolvedValueOnce(answer({ unreadableImages: ['2', 7, null, 'x'] }));
+    expect((await parseSyllabus(document)).unreadableImages).toEqual(['IMG_2.heic']);
+  });
+
+  it.each([
+    [document, [1, 2], 'None of these photos could be read. Take sharper ones, or paste the text instead.'],
+    [{ fileNames: ['a.jpg'], images: [photo('AAA')] }, [1],
+      "This photo couldn't be read. Take a sharper one, or paste the text instead."],
+  ])('refuses a set without a readable photo', async (set, unreadableImages, message) => {
+    generateText.mockResolvedValueOnce(answer({ unreadableImages }));
+    await expect(parseSyllabus(set)).rejects.toMatchObject({ status: 400, message });
+  });
+
+  describe('for a server that may not read images', () => {
+    beforeEach(() => {
+      needsImageCheck.mockReturnValue(true);
+      jest.spyOn(crypto, 'randomInt').mockReturnValue(4821);
+    });
+
+    it.each(['4821', 4821, ' 4821 '])('accepts the right number: %j', async (checkNumber) => {
+      generateText.mockResolvedValueOnce(answer({ checkNumber }));
+      const result = await parseSyllabus(document);
+      expect(result).not.toHaveProperty('checkNumber');
+      expect(sent(0).images).toHaveLength(3);
+      expect(sent(0).images.slice(0, 2)).toEqual(document.images);
+      expect(sent(0).content).toContain('checkNumber');
+      expect(sent(0).content).not.toContain('4821');
+    });
+
+    it.each(['1234', '', null, undefined])('discards an answer with %j, without asking again', async (checkNumber) => {
+      generateText.mockResolvedValue(answer({ checkNumber }));
+      await expect(parseSyllabus(document)).rejects.toThrow(
+        "StudyOS couldn't confirm that this model can read images."
+      );
+      expect(generateText).toHaveBeenCalledTimes(1);
+    });
+  });
 });

@@ -94,9 +94,14 @@ router.post('/:id/files/preview', receiveDocument, async (req, res) => {
       return res.status(404).json({ error: 'Course not found.' });
     }
     const outline = parsePreviewOutline(req.body.outline);
-    const { text, fileName } = await readDocument(req);
-    const answer = await parseAdditionalFile(describeOutline(outline), text);
-    res.json({ fileNames: [fileName], ...buildSuggestions(outline, answer) });
+    const document = await readDocument(req);
+    const answer = await parseAdditionalFile(describeOutline(outline), document);
+    res.json({
+      fileNames: document.fileNames,
+      fromImages: Boolean(document.images),
+      unreadableImages: answer.unreadableImages ?? [],
+      ...buildSuggestions(outline, answer),
+    });
   } catch (err) {
     sendError(res, err, 'POST /courses/:id/files/preview error', 'Failed to read this file. Nothing was changed.');
   }
