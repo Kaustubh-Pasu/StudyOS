@@ -2884,6 +2884,236 @@ textarea {
 /* ============================================================
    Topic page
    ============================================================ */
+.topic-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.topic-page__back {
+  align-self: flex-start;
+  margin-left: calc(-1 * var(--space-3));
+}
+
+.topic-page__back:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.topic-page__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border: 1px solid color-mix(in srgb, var(--course) 30%, var(--border));
+  border-radius: var(--radius-lg);
+  background: linear-gradient(color-mix(in srgb, var(--course) 15%, var(--surface)), var(--surface) 160px);
+  overflow-wrap: anywhere;
+}
+
+.topic-page__course {
+  color: var(--text-2);
+  font-size: .94rem;
+  font-weight: 600;
+}
+
+.topic-page__course .course-dot {
+  display: inline-block;
+  margin-right: var(--space-2);
+}
+
+.topic-page__facts,
+.topic-page__time,
+.topic-page__actions,
+.topic-page__neighbors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  color: var(--text-2);
+  font-size: .92rem;
+}
+
+.topic-page__status--finished {
+  background: var(--success-tint);
+  color: var(--success-fg);
+}
+
+.topic-page__time .progress-bar {
+  flex: 0 1 260px;
+  min-width: 120px;
+}
+
+.topic-page__actions {
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.topic-page__neighbors:empty {
+  display: none;
+}
+
+.topic-page__neighbor b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.topic-page__neighbor button {
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.topic-page__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+/* Notes and cards beside the guide, which is usually the longest. */
+@media (min-width: 1040px) {
+  .topic-page__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .topic-page__guide {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+.topic-page .card__head {
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: 36px;
+}
+
+.topic-page__notes textarea {
+  display: block;
+  width: 100%;
+  min-height: 260px;
+  line-height: 1.6;
+}
+
+.topic-page__saved--failed {
+  color: var(--danger-fg);
+  font-weight: 600;
+}
+
+.topic-page__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.topic-page__failed .error {
+  flex: 1 1 14rem;
+}
+
+.topic-page__hint {
+  color: var(--text-2);
+  font-size: .92rem;
+}
+
+.topic-page__cards .topic-page__hint {
+  margin-bottom: var(--space-3);
+}
+
+.topic-page__error {
+  margin-bottom: var(--space-3);
+}
+
+.topic-page__suggested {
+  margin-top: var(--space-3);
+}
+
+.topic-page__line {
+  width: 70%;
+  height: 1.2rem;
+}
+
+.topic-page__block {
+  height: 11rem;
+}
+
+.topic-guide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+  white-space: pre-line; /* an example can have several lines */
+}
+
+.skeleton-stack + .topic-guide {
+  margin-top: var(--space-4);
+  opacity: .55; /* being replaced */
+}
+
+.topic-guide h3 {
+  margin-top: var(--space-2);
+  font-size: 1rem;
+}
+
+.topic-guide__summary {
+  font-size: 1.05rem;
+}
+
+.topic-guide ul,
+.topic-guide ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: 1.3rem;
+}
+
+.topic-guide li::marker {
+  color: var(--text-3);
+}
+
+.topic-guide__example,
+.topic-guide__answer {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.topic-guide .topic-guide__questions {
+  gap: var(--space-4);
+}
+
+.topic-guide__question {
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.topic-guide__answer {
+  margin-top: var(--space-2);
+}
+
+.topic-guide__caution {
+  color: var(--text-3);
+  font-size: .87rem;
+}
+
+@media (max-width: 719px) {
+  .topic-page__head,
+  .topic-page .card {
+    padding: var(--space-4);
+  }
+
+  .topic-page__actions > button {
+    flex: 1 1 auto;
+  }
+}
 
 /* end: Topic page */
 

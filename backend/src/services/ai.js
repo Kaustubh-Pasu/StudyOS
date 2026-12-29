@@ -3,6 +3,7 @@
 const { generateText, needsImageCheck } = require('./providers');
 const { ProviderError } = require('./providers/errors');
 const { createImageCheck } = require('./imageCheck');
+const studyHelp = require('./studyHelp');
 
 const SCHEMA = `{
   "modules": [
@@ -408,4 +409,38 @@ async function chatReschedule(messages, preferences, scheduleSummary) {
   });
 }
 
-module.exports = { parseSyllabus, parseAdditionalFile, chatSetup, chatReschedule };
+// ── help with one topic ──────────────────────────────────────────────────────
+
+// `prompts` are the first prompt and the stricter one. `read` checks an answer and
+// returns only the fields it should have.
+async function askAboutTopic([prompt, retryPrompt], read) {
+  const answer = await askForJSON({
+    messages: [{ role: 'user', content: prompt }],
+    retryMessages: [{ role: 'user', content: retryPrompt }],
+    validate: read,
+  });
+  return read(answer);
+}
+
+async function writeGuide(topic) {
+  return askAboutTopic(studyHelp.guidePrompts(topic), studyHelp.readGuide);
+}
+
+// `existingFronts` are the questions the student already has.
+async function suggestCards(topic, existingFronts) {
+  return askAboutTopic(studyHelp.cardsPrompts(topic, existingFronts), studyHelp.readCards);
+}
+
+async function checkAnswer(topic, answer) {
+  return askAboutTopic(studyHelp.checkPrompts(topic, answer), studyHelp.readCheck);
+}
+
+module.exports = {
+  parseSyllabus,
+  parseAdditionalFile,
+  chatSetup,
+  chatReschedule,
+  writeGuide,
+  suggestCards,
+  checkAnswer,
+};
