@@ -143,7 +143,7 @@ export default function FocusMode({ active, phase, busy, error, onToggle, onFini
           <button type="button" className="btn-secondary" aria-disabled={busy} onClick={onFinishTopic}>
             <Icon name="check" />{busy ? 'Finishing…' : 'Finish topic'}
           </button>
-          <button type="button" className="btn-secondary" onClick={() => finish()}>
+          <button type="button" className="btn-secondary" onClick={() => finish(active.startedAt)}>
             <Icon name="stop" />Stop and save
           </button>
         </div>
@@ -154,7 +154,7 @@ export default function FocusMode({ active, phase, busy, error, onToggle, onFini
 
       <footer className="focus-mode__foot">
         <button type="button" className="focus-mode__quiet" onClick={openTopic}>Open topic page</button>
-        <DiscardButton elapsedSeconds={elapsedSeconds} onDiscard={discard} />
+        <DiscardButton elapsedSeconds={elapsedSeconds} onDiscard={() => discard(active.startedAt)} />
       </footer>
     </div>
   );

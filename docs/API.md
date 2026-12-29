@@ -4,7 +4,7 @@ Load this file when writing or consuming any backend route.
 
 All routes are mounted at the root by `backend/src/index.js` — there is no
 `/api` prefix. There is no authentication; every route is open (this is a
-personal, local, single-user tool). All responses are JSON. All error
+personal, local, single-user tool). All responses are JSON, except the calendar feed. All error
 responses have the shape `{ "error": "message" }`.
 
 Every request must be addressed to `localhost`, `127.0.0.1`, `[::1]` or a name in
@@ -18,8 +18,9 @@ Except for `GET` and `HEAD`, a request with an `Origin` header must come from St
 the host the request is sent to. Any other origin, including `null`, gets `403` and a
 message that starts with `This request came from a page that is not part of StudyOS.`
 before the body is read (`backend/src/lib/ownPagesOnly.js`). Requests without the
-header, such as from `curl`, are accepted. `GET` and `HEAD` only read, and CORS hides
-their answers from other websites.
+header, such as from `curl`, are accepted. CORS hides the answers to `GET` and `HEAD` from
+other websites, and these requests only read. The one exception is `GET /cards/queue`, which
+adds missing topic cards; repeating it changes nothing.
 
 ### Today's date
 
@@ -33,9 +34,11 @@ for `GET` and `DELETE`.
 - If it isn't a real calendar date (`2026-02-30`, `07/06/2026`), the route returns
   `400` with `today must be a real date written as YYYY-MM-DD.`
 
-It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`,
+It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`, `PATCH /schedule/move`,
 `GET /schedule/warnings`, `POST /chat`, `GET /courses`, `PUT /courses/:id/outline`,
-`DELETE /courses/:id` and `POST /data/import`.
+`DELETE /courses/:id`, `POST /data/import`, `GET /cards/queue`, `POST /cards`,
+`POST /cards/:id/review`, `POST /sessions`, `GET /todos`, `POST /todos`, `PATCH /todos/:id` and
+`GET /insights`.
 
 ---
 
@@ -217,7 +220,7 @@ Dates ascend and tasks follow their order in the day. `id` is the concept's
 permanent ID, so it is the same after every rebuild. `minutes` is the time the scheduler plans
 for it. A finished task
 (`completed: true`) stays on the date it was planned for, which keeps the
-calendar, course progress and streak calculation intact after a reschedule.
+calendar and course progress intact after a reschedule.
 
 **Errors:** `404` — `{ "error": "No schedule found. Generate one first." }` when
 nothing is planned or finished.
@@ -353,13 +356,9 @@ The full saved course, with what the course editor needs to save it again.
     { "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }
   ],
   "finishedIds": ["a41b…-uuid"],
-  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }],
-  "fromImages": false,
-  "unreadableImages": []
+  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }]
 }
 ```
-`fromImages` says that photos were read, and `unreadableImages` names those the model couldn't
-read. Their names are left out of `files`.
 - `confirmedAt` is only present once the course has been reviewed and saved. `mode` is
   `"on-pace"`, `"ahead"` or `null`.
 - `version` is a hash of the name, modules, topics, difficulty and dates. Finishing a
@@ -553,8 +552,8 @@ connection test. Saves nothing.
 See what is stored, export it, import a file and delete everything. The export
 file's layout is in `docs/DATABASE.md`.
 
-These routes have their own JSON parser with a 10 MB limit; the other routes keep
-Express's 100 KB default. `POST` bodies must be `application/json`. Responses carry `Cache-Control: no-store`, so the browser
+These routes have their own JSON parser with a 10 MB limit; the other routes accept up to
+1 MB. `POST` bodies must be `application/json`. Responses carry `Cache-Control: no-store`, so the browser
 doesn't keep a copy of an export.
 
 ### `GET /data`
@@ -680,6 +679,7 @@ Every topic, for search, by course and then in course order.
   "plannedOn": "2026-07-06",
   "finishedOn": "2026-07-08",
   "notes": "Merge sort is stable.",
+  "notesRevision": "2026-07-06T14:02:11.120Z",
   "guide": null,
   "secondsStudied": 2700,
   "neighbors": { "previous": { "id": "a41b…-uuid", "name": "Dynamic arrays" }, "next": null }
@@ -694,13 +694,17 @@ Every topic, for search, by course and then in course order.
 ### `PUT /topics/:id/notes`
 Replaces the notes. Blank notes are removed.
 
-**Request body:** `{ "notes": "Merge sort is stable." }`, at most 50,000 characters.
+**Request body:** `{ "notes": "Merge sort is stable.", "revision": "2026-07-06T14:02:11.120Z" }`.
+`notes` has at most 50,000 characters. `revision` is optional: the `notesRevision` the caller
+last saw, `null` when there were no notes.
 
-**Response `200`:** `{ "ok": true }`. `400` if `notes` isn't text or is too long.
+**Response `200`:** `{ "ok": true, "revision": "2026-07-06T14:05:40.003Z" }`. `400` if `notes`
+isn't text or is too long. `409` if the notes changed since `revision`, with what is stored now:
+`{ "error": "…", "notes": "…", "revision": "…" }`.
 
 ### `POST /topics/:id/guide`
 Asks the AI for a study guide and stores it in place of the old one, which stays if this fails.
-Takes no body.
+Takes no body. Of several requests for one topic, only the last is kept; the others get `409`.
 
 **Response `200`:**
 ```json
@@ -1031,8 +1035,9 @@ local calendar apps or importing as a `.ics` file.
 
 ## AI provider errors
 
-`/upload`, `/courses/:id/files/preview`, `/chat` and `/settings/models` return these with
-a message that is safe to show:
+`/upload`, `/courses/:id/files/preview`, `/chat`, `/settings/models`, `/topics/:id/guide`,
+`/topics/:id/cards/suggest` and `/topics/:id/check` return these with a message that is safe
+to show:
 
 | Status | Meaning |
 |---|---|

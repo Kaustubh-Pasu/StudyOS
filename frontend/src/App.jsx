@@ -17,8 +17,9 @@ import { useTheme } from './lib/theme';
 import { API_BASE, requestJSON } from './lib/api';
 import { openPalette } from './lib/commands';
 import { CourseOrderProvider } from './lib/courseColor';
-import { FocusProvider } from './lib/focusTimer';
-import { localToday } from './lib/today';
+import { FocusProvider, forgetFocus } from './lib/focusTimer';
+import { localToday, useToday } from './lib/today';
+import { forgetDrafts } from './lib/topic';
 import { announcePlanChange } from './lib/useSchedule';
 
 const VIEWS = Object.freeze({
@@ -37,6 +38,9 @@ const VIEWS = Object.freeze({
 // Everything else works without an AI provider, so only these ask for one.
 const NEEDS_AI = [VIEWS.CREATE, VIEWS.REVIEW, VIEWS.CHAT];
 
+// The course editor closes when it is left, so a topic opened from it leads back to the list.
+const BACK_TO = { [VIEWS.REVIEW]: VIEWS.COURSES };
+
 export default function App() {
   // A new object for every visit to a screen. `view` is null while the first is decided.
   const [visit, setVisit] = useState({ view: null });
@@ -52,6 +56,7 @@ export default function App() {
   const mainRef = useRef(null);
   const visitRef = useRef(visit); // the current visit, for requests that finish later
   visitRef.current = visit;
+  const today = useToday(); // the screens about today start over at midnight
   const { theme, cycle, setTheme } = useTheme();
   const courseOrder = useMemo(() => (courses ?? []).map((course) => course.id), [courses]);
 
@@ -129,8 +134,8 @@ export default function App() {
 
   // `from` is where the topic's back button leads.
   function openTopic(topicId) {
-    leave(() => setVisit((current) => (
-      { view: VIEWS.TOPIC, topicId, from: current.view === VIEWS.TOPIC ? current.from : current.view }
+    leave(() => setVisit(({ view: left, from }) => (
+      { view: VIEWS.TOPIC, topicId, from: left === VIEWS.TOPIC ? from : BACK_TO[left] ?? left }
     )));
   }
 
@@ -244,6 +249,8 @@ export default function App() {
   // Back to a first run. The button that had keyboard focus is gone, so focus
   // moves to the new screen.
   function handleDataDeleted() {
+    forgetDrafts();
+    forgetFocus();
     handleDataChanged();
     setCourseData(null);
     setLeaving(null);
@@ -285,6 +292,7 @@ export default function App() {
               )}
               {view === VIEWS.DASHBOARD && (
                 <Dashboard
+                  key={today}
                   onAddCourse={handleAddCourse}
                   needsSetup={setupDone === false}
                   onSetup={handleSetup}
@@ -328,7 +336,7 @@ export default function App() {
                 />
               )}
               {view === VIEWS.SCHEDULE && (
-                <ScheduleView onAddCourse={handleAddCourse} onOpenTopic={openTopic} />
+                <ScheduleView key={today} onAddCourse={handleAddCourse} onOpenTopic={openTopic} />
               )}
               {view === VIEWS.COURSES && (
                 <CoursesView
@@ -338,7 +346,7 @@ export default function App() {
                 />
               )}
               {view === VIEWS.RECALL && <RecallView onOpenTopic={openTopic} />}
-              {view === VIEWS.PROGRESS && <ProgressView onOpenTopic={openTopic} />}
+              {view === VIEWS.PROGRESS && <ProgressView key={today} onOpenTopic={openTopic} />}
               {view === VIEWS.TOPIC && (
                 <TopicView
                   key={visit.topicId}

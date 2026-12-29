@@ -29,8 +29,8 @@ const FocusContext = createContext({
   start: nothing, // (task from GET /schedule): starts it, or resumes the timer it already has
   pause: nothing,
   resume: nothing, // also ends a break
-  finish: nothing, // stops and saves the time; the topic itself is not marked finished
-  discard: nothing, // stops without saving
+  finish: nothing, // (startedAt, stoppedAt): stops and saves the time; the topic itself is not marked finished
+  discard: nothing, // (startedAt): stops without saving
   setMode: nothing, // (a key of MODES)
   sound: true,
   toggleSound: nothing,
@@ -40,6 +40,13 @@ const FocusContext = createContext({
   notice: null, // { text } about the last timer that stopped
   clearNotice: nothing,
 });
+
+// After all data was deleted: no timer, and no time still to be saved. An open provider
+// reads the storage again.
+export function forgetFocus() {
+  writeFocus({ timer: null, unsaved: [] });
+  window.dispatchEvent(new Event('storage'));
+}
 
 export const useFocus = () => useContext(FocusContext);
 
@@ -176,11 +183,11 @@ export function FocusProvider({ children }) {
   }, []);
 
   // Replaces the timer with `nextTimer(time)` and saves what it had.
-  async function replaceTimer(isExpected, nextTimer) {
+  async function replaceTimer(isExpected, nextTimer, stoppedAt = Date.now()) {
     let session = null;
     update((stored, time) => {
       if (!isExpected(stored.timer)) return stored;
-      session = stored.timer && toSession(stored.timer, time);
+      session = stored.timer && toSession(stored.timer, stoppedAt);
       const worthSaving = session?.seconds >= MIN_SECONDS;
       return {
         timer: nextTimer(time),
@@ -202,12 +209,16 @@ export function FocusProvider({ children }) {
     return replaceTimer(() => true, (time) => newTimer(task, readSettings().mode, time));
   }
 
-  // Give `startedAt` to stop only that timer, after something that took a while.
-  function finish(startedAt) {
-    const isExpected = (current) => (
-      typeof startedAt !== 'string' || current?.startedAt === Date.parse(startedAt)
-    );
-    return replaceTimer(isExpected, () => null);
+  // Another tab may have replaced the timer that this one still shows.
+  const isTimer = (startedAt) => (current) => current?.startedAt === Date.parse(startedAt);
+
+  // `stoppedAt` is when the student asked, if something slow came first.
+  function finish(startedAt, stoppedAt) {
+    return replaceTimer(isTimer(startedAt), () => null, stoppedAt);
+  }
+
+  function discard(startedAt) {
+    update((stored) => (isTimer(startedAt)(stored.timer) ? { ...stored, timer: null } : stored));
   }
 
   function resume() {
@@ -244,7 +255,7 @@ export function FocusProvider({ children }) {
     pause: () => updateTimer(pauseTimer),
     resume,
     finish,
-    discard: () => update((stored) => ({ ...stored, timer: null })),
+    discard,
     setMode,
     sound: settings.sound,
     toggleSound,

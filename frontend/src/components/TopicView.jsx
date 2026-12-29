@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestJSON, sendJSON } from '../lib/api';
 import { useCourseStyle } from '../lib/courseColor';
-import { useFocus } from '../lib/focusTimer';
+import { SESSION_SAVED, useFocus } from '../lib/focusTimer';
 import { localToday } from '../lib/today';
 import { describeStatus, describeStudyTime, useAiReady, useNotes } from '../lib/topic';
 import { PLAN_CHANGED, announcePlanChange } from '../lib/useSchedule';
@@ -14,9 +14,9 @@ import TopicNotes from './TopicNotes';
 
 const GONE = 404;
 
-// Loads the topic, and again after the plan changed or a focus timer for it ended. The old
+// Loads the topic, and again after the plan changed or study time was saved. The old
 // one stays on screen meanwhile, and also when a later load fails.
-function useTopic(topicId, timedId) {
+function useTopic(topicId) {
   const [topic, setTopic] = useState(null);
   const [error, setError] = useState(null);
   const request = useRef(null);
@@ -37,11 +37,15 @@ function useTopic(topicId, timedId) {
   useEffect(() => {
     load();
     return () => request.current?.abort();
-  }, [topicId, timedId]);
+  }, [topicId]);
 
   useEffect(() => {
     window.addEventListener(PLAN_CHANGED, load);
-    return () => window.removeEventListener(PLAN_CHANGED, load);
+    window.addEventListener(SESSION_SAVED, load);
+    return () => {
+      window.removeEventListener(PLAN_CHANGED, load);
+      window.removeEventListener(SESSION_SAVED, load);
+    };
   }, [topicId]);
 
   return { topic, error, reload: load, setTopic };
@@ -170,15 +174,19 @@ function TopicHead({ topic, onChanged, onOpenTopic }) {
 // Mounted once the topic is loaded, because the notes start from what is stored.
 function TopicBody({ topic, setTopic, onOpenTopic }) {
   const aiReady = useAiReady();
-  const notes = useNotes(topic.id, topic.notes);
+  const notes = useNotes(topic.id, topic.notes, topic.notesRevision);
+  // AI must not be sent notes the student has just changed or removed.
+  async function saveNotes() {
+    if (!(await notes.save())) throw new Error('Your latest notes could not be saved, so nothing was sent. Try again.');
+  }
   const change = (fields) => setTopic((current) => ({ ...current, ...fields }));
   return (
     <>
       <TopicHead topic={topic} onChanged={change} onOpenTopic={onOpenTopic} />
       <div className="topic-page__grid">
         <TopicNotes notes={notes} />
-        <TopicGuide topic={topic} aiReady={aiReady} saveNotes={notes.save} onWritten={(guide) => change({ guide })} />
-        <TopicCards topicId={topic.id} aiReady={aiReady} saveNotes={notes.save} />
+        <TopicGuide topic={topic} aiReady={aiReady} saveNotes={saveNotes} onWritten={(guide) => change({ guide })} />
+        <TopicCards topicId={topic.id} aiReady={aiReady} saveNotes={saveNotes} />
       </div>
     </>
   );
@@ -196,9 +204,7 @@ function TopicSkeleton() {
 // One topic: where it is in the plan, and everything to study it with. `onOpenTopic(id)` is
 // optional and turns the topics before and after it into links.
 export default function TopicView({ topicId, onBack, onOpenTopic }) {
-  const { active } = useFocus();
-  const timedId = active?.task?.id ?? null;
-  const { topic, error, reload, setTopic } = useTopic(topicId, timedId);
+  const { topic, error, reload, setTopic } = useTopic(topicId);
   const courseStyle = useCourseStyle();
   return (
     <div className="screen topic-page" style={topic ? courseStyle(topic.courseId) : undefined}>

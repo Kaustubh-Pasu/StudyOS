@@ -30,13 +30,14 @@ function useFinishTopic(onFinished) {
     if (busy) return;
     const { task, startedAt } = active;
     const today = localToday();
+    const stoppedAt = Date.now();
     setBusy(true);
     setFailure(null);
     try {
       const body = { date: today, taskId: task.id, today };
       await sendJSON('/schedule/complete', 'PATCH', body, 'Failed to finish this topic. Try again.');
       onFinished?.();
-      await finish(startedAt);
+      await finish(startedAt, stoppedAt);
     } catch (err) {
       const message = err.status === NOT_PLANNED
         ? 'This topic is no longer in your plan. You can still save the time.'
@@ -154,7 +155,7 @@ export default function FocusBar({ onOpenTopic, onFinished }) {
               className="focus-bar__button focus-bar__button--save"
               aria-label="Stop and save"
               title="Stop and save"
-              onClick={() => finish()}
+              onClick={() => finish(startedAt)}
             >
               <Icon name="stop" />
             </button>

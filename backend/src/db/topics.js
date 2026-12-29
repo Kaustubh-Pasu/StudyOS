@@ -43,20 +43,27 @@ function getNeighbors(id, courseId) {
   return { previous: topics[index - 1] ?? null, next: topics[index + 1] ?? null };
 }
 
+// `revision` changes with every save, and is null while there are no notes.
+function getNotes(id) {
+  const row = getDb().prepare('SELECT body, updated_at FROM topic_notes WHERE concept_id = ?').get(id);
+  return { notes: row?.body ?? '', revision: row?.updated_at ?? null };
+}
+
 // Everything stored about one topic, or null when there is no such topic.
 function getTopic(id) {
   const db = getDb();
   const topic = db.prepare(`${TOPICS} WHERE concepts.id = ?`).get(id);
   if (!topic) return null;
 
-  const notes = db.prepare('SELECT body FROM topic_notes WHERE concept_id = ?').get(id);
+  const { notes, revision } = getNotes(id);
   const guide = db.prepare('SELECT content FROM topic_guides WHERE concept_id = ?').get(id);
   const { seconds } = db
     .prepare('SELECT COALESCE(SUM(seconds), 0) AS seconds FROM sessions WHERE concept_id = ?')
     .get(id);
   return {
     ...topic,
-    notes: notes?.body ?? '',
+    notes,
+    notesRevision: revision,
     guide: guide ? JSON.parse(guide.content) : null,
     secondsStudied: seconds,
     neighbors: getNeighbors(id, topic.courseId),
@@ -77,17 +84,19 @@ function listCardFronts(id) {
 
 // ── writing ──────────────────────────────────────────────────────────────────
 
-// Notes with nothing in them are removed.
+// Notes with nothing in them are removed. Returns the new revision.
 function saveNotes(id, notes) {
   const db = getDb();
   if (notes.trim() === '') {
     db.prepare('DELETE FROM topic_notes WHERE concept_id = ?').run(id);
-    return;
+    return null;
   }
+  const revision = new Date().toISOString();
   db.prepare(
     `INSERT INTO topic_notes (concept_id, body, updated_at) VALUES (?, ?, ?)
      ON CONFLICT (concept_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`
-  ).run(id, notes, new Date().toISOString());
+  ).run(id, notes, revision);
+  return revision;
 }
 
 // Replaces the topic's guide. Returns false when the topic is gone: a model can take minutes
@@ -103,4 +112,4 @@ function saveGuide(id, guide) {
   return changes > 0;
 }
 
-module.exports = { listTopics, getTopic, hasTopic, listCardFronts, saveNotes, saveGuide };
+module.exports = { listTopics, getTopic, hasTopic, getNotes, listCardFronts, saveNotes, saveGuide };

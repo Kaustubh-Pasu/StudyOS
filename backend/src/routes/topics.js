@@ -1,5 +1,5 @@
 const express = require('express');
-const { listTopics, getTopic, hasTopic, listCardFronts, saveNotes, saveGuide } = require('../db/topics');
+const { listTopics, getTopic, hasTopic, getNotes, listCardFronts, saveNotes, saveGuide } = require('../db/topics');
 const { writeGuide, suggestCards, checkAnswer } = require('../services/ai');
 const { conceptMinutes } = require('../services/scheduler');
 const { RequestError, sendError } = require('../lib/errors');
@@ -58,25 +58,39 @@ router.get('/:id', (req, res) => {
   }
 });
 
-// PUT /topics/:id/notes — replace the notes; empty ones are removed
+// PUT /topics/:id/notes — replace the notes; empty ones are removed. With the `revision` the
+// caller last saw, notes that changed since are answered instead of being replaced.
 router.put('/:id/notes', (req, res) => {
   try {
     if (!hasTopic(req.params.id)) throw notFound();
-    saveNotes(req.params.id, readNotes(req.body));
-    res.json({ ok: true });
+    const notes = readNotes(req.body);
+    const stored = getNotes(req.params.id);
+    if (req.body.revision !== undefined && req.body.revision !== stored.revision) {
+      return res.status(409).json({ error: 'These notes were changed somewhere else.', ...stored });
+    }
+    res.json({ ok: true, revision: saveNotes(req.params.id, notes) });
   } catch (err) {
     sendError(res, err, 'PUT /topics/:id/notes error', 'Failed to save your notes.');
   }
 });
 
+// The request that was last asked to write each topic's guide.
+const writing = new Map();
+
 // POST /topics/:id/guide — write a study guide, replacing the one there is
 router.post('/:id/guide', async (req, res) => {
+  const { id } = req.params;
   try {
-    const guide = await writeGuide(requireTopic(req.params.id));
-    if (!saveGuide(req.params.id, guide)) throw notFound();
+    const topic = requireTopic(id);
+    writing.set(id, req);
+    const guide = await writeGuide(topic);
+    if (writing.get(id) !== req) throw new RequestError('A newer guide for this topic was asked for.', 409);
+    if (!saveGuide(id, guide)) throw notFound();
     res.json(guide);
   } catch (err) {
     sendError(res, err, 'POST /topics/:id/guide error', 'Failed to write a guide.');
+  } finally {
+    if (writing.get(id) === req) writing.delete(id);
   }
 });
 

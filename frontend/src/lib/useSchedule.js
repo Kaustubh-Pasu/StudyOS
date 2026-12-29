@@ -31,6 +31,8 @@ export function useSchedule() {
       if (!signal.aborted) setSchedule(data);
     } catch (err) {
       if (!signal.aborted) setError(err.message);
+    } finally {
+      if (request.current === controller) request.current = null;
     }
   }
 
@@ -55,6 +57,7 @@ export function useSchedule() {
         ...plan,
         [date]: (plan[date] ?? []).map((task) => (task.id === taskId ? { ...task, completed } : task)),
       }));
+      if (request.current) load(); // what it is about to bring may be from before this change
       return true;
     } catch (err) {
       setTaskError(err.message);

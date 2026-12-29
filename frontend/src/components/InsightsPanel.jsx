@@ -3,7 +3,9 @@ import { requestJSON } from '../lib/api';
 import { useCourseStyle } from '../lib/courseColor';
 import { pluralize } from '../lib/format';
 import { describePace, studyTime } from '../lib/insights';
+import { SESSION_SAVED } from '../lib/focusTimer';
 import { localToday } from '../lib/today';
+import { PLAN_CHANGED } from '../lib/useSchedule';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
 import InsightActivity from './InsightActivity';
@@ -109,11 +111,13 @@ export default function InsightsPanel({ onOpenTopic }) {
   useEffect(() => {
     load();
     // A focus session can finish while Progress is open.
-    window.addEventListener('studyos:plan-changed', load);
+    window.addEventListener(PLAN_CHANGED, load);
+    window.addEventListener(SESSION_SAVED, load);
     window.addEventListener('focus', load);
     return () => {
       request.current?.abort();
-      window.removeEventListener('studyos:plan-changed', load);
+      window.removeEventListener(PLAN_CHANGED, load);
+      window.removeEventListener(SESSION_SAVED, load);
       window.removeEventListener('focus', load);
     };
   }, []);

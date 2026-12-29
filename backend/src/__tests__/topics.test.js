@@ -95,6 +95,7 @@ describe('GET /topics/:id', () => {
       plannedOn: null,
       finishedOn: null,
       notes: '',
+      notesRevision: null,
       guide: null,
       secondsStudied: 0,
       neighbors: { previous: null, next: { id: ids.Sorting, name: 'Sorting' } },
@@ -140,6 +141,17 @@ describe('PUT /topics/:id/notes', () => {
     await putNotes('Sorting', ' \n ');
     expect((await get('Sorting')).body.notes).toBe('');
     expect(getDb().prepare('SELECT COUNT(*) AS count FROM topic_notes').get().count).toBe(0);
+  });
+
+  it("doesn't replace notes that changed since the caller read them", async () => {
+    const { revision } = (await putNotes('Sorting', 'One')).body;
+    expect((await get('Sorting')).body.notesRevision).toBe(revision);
+    const stale = { notes: 'Two', revision: null };
+    const res = await request(app).put(`/topics/${ids.Sorting}/notes`).send(stale);
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ notes: 'One', revision });
+    const fresh = await request(app).put(`/topics/${ids.Sorting}/notes`).send({ notes: 'Two', revision });
+    expect(fresh.status).toBe(200);
   });
 
   it('accepts 50,000 characters in any language, and no more', async () => {

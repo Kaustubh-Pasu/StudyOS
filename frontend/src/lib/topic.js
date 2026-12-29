@@ -79,8 +79,17 @@ export function mergeDraft(stored, draft) {
   return `${stored}\n\n${draft.text}`;
 }
 
-function putNotes(topicId, notes) {
-  const body = JSON.stringify({ notes });
+// After all data was deleted.
+export function forgetDrafts() {
+  try {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith(draftKey('')))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {}
+}
+
+function putNotes(topicId, notes, revision) {
+  const body = JSON.stringify({ notes, revision });
   const options = {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -90,18 +99,60 @@ function putNotes(topicId, notes) {
   return requestJSON(`/topics/${encodeURIComponent(topicId)}/notes`, options, 'Failed to save your notes.');
 }
 
+const CHANGED_ELSEWHERE = 409;
+const REMEMBERED = 5;
+
+// What this page sent for each topic: { queue, texts }. Leaving a topic and opening it again
+// makes a new editor while the old one may still be saving. They take turns, and `texts` tells
+// their own saves apart from a change made in another tab.
+const sentNotes = new Map();
+
+function sentFor(topicId) {
+  if (!sentNotes.has(topicId)) sentNotes.set(topicId, { queue: null, texts: [] });
+  return sentNotes.get(topicId);
+}
+
 // Notes that save themselves: after a pause in typing, when the page is hidden and when the
-// topic is left. `stored` is what the server has. Returns { text, status, error, change, save },
-// where `status` is 'idle', 'waiting', 'saving', 'saved' or 'failed'. `save()` resolves when
-// there is nothing left to save or saving failed.
-export function useNotes(topicId, stored) {
+// topic is left. `stored` and `storedRevision` are what the server has. Returns { text, status, error, change, save },
+// where `status` is 'idle', 'waiting', 'saving', 'saved' or 'failed'. `save()` resolves to
+// whether everything is saved.
+export function useNotes(topicId, stored, storedRevision) {
   const [text, setText] = useState(() => mergeDraft(stored, readDraft(topicId)));
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const latest = useRef(text);
-  const saved = useRef(stored);
+  const saved = useRef(stored); // null after a failure, when the server may have either text
+  const base = useRef(stored); // the last text known to be on the server
+  const revision = useRef(storedRevision);
   const timer = useRef(null);
   const running = useRef(null);
+
+  // Someone else's text is kept with ours. Our own, from a save whose answer was lost or an
+  // editor that was left, is simply replaced.
+  function takeOver(server) {
+    if (!sentFor(topicId).texts.includes(server.notes)) {
+      latest.current = mergeDraft(server.notes, { text: latest.current, base: base.current });
+      setText(latest.current);
+      writeDraft(topicId, { text: latest.current, base: server.notes });
+    }
+    revision.current = server.revision;
+    base.current = server.notes;
+    saved.current = server.notes;
+  }
+
+  async function send(notes) {
+    const { texts } = sentFor(topicId);
+    sentFor(topicId).texts = [...texts.filter((sent) => sent !== notes), notes].slice(-REMEMBERED);
+    try {
+      const answer = await putNotes(topicId, notes, revision.current);
+      revision.current = answer.revision;
+      base.current = notes;
+      saved.current = notes;
+    } catch (err) {
+      if (err.status !== CHANGED_ELSEWHERE || err.data.revision === revision.current) throw err;
+      takeOver(err.data);
+    }
+  }
 
   // One request at a time, so an older text can't arrive last. Repeats for text typed meanwhile.
   async function saveAll() {
@@ -112,32 +163,39 @@ export function useNotes(topicId, stored) {
           throw new Error(`These notes are ${(notes.length - MAX_NOTES).toLocaleString()} characters too long to save.`);
         }
         setStatus('saving');
-        await putNotes(topicId, notes);
+        await send(notes);
       } catch (err) {
+        saved.current = null;
         setError(err.message);
         setStatus('failed');
-        return;
+        return false;
       }
-      saved.current = notes;
     }
     setError(null);
     setStatus((current) => (current === 'idle' ? current : 'saved'));
     // The topic may have been opened again since, with newer text in the draft.
     if (readDraft(topicId)?.text === saved.current) writeDraft(topicId, null);
+    return true;
   }
 
   function save() {
     clearTimeout(timer.current);
-    running.current ??= saveAll().finally(() => {
-      running.current = null;
-    });
+    if (!running.current) {
+      const sent = sentFor(topicId);
+      const turn = (sent.queue ? sent.queue.then(saveAll) : saveAll()).finally(() => {
+        running.current = null;
+        if (sent.queue === turn) sent.queue = null;
+      });
+      running.current = turn;
+      sent.queue = turn;
+    }
     return running.current;
   }
 
   function change(next) {
     setText(next);
     latest.current = next;
-    writeDraft(topicId, { text: next, base: saved.current });
+    writeDraft(topicId, { text: next, base: base.current });
     setStatus((current) => (current === 'failed' ? current : 'waiting'));
     clearTimeout(timer.current);
     timer.current = setTimeout(save, SAVE_DELAY);

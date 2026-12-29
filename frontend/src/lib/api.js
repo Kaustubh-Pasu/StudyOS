@@ -20,12 +20,13 @@ function readBody(res) {
 }
 
 // Calls the backend and returns its JSON. Throws the server's own message when
-// it sends one, and `fallbackError` otherwise. The error's `status` is the HTTP status.
+// it sends one, and `fallbackError` otherwise. The error's `status` is the HTTP status
+// and its `data` the whole answer.
 export async function requestJSON(path, options, fallbackError) {
   const res = await fetch(`${API_BASE}${path}`, options).catch(explainLostConnection);
   const data = await readBody(res);
   if (!res.ok) {
-    throw Object.assign(new Error(data.error || fallbackError), { status: res.status });
+    throw Object.assign(new Error(data.error || fallbackError), { status: res.status, data });
   }
   return data;
 }

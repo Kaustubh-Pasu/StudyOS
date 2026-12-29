@@ -5,7 +5,7 @@ import TopicView from './TopicView';
 import { announcePlanChange } from '../lib/useSchedule';
 import { useFocus } from '../lib/focusTimer';
 
-vi.mock('../lib/focusTimer', () => ({ useFocus: vi.fn() }));
+vi.mock('../lib/focusTimer', () => ({ useFocus: vi.fn(), SESSION_SAVED: 'studyos:session-saved' }));
 vi.mock('./CardEditor', () => ({
   default: ({ conceptId, refreshKey }) => <p>{`Cards of ${conceptId}, version ${refreshKey}`}</p>,
 }));
@@ -161,13 +161,14 @@ describe('finishing and studying', () => {
     });
   });
 
-  it('shows the new study time after the timer ended', async () => {
+  it('shows the new study time once it is saved', async () => {
     useFocus.mockReturnValue({ active: { task: { id: 't1' } }, start });
     const { rerender } = await open();
     expect(button('Timer is on').disabled).toBe(true);
     topic = { ...TOPIC, secondsStudied: 5400 };
     useFocus.mockReturnValue({ active: null, start });
     rerender(<TopicView topicId="t1" onBack={() => {}} />);
+    act(() => window.dispatchEvent(new Event('studyos:session-saved')));
     await screen.findByText('1 h 30 min of 1 h 30 min studied');
   });
 });
@@ -240,6 +241,62 @@ describe('notes', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/10 characters too long/);
     expect(sent('PUT', '/topics/t1/notes')).toEqual([]);
     expect(notes().value).toHaveLength(50_010);
+  });
+
+  it('keeps both texts when another tab changed the notes', async () => {
+    topic = { ...TOPIC, notesRevision: 'r1' };
+    let puts = 0;
+    replies['PUT /topics/t1/notes'] = () => {
+      puts += 1;
+      if (puts > 1) return reply(200, { revision: 'r3' });
+      return reply(409, { error: 'Changed.', notes: 'From the other tab', revision: 'r2' });
+    };
+    await open();
+    type('From this tab');
+    fireEvent.blur(notes());
+    await waitFor(() => expect(notes().value).toBe('From the other tab\n\nFrom this tab'));
+    await waitFor(() => expect(sent('PUT', '/topics/t1/notes').at(-1)).toEqual({
+      notes: 'From the other tab\n\nFrom this tab', revision: 'r2',
+    }));
+    await screen.findByText('Saved');
+  });
+
+  it('takes an edit back even when the answer to saving it was lost', async () => {
+    replies['PUT /topics/t1/notes'] = () => { throw new TypeError('Failed to fetch'); };
+    await open();
+    type('Oops');
+    fireEvent.blur(notes());
+    await screen.findByRole('alert');
+    setReply('PUT /topics/t1/notes', 200);
+    type('Old notes');
+    fireEvent.blur(notes());
+    await screen.findByText('Saved');
+    expect(sent('PUT', '/topics/t1/notes').at(-1)).toEqual({ notes: 'Old notes' });
+  });
+
+  it('waits for the save of an earlier visit', async () => {
+    let finish;
+    replies['PUT /topics/t1/notes'] = () => new Promise((resolve) => { finish = () => resolve(reply(200)); });
+    const { unmount } = await open();
+    type('First visit');
+    unmount();
+    await open();
+    type('Second visit');
+    fireEvent.blur(notes());
+    expect(sent('PUT', '/topics/t1/notes')).toEqual([{ notes: 'First visit' }]);
+    await act(async () => finish());
+    await waitFor(() => expect(sent('PUT', '/topics/t1/notes').at(-1)).toEqual({ notes: 'Second visit' }));
+    await act(async () => finish());
+    await screen.findByText('Saved');
+  });
+
+  it('asks AI for nothing while the notes could not be saved', async () => {
+    setReply('PUT /topics/t1/notes', 500);
+    await open();
+    type('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Write a guide' }));
+    await screen.findByText(/nothing was sent/);
+    expect(sent('POST', '/topics/t1/guide')).toEqual([]);
   });
 
   it('works without browser storage', async () => {

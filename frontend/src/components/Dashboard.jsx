@@ -13,7 +13,7 @@ import {
   weekdayShort,
 } from '../lib/dashboard';
 import { useCourseStyle } from '../lib/courseColor';
-import { useFocus } from '../lib/focusTimer';
+import { SESSION_SAVED, useFocus } from '../lib/focusTimer';
 import { formatMinutes, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
 import { useSchedule } from '../lib/useSchedule';
@@ -137,10 +137,15 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
   useEffect(() => {
     if (schedule === null) return undefined;
     const controller = new AbortController();
-    requestJSON(`/insights?today=${localToday()}`, { signal: controller.signal }, 'Failed to load your streak.')
+    const load = () => requestJSON(`/insights?today=${localToday()}`, { signal: controller.signal }, 'Failed to load your streak.')
       .then((data) => setStreak(data.streak?.current ?? 0))
       .catch(() => {});
-    return () => controller.abort();
+    load();
+    window.addEventListener(SESSION_SAVED, load);
+    return () => {
+      controller.abort();
+      window.removeEventListener(SESSION_SAVED, load);
+    };
   }, [schedule]);
 
   async function handleToggle(taskId, completed) {
@@ -148,7 +153,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
   }
 
   async function handlePostpone(taskId) {
-    if (await move(taskId, shiftDate(todayStr, 1))) fetchWarnings();
+    if (await move(taskId, shiftDate(localToday(), 1))) fetchWarnings();
   }
 
   function handleRescheduled() {
