@@ -68,9 +68,15 @@ function readDoneOn(value) {
   return value;
 }
 
+// Ids and times follow the rules of an import, so whatever is restored can be exported again.
+function readTodoId(value) {
+  if (!isValidCourseId(value)) throw new RequestError('This to-do id is not valid.');
+  return value;
+}
+
 function readCreatedAt(value) {
-  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
-    throw new RequestError('createdAt must be a time.');
+  if (typeof value !== 'string') {
+    throw new RequestError('createdAt is missing.');
   }
   return value;
 }
@@ -118,7 +124,7 @@ router.put('/:id', (req, res) => {
     const courseId = readCourseId(req.body?.courseId);
     requireDayForTime(dueOn, dueTime);
     const todo = restoreTodo({
-      id: req.params.id,
+      id: readTodoId(req.params.id),
       title,
       dueOn,
       dueTime,

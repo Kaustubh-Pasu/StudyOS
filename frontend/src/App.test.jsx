@@ -159,6 +159,20 @@ describe('a change of day', () => {
     expect(screen.getByLabelText('Add a to-do').value).toBe('essay friday');
     await screen.findByText(/Tuesday, July 7/);
   });
+
+  it('moves the open schedule from the old today to the new one', async () => {
+    stubDashboard();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
+    await screen.findByRole('heading', { name: /Monday, July 6/ });
+
+    vi.setSystemTime(new Date('2026-07-07T00:05:00'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await screen.findByRole('heading', { name: /Tuesday, July 7/ });
+  });
 });
 
 describe('the setup link in the sidebar', () => {

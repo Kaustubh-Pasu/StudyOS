@@ -239,6 +239,18 @@ describe('PUT /todos/:id', () => {
     expect(second.body).toEqual(first.body);
     expect((await list()).body).toHaveLength(1);
   });
+
+  it('takes any text an import allows as the time it was added', async () => {
+    const res = await request(app).put('/todos/kept').send({ title: 'Draft', createdAt: 'last week', today: TODAY });
+    expect(res.status).toBe(200);
+    expect(res.body.createdAt).toBe('last week');
+  });
+
+  it.each(['a%20b', 'a..b', '%C3%A9'])('refuses the id %s, which an import would refuse', async (id) => {
+    const res = await request(app).put(`/todos/${id}`).send({ title: 'Draft', createdAt: '2026-07-01', today: TODAY });
+    expect(res.status).toBe(400);
+    expect((await list()).body).toEqual([]);
+  });
 });
 
 describe('DELETE /todos/:id', () => {

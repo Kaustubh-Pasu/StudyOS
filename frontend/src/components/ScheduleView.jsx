@@ -146,10 +146,17 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
   const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]); // for their exams
   const [viewDate, setViewDate] = useState(todayStr);
+  const [shownToday, setShownToday] = useState(todayStr);
   const [modalOpen, setModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'calendar'
   const [todoBusyId, setTodoBusyId] = useState(null);
   const [todoActionError, setTodoActionError] = useState(null);
+
+  // At midnight today's page moves to the new day. Any other day that is open stays.
+  if (shownToday !== todayStr) {
+    setShownToday(todayStr);
+    if (viewDate === shownToday) setViewDate(todayStr);
+  }
 
   useEffect(() => {
     const controller = new AbortController();

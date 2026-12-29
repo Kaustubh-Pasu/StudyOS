@@ -927,7 +927,7 @@ returned unchanged.
 
 **Response `200`:** the saved to-do.
 
-**Errors:** `400` for a bad title, day, time, completion day or `createdAt`, or a
+**Errors:** `400` for a bad id, title, day, time, completion day or `createdAt`, or a
 time without a day; `404` if the course does not exist.
 
 ### `PATCH /todos/:id`
