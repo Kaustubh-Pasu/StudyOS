@@ -293,6 +293,11 @@ planned for. Doing that to an unfinished task succeeds and changes nothing.
 **Errors:** `400` if `date`/`taskId` missing or `today` is invalid. `404` —
 `{ "error": "Task not found." }` — if the concept is neither planned nor finished.
 
+### `PATCH /schedule/move`
+Moves one unfinished task to the end of another day, today at the earliest. The next
+rebuild plans it again. Body: `{ "taskId", "date", "today" }`. Answers `{ "ok": true }`,
+`400` for a day that has passed or doesn't exist, and `404` when the task isn't planned.
+
 ---
 
 ## Courses — `backend/src/routes/courses.js`
@@ -632,6 +637,48 @@ its saved API keys) and the JSON files older versions left. Safe to repeat.
 
 **Errors:** `500` if a file couldn't be removed. The message names each one; the
 database and the other files have still been cleared.
+
+---
+
+## Topics — `backend/src/routes/topics.js`
+
+<!-- end: Topics -->
+
+---
+
+## Recall — `backend/src/routes/cards.js`
+
+<!-- end: Recall -->
+
+---
+
+## Focus sessions — `backend/src/routes/sessions.js`
+
+<!-- end: Focus sessions -->
+
+---
+
+## To-dos — `backend/src/routes/todos.js`
+
+<!-- end: To-dos -->
+
+---
+
+## Grades — `backend/src/routes/grades.js`
+
+<!-- end: Grades -->
+
+---
+
+## Insights — `backend/src/routes/insights.js`
+
+<!-- end: Insights -->
+
+---
+
+## Calendar feed — `backend/src/routes/calendar.js`
+
+<!-- end: Calendar feed -->
 
 ---
 

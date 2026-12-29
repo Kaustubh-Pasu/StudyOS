@@ -78,8 +78,8 @@ function insertCourse({ modules, ...course }, progressOf) {
 }
 
 function emptyTables() {
-  // Modules, concepts, assessments, the plan and finished work cascade.
-  getDb().exec('DELETE FROM courses; DELETE FROM preferences;');
+  // Everything else belongs to a course and cascades. To-dos and study time may have none.
+  getDb().exec('DELETE FROM courses; DELETE FROM preferences; DELETE FROM todos; DELETE FROM sessions;');
 }
 
 // Deletes every row. The schema version stays, so the old JSON files are not

@@ -1,5 +1,7 @@
 import AiProviderSettings from './AiProviderSettings';
+import CalendarSettings from './CalendarSettings';
 import DataSettings from './DataSettings';
+import ReminderSettings from './ReminderSettings';
 
 const THEME_OPTIONS = [
   { key: 'system', label: 'System' },
@@ -57,6 +59,8 @@ export default function Settings({
         </div>
       )}
 
+      <ReminderSettings />
+      <CalendarSettings />
       <AiProviderSettings onSaved={onSaved} />
       <DataSettings onChanged={onDataChanged} onDeleted={onDataDeleted} onSetup={onSetup} />
       <p className="settings-foot">

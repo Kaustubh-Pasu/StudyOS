@@ -3,6 +3,10 @@ import { requestJSON, sendJSON } from './api';
 import { localToday } from './today';
 
 const NOTHING_PLANNED = 404;
+const PLAN_CHANGED = 'studyos:plan-changed';
+
+// Tells every open screen to load the plan again, after something else changed it.
+export const announcePlanChange = () => window.dispatchEvent(new Event(PLAN_CHANGED));
 
 // Loads the plan, and marks tasks finished or not. `schedule` is null until the first load,
 // and {} when nothing is planned. A later load keeps the old plan on screen meanwhile.
@@ -32,7 +36,11 @@ export function useSchedule() {
 
   useEffect(() => {
     load();
-    return () => request.current?.abort();
+    window.addEventListener(PLAN_CHANGED, load);
+    return () => {
+      window.removeEventListener(PLAN_CHANGED, load);
+      request.current?.abort();
+    };
   }, []);
 
   // `date` is the day the task is shown on. Resolves to whether it worked.
@@ -56,5 +64,22 @@ export function useSchedule() {
     }
   }
 
-  return { schedule, error, taskError, busyId, reload: load, setCompleted };
+  // Resolves to whether it worked.
+  async function move(taskId, date) {
+    setBusyId(taskId);
+    setTaskError(null);
+    try {
+      const body = { taskId, date, today: localToday() };
+      await sendJSON('/schedule/move', 'PATCH', body, 'Failed to move this. Try again.');
+      await load();
+      return true;
+    } catch (err) {
+      setTaskError(err.message);
+      return false;
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return { schedule, error, taskError, busyId, reload: load, setCompleted, move };
 }

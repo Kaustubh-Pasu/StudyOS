@@ -10,7 +10,7 @@ function allowedOrigins() {
     : ['http://localhost:5173', 'http://localhost:3000'];
 }
 
-// True for a page this server sent itself (FRONTEND_DIST). The protocol is taken
+// True for a page this server sent itself. The protocol is taken
 // from the origin, because behind an HTTPS proxy this server can't see the "https".
 // URL drops the usual port, which some proxies add to Host and browsers leave out.
 function isSameHost(origin, host) {

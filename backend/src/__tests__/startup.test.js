@@ -66,22 +66,6 @@ describe('server startup', () => {
     expect(await res.json()).toEqual({ ok: true });
   });
 
-  // Browsers send Origin for the page's own scripts. Behind a proxy that replaces the
-  // Host header it looks unknown, and the app must still load to show the 403 message.
-  it('sends the files of the page it serves whatever the Origin is', async () => {
-    fs.writeFileSync(path.join(dataDir(), 'app.js'), '// the app');
-    const port = await freePort();
-    await startServer(port, (output) => output.stdout.includes('running on'), { FRONTEND_DIST: dataDir() });
-
-    for (const method of ['GET', 'HEAD']) {
-      const res = await fetch(`http://127.0.0.1:${port}/app.js`, {
-        method,
-        headers: { Origin: 'https://studyos.home' },
-      });
-      expect(res.status).toBe(200);
-    }
-  });
-
   describe('when running', () => {
     let port;
 

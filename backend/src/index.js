@@ -8,6 +8,13 @@ const scheduleRouter = require('./routes/schedule');
 const coursesRouter = require('./routes/courses');
 const settingsRouter = require('./routes/settings');
 const dataRouter = require('./routes/data');
+const topicsRouter = require('./routes/topics');
+const cardsRouter = require('./routes/cards');
+const sessionsRouter = require('./routes/sessions');
+const todosRouter = require('./routes/todos');
+const gradesRouter = require('./routes/grades');
+const insightsRouter = require('./routes/insights');
+const calendarRouter = require('./routes/calendar');
 const { localOnly } = require('./lib/localOnly');
 const { allowedOrigins, ownPagesOnly } = require('./lib/ownPagesOnly');
 const { getDb } = require('./db');
@@ -29,6 +36,13 @@ app.use('/chat', chatRouter);
 app.use('/preferences', preferencesRouter);
 app.use('/schedule', scheduleRouter);
 app.use('/settings', settingsRouter);
+app.use('/topics', topicsRouter);
+app.use('/cards', cardsRouter);
+app.use('/sessions', sessionsRouter);
+app.use('/todos', todosRouter);
+app.use('/grades', gradesRouter);
+app.use('/insights', insightsRouter);
+app.use('/calendar', calendarRouter);
 
 // There is no login, so only this computer can connect by default. The Docker
 // image sets HOST=0.0.0.0 because the port has to be reachable from outside the

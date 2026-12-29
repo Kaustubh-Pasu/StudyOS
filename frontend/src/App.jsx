@@ -1,17 +1,24 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import CommandPalette from './components/CommandPalette';
 import CourseCreation from './components/CourseCreation';
 import CourseEditor from './components/CourseEditor';
 import ConfirmPanel from './components/ConfirmPanel';
+import FocusBar from './components/FocusBar';
+import ProgressView from './components/ProgressView';
+import RecallView from './components/RecallView';
 import SetupChat from './components/SetupChat';
 import ScheduleView from './components/ScheduleView';
 import CoursesView from './components/CoursesView';
 import Settings from './components/Settings';
 import Dashboard from './components/Dashboard';
 import Sidebar from './components/Sidebar';
+import TopicView from './components/TopicView';
 import { useTheme } from './lib/theme';
 import { API_BASE, requestJSON } from './lib/api';
 import { CourseOrderProvider } from './lib/courseColor';
+import { FocusProvider } from './lib/focusTimer';
 import { localToday } from './lib/today';
+import { announcePlanChange } from './lib/useSchedule';
 
 const VIEWS = Object.freeze({
   DASHBOARD: 'dashboard',
@@ -20,6 +27,9 @@ const VIEWS = Object.freeze({
   CHAT: 'chat',
   SCHEDULE: 'schedule',
   COURSES: 'courses',
+  RECALL: 'recall',
+  PROGRESS: 'progress',
+  TOPIC: 'topic',
   SETTINGS: 'settings',
 });
 
@@ -111,6 +121,13 @@ export default function App() {
 
   function reloadSidebar() {
     setDataVersion((version) => version + 1);
+  }
+
+  // `from` is where the topic's back button leads.
+  function openTopic(topicId) {
+    leave(() => setVisit((current) => (
+      { view: VIEWS.TOPIC, topicId, from: current.view === VIEWS.TOPIC ? current.from : current.view }
+    )));
   }
 
   // Every change of screen the student starts goes through here, so that the course
@@ -233,99 +250,114 @@ export default function App() {
 
   return (
     <CourseOrderProvider value={courseOrder}>
-      <div className="app-shell">
-        <Sidebar
-          view={view}
-          courses={courses ?? []}
-          setupDone={setupDone}
-          onNavigate={handleNavigate}
-          onAddCourse={handleAddCourse}
-          onSetup={handleSetup}
-          theme={theme}
-          onCycleTheme={cycle}
-        />
-        <main className="app-main" ref={mainRef} tabIndex={-1}>
-          {!aiReady && view !== VIEWS.SETTINGS && (
-            <div className="settings-banner">
-              <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
-              <button className="btn-primary" onClick={() => leave(() => setView(VIEWS.SETTINGS))}>
-                Open Settings
-              </button>
-            </div>
-          )}
-          <div className="app-container">
-            {view === null && (
-              <div className="skeleton-stack" aria-hidden="true">
-                <div className="skeleton" style={{ height: '14rem' }} />
-                <div className="skeleton" style={{ height: '4rem' }} />
+      <FocusProvider>
+        <div className="app-shell">
+          <Sidebar
+            view={view}
+            courses={courses ?? []}
+            setupDone={setupDone}
+            onNavigate={handleNavigate}
+            onAddCourse={handleAddCourse}
+            onSetup={handleSetup}
+            theme={theme}
+            onCycleTheme={cycle}
+          />
+          <main className="app-main" ref={mainRef} tabIndex={-1}>
+            {!aiReady && view !== VIEWS.SETTINGS && (
+              <div className="settings-banner">
+                <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
+                <button className="btn-primary" onClick={() => leave(() => setView(VIEWS.SETTINGS))}>
+                  Open Settings
+                </button>
               </div>
             )}
-            {view === VIEWS.DASHBOARD && (
-              <Dashboard
-                onAddCourse={handleAddCourse}
-                needsSetup={setupDone === false}
-                onSetup={handleSetup}
-              />
-            )}
-            {view === VIEWS.CREATE && (
-              <CourseCreation
-                onSuccess={handleUploadSuccess}
-                onSampleLoaded={courses?.length === 0 ? handleSampleLoaded : undefined}
-              />
-            )}
-            {view === VIEWS.REVIEW && courseData && (
-              <>
-                {leaving && (
-                  <ConfirmPanel
-                    title="You have unsaved changes."
-                    confirmLabel="Discard changes"
-                    cancelLabel="Keep editing"
-                    danger
-                    onConfirm={() => finishLeaving(leaving.action)}
-                    onCancel={keepEditing}
-                  />
-                )}
-                <CourseEditor
-                  course={courseData}
-                  onSaved={handleCourseSaved}
-                  onClose={() => handleNavigate(VIEWS.COURSES)}
-                  onDirtyChange={setUnsaved}
+            <div className="app-container">
+              {view === null && (
+                <div className="skeleton-stack" aria-hidden="true">
+                  <div className="skeleton" style={{ height: '14rem' }} />
+                  <div className="skeleton" style={{ height: '4rem' }} />
+                </div>
+              )}
+              {view === VIEWS.DASHBOARD && (
+                <Dashboard
+                  onAddCourse={handleAddCourse}
+                  needsSetup={setupDone === false}
                   onSetup={handleSetup}
+                  onOpenTopic={openTopic}
+                  onOpenRecall={() => handleNavigate(VIEWS.RECALL)}
                 />
-              </>
-            )}
-            {view === VIEWS.CHAT && (
-              <SetupChat
-                courseData={courseData}
-                courses={courses ?? []}
-                revisiting={revisiting}
-                onComplete={handleSetupComplete}
-              />
-            )}
-            {view === VIEWS.SCHEDULE && (
-              <ScheduleView onAddCourse={handleAddCourse} />
-            )}
-            {view === VIEWS.COURSES && (
-              <CoursesView
-                onAddCourse={handleAddCourse}
-                onChanged={handleCoursesChanged}
-                onEdit={handleEditCourse}
-              />
-            )}
-            {view === VIEWS.SETTINGS && (
-              <Settings
-                onSaved={handleSettingsSaved}
-                onDataChanged={handleDataChanged}
-                onDataDeleted={handleDataDeleted}
-                onSetup={handleSetup}
-                setupDone={Boolean(setupDone)}
-                theme={theme}
-                setTheme={setTheme}
-              />
-            )}
-          </div>
-        </main>
-      </div>
+              )}
+              {view === VIEWS.CREATE && (
+                <CourseCreation
+                  onSuccess={handleUploadSuccess}
+                  onSampleLoaded={courses?.length === 0 ? handleSampleLoaded : undefined}
+                />
+              )}
+              {view === VIEWS.REVIEW && courseData && (
+                <>
+                  {leaving && (
+                    <ConfirmPanel
+                      title="You have unsaved changes."
+                      confirmLabel="Discard changes"
+                      cancelLabel="Keep editing"
+                      danger
+                      onConfirm={() => finishLeaving(leaving.action)}
+                      onCancel={keepEditing}
+                    />
+                  )}
+                  <CourseEditor
+                    course={courseData}
+                    onSaved={handleCourseSaved}
+                    onClose={() => handleNavigate(VIEWS.COURSES)}
+                    onDirtyChange={setUnsaved}
+                    onSetup={handleSetup}
+                  />
+                </>
+              )}
+              {view === VIEWS.CHAT && (
+                <SetupChat
+                  courseData={courseData}
+                  courses={courses ?? []}
+                  revisiting={revisiting}
+                  onComplete={handleSetupComplete}
+                />
+              )}
+              {view === VIEWS.SCHEDULE && (
+                <ScheduleView onAddCourse={handleAddCourse} onOpenTopic={openTopic} />
+              )}
+              {view === VIEWS.COURSES && (
+                <CoursesView
+                  onAddCourse={handleAddCourse}
+                  onChanged={handleCoursesChanged}
+                  onEdit={handleEditCourse}
+                />
+              )}
+              {view === VIEWS.RECALL && <RecallView onOpenTopic={openTopic} />}
+              {view === VIEWS.PROGRESS && <ProgressView onOpenTopic={openTopic} />}
+              {view === VIEWS.TOPIC && (
+                <TopicView
+                  key={visit.topicId}
+                  topicId={visit.topicId}
+                  onBack={() => handleNavigate(visit.from ?? VIEWS.DASHBOARD)}
+                />
+              )}
+              {view === VIEWS.SETTINGS && (
+                <Settings
+                  onSaved={handleSettingsSaved}
+                  onDataChanged={handleDataChanged}
+                  onDataDeleted={handleDataDeleted}
+                  onSetup={handleSetup}
+                  setupDone={Boolean(setupDone)}
+                  theme={theme}
+                  setTheme={setTheme}
+                />
+              )}
+            </div>
+          </main>
+          <FocusBar onOpenTopic={openTopic} onFinished={announcePlanChange} />
+          <CommandPalette onNavigate={handleNavigate} onOpenTopic={openTopic} onAddCourse={handleAddCourse} />
+        </div>
+      </FocusProvider>
     </CourseOrderProvider>
   );
 }

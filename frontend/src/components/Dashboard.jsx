@@ -8,11 +8,13 @@ import {
   nextStudyDay,
   perCourseProgress,
   semesterSpan,
+  shiftDate,
   shortDate,
   upcomingAssessments,
   weekdayShort,
 } from '../lib/dashboard';
 import { useCourseStyle } from '../lib/courseColor';
+import { useFocus } from '../lib/focusTimer';
 import { formatMinutes, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
 import { useSchedule } from '../lib/useSchedule';
@@ -22,10 +24,12 @@ import Icon from './Icon';
 import PlanWarning from './PlanWarning';
 import ProgressBar from './ProgressBar';
 import ProgressRing from './ProgressRing';
+import RecallPrompt from './RecallPrompt';
 import ReplanButton from './ReplanButton';
 import RescheduleModal from './RescheduleModal';
 import SemesterPath from './SemesterPath';
 import TaskList from './TaskList';
+import TodayTodos from './TodayTodos';
 import WeekLoad from './WeekLoad';
 
 function greeting(hour) {
@@ -87,10 +91,11 @@ function CourseProgress({ courses }) {
 }
 
 // The Today home. needsSetup: no study days and hours are saved.
-export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) {
+export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, onOpenTopic, onOpenRecall }) {
   const now = new Date();
   const todayStr = localToday();
-  const { schedule, error, taskError, busyId, reload, setCompleted } = useSchedule();
+  const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
+  const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]);
   const [warnings, setWarnings] = useState(null);
   const warningsRequest = useRef(null);
@@ -130,6 +135,10 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
 
   async function handleToggle(taskId, completed) {
     if (await setCompleted(todayStr, taskId, completed)) fetchWarnings();
+  }
+
+  async function handlePostpone(taskId) {
+    if (await move(taskId, shiftDate(todayStr, 1))) fetchWarnings();
   }
 
   function handleRescheduled() {
@@ -232,7 +241,14 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
               </div>
               {taskError && <p className="error" role="alert">{taskError}</p>}
               {tasks.length > 0 ? (
-                <TaskList tasks={tasks} busyId={busyId} onToggle={handleToggle} />
+                <TaskList
+                  tasks={tasks}
+                  busyId={busyId}
+                  onToggle={handleToggle}
+                  onOpen={onOpenTopic}
+                  onFocus={startFocus}
+                  onPostpone={handlePostpone}
+                />
               ) : (
                 <EmptyState
                   inline
@@ -241,8 +257,10 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
                   body={describeNext(nextStudyDay(plan, todayStr))}
                 />
               )}
+              <TodayTodos />
             </section>
             <div className="dash-side">
+              <RecallPrompt onOpen={onOpenRecall} />
               <ComingUp assessments={assessments} />
               <WeekLoad days={dailyLoad(plan, todayStr)} />
             </div>

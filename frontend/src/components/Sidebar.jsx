@@ -5,7 +5,9 @@ import Logo from './Logo';
 const NAV = [
   { key: 'dashboard', label: 'Today', icon: 'today' },
   { key: 'schedule', label: 'Schedule', icon: 'calendar' },
+  { key: 'recall', label: 'Recall', icon: 'recall' },
   { key: 'courses', label: 'Courses', icon: 'courses' },
+  { key: 'progress', label: 'Progress', icon: 'progress' },
 ];
 
 const THEMES = {

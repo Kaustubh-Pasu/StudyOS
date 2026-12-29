@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { API_BASE } from '../lib/api';
 import { assessmentsByDate } from '../lib/calendar';
 import { shiftDate, weekdayShort } from '../lib/dashboard';
+import { useFocus } from '../lib/focusTimer';
 import { formatMinutes } from '../lib/format';
 import { localToday } from '../lib/today';
 import { useCourseStyle } from '../lib/courseColor';
@@ -71,7 +72,7 @@ function WeekStrip({ viewDate, todayStr, schedule, exams, onSelect }) {
   );
 }
 
-function DayView({ viewDate, todayStr, tasks, exams, busyId, onToggle }) {
+function DayView({ viewDate, todayStr, tasks, exams, busyId, onToggle, onOpen, onFocus, onPostpone }) {
   const courseStyle = useCourseStyle();
   const done = tasks.filter((t) => t.completed).length;
   const minutes = tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
@@ -102,16 +103,24 @@ function DayView({ viewDate, todayStr, tasks, exams, busyId, onToggle }) {
       ) : (
         <>
           <ProgressBar value={Math.round((done / tasks.length) * 100)} label="Day's progress" />
-          <TaskList tasks={tasks} busyId={busyId} onToggle={onToggle} />
+          <TaskList
+            tasks={tasks}
+            busyId={busyId}
+            onToggle={onToggle}
+            onOpen={onOpen}
+            onFocus={onFocus}
+            onPostpone={onPostpone}
+          />
         </>
       )}
     </section>
   );
 }
 
-export default function ScheduleView({ onAddCourse }) {
+export default function ScheduleView({ onAddCourse, onOpenTopic }) {
   const todayStr = localToday();
-  const { schedule, error, taskError, busyId, reload, setCompleted } = useSchedule();
+  const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
+  const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]); // for their exams
   const [viewDate, setViewDate] = useState(todayStr);
   const [modalOpen, setModalOpen] = useState(false);
@@ -175,6 +184,9 @@ export default function ScheduleView({ onAddCourse }) {
           exams={exams.get(viewDate) ?? []}
           busyId={busyId}
           onToggle={(id, completed) => setCompleted(viewDate, id, completed)}
+          onOpen={onOpenTopic}
+          onFocus={startFocus}
+          onPostpone={(id) => move(id, shiftDate(viewDate < todayStr ? todayStr : viewDate, 1))}
         />
       </>
     );

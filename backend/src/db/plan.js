@@ -85,6 +85,26 @@ function reopenConcept(conceptId) {
   });
 }
 
+// Moves unfinished work to the end of another day. The next rebuild plans it again.
+// Returns false when the concept isn't planned.
+function moveConcept(conceptId, date) {
+  return transaction(() => {
+    const db = getDb();
+    const planned = db.prepare('SELECT planned_on FROM plan WHERE concept_id = ?').get(conceptId);
+    if (!planned) return false;
+    if (planned.planned_on === date) return true;
+    const { next } = db
+      .prepare(
+        `SELECT COALESCE(MAX(position), -1) + 1 AS next FROM (
+           SELECT position FROM plan WHERE planned_on = ?
+           UNION ALL SELECT position FROM completions WHERE planned_on = ?)`
+      )
+      .get(date, date);
+    db.prepare('UPDATE plan SET planned_on = ?, position = ? WHERE concept_id = ?').run(date, next, conceptId);
+    return true;
+  });
+}
+
 // ── export and import ────────────────────────────────────────────────────────
 
 // Map of concept id to { planned: { date, position } } or
@@ -157,6 +177,7 @@ module.exports = {
   getFinished,
   completeConcept,
   reopenConcept,
+  moveConcept,
   getProgress,
   addProgress,
   getSchedule,
