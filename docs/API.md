@@ -921,6 +921,29 @@ Replaces a course's target and grade items in one transaction, keeping existing 
 
 ## Insights — `backend/src/routes/insights.js`
 
+### `GET /insights?today=`
+Study time, finished topics and recall through the student's local `today`.
+This read works before setup and does not create cards or change the plan.
+
+**Response `200`**
+
+| Field | Shape | What counts |
+|---|---|---|
+| `week` | `{ seconds, previousSeconds, topics, reviews }` | Sunday through today, as in Schedule. `previousSeconds` covers the full preceding Sunday through Saturday. |
+| `days` | `[{ date, seconds, topics, reviews }]` | All 182 days ending today, oldest first, including days with zero activity. Time uses the day studied, topics the day finished and reviews the day rated. |
+| `courses` | `[{ courseId, courseName, seconds, topicsDone, topicsTotal }]` | All courses, most time first. Time without a course still counts in `days` and `week`. |
+| `recall` | `{ reviews, remembered, due7: [{ date, count }] }` | All reviews. `remembered` is the fraction rated hard, good or easy (0 to 1), or `null` without reviews. |
+| `pace` | `{ ratio, topics }` | Total seconds recorded divided by total planned seconds for finished topics with at least five minutes recorded each. `topics` counts qualifying topics. `ratio` is `null` below three. |
+| `weakest` | `[{ conceptId, conceptName, courseId, courseName, lapses }]` | Up to five topics with misses, most first, summing lapses across each topic's cards. |
+| `streak` | `{ current, best }` | Consecutive active study days across the full history. A session, finish or review counts the day once. Empty days off and an empty today do not break the streak. Without saved study days, every weekday and weekend day counts. |
+
+`due7` starts today and includes the next six days, even those with no cards.
+Overdue cards count today. Reopened topics stay out of the forecast. A finished
+topic without its automatic card counts from the day after it was finished,
+just as it will when the student opens Recall.
+
+**Errors** — `400` for an invalid `today` (see [Today's date](#todays-date)).
+
 <!-- end: Insights -->
 
 ---
