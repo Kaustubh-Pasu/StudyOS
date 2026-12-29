@@ -25,8 +25,8 @@ export default function DeleteDataPanel({ busy, environmentKeys, onDelete, onCan
         Delete everything?
       </h3>
       <p>
-        This removes your courses, plan, progress, study hours and AI settings, including saved API
-        keys. It can&apos;t be undone.
+        This removes your courses, plan, progress, study hours, to-dos, notes, recall cards, grades,
+        study time and AI settings, including saved API keys. It can&apos;t be undone.
       </p>
       <p>Copies you have already exported stay where you saved them.</p>
       {environmentKeys.length > 0 && (
