@@ -14,7 +14,7 @@ function fileDetails(summary) {
 
 function replaceWarning(summary, currentCourseCount) {
   const incoming = pluralize(summary.courses.length, 'course');
-  if (currentCourseCount === 0) return `StudyOS will hold the ${incoming} and to-dos in this file, and nothing else.`;
+  if (currentCourseCount === 0) return `StudyOS will hold the ${incoming} in this file and its to-dos, and nothing else.`;
   const current = pluralize(currentCourseCount, 'course');
   return `Your ${current}, plan, progress and study hours are replaced by the ${incoming} in this file. ` +
     'So are your to-dos, notes, recall cards, grades and study time.';
