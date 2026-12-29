@@ -31,12 +31,15 @@ Load this file when writing React components, pages, or anything inside
 
 ## The design
 
-A semester is a climb under a night sky: the logo, the **Today** hero and its path all draw it.
-Navy ink on cool paper carries everything, and one tangerine (`--accent`) marks what to do next.
-Course colors only ever mean a course.
+Quiet and native, like an app that came with the computer. The page is light gray, content sits
+on white groups without borders, and rows inside a group are divided by a hairline that starts at
+the text. One blue (`--accent`) marks what can be acted on and what is done. Course colors only
+ever mean a course: a dot, a check circle or a bar, never a whole background or text.
 
-The typeface is Archivo, served with the app. Headings and numbers use its wide cut
-(`font-stretch: var(--wide)`).
+The typeface is the system's own (San Francisco on Apple devices), so no font is downloaded.
+Weights are 400, 500, 600 and 700. Actions are pills: blue for the main one, gray for the others.
+The logo is an open book with a dot above it, someone reading; `public/favicon.svg` has the same
+drawing, and the PNG icons are rendered from it.
 
 ## Design tokens & theming
 
@@ -48,10 +51,10 @@ The typeface is Archivo, served with the app. Headings and numbers use its wide 
   **Keep these two dark blocks the same.**
 - `@media (prefers-reduced-motion: reduce)`, at the end, turns motion off.
 
-Token groups: neutrals (`--bg`, `--surface*`, `--border*`, `--text*`, `--selected`); the accent
-(`--accent*`; text on it is always `--accent-fg`, and the accent used *as text* is
-`--accent-text`); the hero's `--night*`, dark in both themes; `--success/warning/danger` with
-`-tint` and `-fg`; `--course-1…8`; shadows, spacing (`--space-1…16`), radii, motion, `--ring` and
+Token groups: neutrals (`--bg`, `--surface*`, `--sidebar`, `--border*`, `--text*`, `--selected`,
+`--scrim`); the accent (`--accent*`; text on it is always `--accent-fg`, and the accent used *as
+text* is `--accent-text`); `--success/warning/danger` with `-tint` and `-fg`; `--course-1…8`;
+shadows (only for what floats), spacing (`--space-1…16`), radii, motion, `--ring` and
 `--sidebar-w`.
 
 **Course colors** come from `lib/courseColor.js`. A course gets the next of the eight colors in
@@ -91,7 +94,7 @@ production build, registers the service worker.
 | `App` | `src/App.jsx` | Top-level view state machine (`VIEWS`), landing logic, renders `Sidebar` + the active screen. |
 | `Sidebar` | `src/components/Sidebar.jsx` | Search, and the navigation: Today, Schedule, Recall, Courses, Progress, the course list, Add course, the setup link, Settings and the theme. The setup link reads "Finish setup" while courses exist without saved study hours, then "Revisit setup". A phone's bar leaves out the course list, setup link and theme, which are in Courses and Settings too. |
 | `Dashboard` | `src/components/Dashboard.jsx` | The **Today** home: the hero (greeting, what is left, streak, next assessment, the day's ring and the semester path), the plan warning, today's topics, `TodayTodos`, `RecallPrompt`, what is coming up, the next seven days and each course's progress. Offers to replan when earlier days have unfinished topics. Loads `GET /schedule/warnings` and ignores all but the latest request. The streak comes from `GET /insights`. With `needsSetup` and at least one course, shows a "Finish setting up" prompt. |
-| `SemesterPath` | `src/components/SemesterPath.jsx` | The hero's drawing of the time the plan covers: a line that climbs from its first day to its last, today on it, and a mark for every assessment. |
+| `SemesterPath` | `src/components/SemesterPath.jsx` | The time the plan covers as a line from its first day to its last, today on it, and a mark for every assessment. |
 | `ComingUp` / `WeekLoad` | `src/components/…` | The next assessments, and the planned hours of the next seven days as stacked bars, split by course. |
 | `TaskList` | `src/components/TaskList.jsx` | The topics of one day, each with a button that finishes it or takes that back. Its name opens the topic page, and an unfinished one can be moved to the next day or started with a timer. Used by `Dashboard` and `ScheduleView`. |
 | `TopicView` | `src/components/TopicView.jsx` | One topic: its place in the plan, time studied against the plan, finish or reopen, the timer, and the topics before and after it. Loads `GET /topics/:id`, and again when the plan changes or study time was saved. |

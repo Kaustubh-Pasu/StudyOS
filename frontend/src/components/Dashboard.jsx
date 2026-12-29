@@ -211,7 +211,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
             )}
           </div>
           {tasks.length > 0 && (
-            <ProgressRing value={(done / tasks.length) * 100} size={112} stroke={11}>
+            <ProgressRing value={(done / tasks.length) * 100} size={76} stroke={7}>
               {allDone ? <Icon name="check" /> : <span><b>{done}</b>/{tasks.length}</span>}
             </ProgressRing>
           )}

@@ -7,103 +7,96 @@
    below. Keep both blocks the same.
    ============================================================ */
 :root {
-  /* Neutrals: cool paper and navy ink */
-  --bg:            #eef1f8;
+  /* Neutral grays. Content sits on white groups; the page behind them is a shade darker. */
+  --bg:            #f5f5f7;
   --surface:       #ffffff;
-  --surface-2:     #f6f8fd;
-  --surface-hover: #e6ebf6;
-  --border:        #dbe1ee;
-  --border-strong: #b9c3da;
-  --text:          #101a3c;
-  --text-2:        #465072;
-  --text-3:        #5f6987;
+  --surface-2:     #f5f5f7;
+  --surface-hover: #ebebef;
+  --sidebar:       #fbfbfd;
+  --border:        #e3e3e8;
+  --border-strong: #c4c4cb;
+  --text:          #1d1d1f;
+  --text-2:        #515156;
+  --text-3:        #67676d;
 
-  /* Tangerine marks the one thing to act on. Text on it is always dark. */
-  --accent:        #ff7a2f;
-  --accent-hover:  #ff8f50;
-  --accent-active: #f06a1d;
-  --accent-fg:     #1c0f04;
-  --accent-tint:   #fff0e6;
-  --accent-tint-2: #ffd9bf;
-  --accent-text:   #b04307;
+  /* One blue for what can be acted on and for progress. */
+  --accent:        #0071e3;
+  --accent-hover:  #0068d1;
+  --accent-active: #005dbd;
+  --accent-fg:     #ffffff;
+  --accent-tint:   #eaf3fe;
+  --accent-tint-2: #cfe4fb;
+  --accent-text:   #0062c4;
 
-  /* The hero stays a night sky in both themes. */
-  --night:         #0f1a48;
-  --night-2:       #22327c;
-  --night-text:    #ffffff;
-  --night-text-2:  #bfcaf3;
-  --night-line:    #6476c9;
-
-  --success: #0b7a55;  --success-tint: #e2f6ee;  --success-fg: #075a3e;
-  --warning: #b97800;  --warning-tint: #fff5dc;  --warning-fg: #7a4e00;
-  --danger:  #c9204a;  --danger-tint:  #fdebf0;  --danger-fg:  #9c1437;
+  --success: #1a7f4b;  --success-tint: #e6f5ec;  --success-fg: #12603a;
+  --warning: #b26a00;  --warning-tint: #fff6e3;  --warning-fg: #7a4900;
+  --danger:  #d02a35;  --danger-tint:  #fdecee;  --danger-fg:  #a81c27;
 
   /* One per course, in this order (lib/courseColor.js). Neighbors stay apart for color-blind readers. */
   --course-1: #2f5bff;  --course-2: #c2452d;  --course-3: #0a9c78;  --course-4: #7a4df0;
   --course-5: #c98500;  --course-6: #0f8fc7;  --course-7: #d0368f;  --course-8: #4b8f1f;
 
   --selected: #ffffff; /* the chosen one of a switch */
+  --scrim: rgba(0, 0, 0, .32);
 
-  --shadow-sm: 0 1px 2px rgba(16, 26, 60, .06);
-  --shadow-md: 0 6px 20px rgba(16, 26, 60, .09), 0 1px 3px rgba(16, 26, 60, .06);
-  --shadow-lg: 0 24px 64px rgba(16, 26, 60, .26);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .08), 0 0 0 .5px rgba(0, 0, 0, .04);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, .08), 0 0 0 .5px rgba(0, 0, 0, .06);
+  --shadow-lg: 0 20px 56px rgba(0, 0, 0, .2), 0 0 0 .5px rgba(0, 0, 0, .08);
 
-  --font-sans: "Archivo Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* The system's own typeface: San Francisco on Apple devices. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --wide: 118%; /* the font's width for headings and numbers */
 
   --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
   --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
   --space-12: 48px; --space-16: 64px;
 
-  --radius-sm: 8px; --radius-md: 12px; --radius-lg: 18px; --radius-xl: 26px; --radius-full: 999px;
+  --radius-sm: 7px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 20px; --radius-full: 999px;
 
   --dur-fast: 120ms; --dur: 200ms; --dur-slow: 700ms;
   --ease: cubic-bezier(.2, 0, 0, 1);
 
-  --ring: 0 0 0 2px var(--surface), 0 0 0 4px #2f5bff;
-  --sidebar-w: 256px;
+  --ring: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  --sidebar-w: 244px;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --bg: #090e22; --surface: #121a38; --surface-2: #182146; --surface-hover: #202b57;
-  --border: #26315f; --border-strong: #43508a;
-  --text: #eff2fd; --text-2: #b7c1e3; --text-3: #929dc6;
-  --accent: #ff8a45; --accent-hover: #ff9e64; --accent-active: #ffb083; --accent-fg: #1c0f04;
-  --accent-tint: #35243a; --accent-tint-2: #57353a; --accent-text: #ffac7a;
-  --night: #141f55; --night-2: #2a3b8f; --night-line: #7183d6;
-  --success: #37c994; --success-tint: #12332f; --success-fg: #8be8c4;
-  --warning: #e3a734; --warning-tint: #33291f; --warning-fg: #f6cd80;
-  --danger: #ff6d8d; --danger-tint: #3a1a32; --danger-fg: #ffa9bc;
+  --bg: #161618; --surface: #222225; --surface-2: #2b2b2f; --surface-hover: #343438; --sidebar: #1c1c1f;
+  --border: #36363b; --border-strong: #56565d;
+  --text: #f5f5f7; --text-2: #bcbcc3; --text-3: #9c9ca5;
+  --accent: #0071e3; --accent-hover: #1a72d6; --accent-active: #59a9ff; --accent-fg: #ffffff;
+  --accent-tint: #1b2c42; --accent-tint-2: #25456b; --accent-text: #6cb2ff;
+  --success: #35b873; --success-tint: #1b3326; --success-fg: #86dfae;
+  --warning: #e0a030; --warning-tint: #362b19; --warning-fg: #f3cb83;
+  --danger: #ff6b70; --danger-tint: #3f2226; --danger-fg: #ffa5a9;
   --course-1: #5b7dff; --course-2: #d3604a; --course-3: #12a583; --course-4: #9270f5;
   --course-5: #c08a10; --course-6: #2a93cf; --course-7: #d8539f; --course-8: #5f9d33;
-  --selected: #43508a;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, .4);
-  --shadow-lg: 0 24px 64px rgba(0, 0, 0, .6);
-  --ring: 0 0 0 2px var(--surface), 0 0 0 4px #8fa5ff;
+  --selected: #56565d; --scrim: rgba(0, 0, 0, .55);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, .35), 0 0 0 .5px rgba(255, 255, 255, .1);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, .55), 0 0 0 .5px rgba(255, 255, 255, .14);
+  --ring: 0 0 0 2px var(--surface), 0 0 0 4px #6cb2ff;
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #090e22; --surface: #121a38; --surface-2: #182146; --surface-hover: #202b57;
-    --border: #26315f; --border-strong: #43508a;
-    --text: #eff2fd; --text-2: #b7c1e3; --text-3: #929dc6;
-    --accent: #ff8a45; --accent-hover: #ff9e64; --accent-active: #ffb083; --accent-fg: #1c0f04;
-    --accent-tint: #35243a; --accent-tint-2: #57353a; --accent-text: #ffac7a;
-    --night: #141f55; --night-2: #2a3b8f; --night-line: #7183d6;
-    --success: #37c994; --success-tint: #12332f; --success-fg: #8be8c4;
-    --warning: #e3a734; --warning-tint: #33291f; --warning-fg: #f6cd80;
-    --danger: #ff6d8d; --danger-tint: #3a1a32; --danger-fg: #ffa9bc;
+    --bg: #161618; --surface: #222225; --surface-2: #2b2b2f; --surface-hover: #343438; --sidebar: #1c1c1f;
+    --border: #36363b; --border-strong: #56565d;
+    --text: #f5f5f7; --text-2: #bcbcc3; --text-3: #9c9ca5;
+    --accent: #0071e3; --accent-hover: #1a72d6; --accent-active: #59a9ff; --accent-fg: #ffffff;
+    --accent-tint: #1b2c42; --accent-tint-2: #25456b; --accent-text: #6cb2ff;
+    --success: #35b873; --success-tint: #1b3326; --success-fg: #86dfae;
+    --warning: #e0a030; --warning-tint: #362b19; --warning-fg: #f3cb83;
+    --danger: #ff6b70; --danger-tint: #3f2226; --danger-fg: #ffa5a9;
     --course-1: #5b7dff; --course-2: #d3604a; --course-3: #12a583; --course-4: #9270f5;
     --course-5: #c08a10; --course-6: #2a93cf; --course-7: #d8539f; --course-8: #5f9d33;
-    --selected: #43508a;
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .35);
-    --shadow-md: 0 8px 24px rgba(0, 0, 0, .4);
-    --shadow-lg: 0 24px 64px rgba(0, 0, 0, .6);
-    --ring: 0 0 0 2px var(--surface), 0 0 0 4px #8fa5ff;
+    --selected: #56565d; --scrim: rgba(0, 0, 0, .55);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow-md: 0 6px 20px rgba(0, 0, 0, .35), 0 0 0 .5px rgba(255, 255, 255, .1);
+    --shadow-lg: 0 24px 64px rgba(0, 0, 0, .55), 0 0 0 .5px rgba(255, 255, 255, .14);
+    --ring: 0 0 0 2px var(--surface), 0 0 0 4px #6cb2ff;
     color-scheme: dark;
   }
 }
@@ -134,16 +127,15 @@ h1, h2, h3 {
 }
 
 h1 {
-  font-size: 1.9rem;
-  font-weight: 750;
-  font-stretch: var(--wide);
-  letter-spacing: -.015em;
+  font-size: 1.95rem;
+  font-weight: 700;
+  letter-spacing: -.022em;
 }
 
 h2 {
-  font-size: 1.1rem;
-  font-weight: 700;
-  font-stretch: 108%;
+  font-size: 1.06rem;
+  font-weight: 600;
+  letter-spacing: -.01em;
 }
 
 button {
@@ -195,9 +187,9 @@ select:focus-visible {
 
 .course-dot {
   flex-shrink: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   background: var(--course);
 }
 
@@ -268,7 +260,7 @@ select:focus-visible {
   padding: var(--space-6) var(--space-4) var(--space-4);
   overflow-y: auto;
   border-right: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--sidebar);
 }
 
 .sidebar__brand {
@@ -279,27 +271,26 @@ select:focus-visible {
 }
 
 .sidebar__wordmark {
-  font-size: 1.2rem;
-  font-weight: 800;
-  font-stretch: 125%;
+  font-size: 1.1rem;
+  font-weight: 600;
   letter-spacing: -.02em;
 }
 
 .logo {
   flex-shrink: 0;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
 }
 
 .sidebar__search {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 40px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
+  min-height: 36px;
+  padding: 6px var(--space-3);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
-  background: var(--surface-2);
+  background: var(--surface-hover);
   color: var(--text-3);
   font-size: .9rem;
   text-align: left;
@@ -328,9 +319,9 @@ select:focus-visible {
 .sidebar__heading {
   padding: 0 var(--space-3) var(--space-2);
   color: var(--text-3);
-  font-size: .85rem;
+  font-size: .8rem;
   font-weight: 600;
-  font-stretch: 100%;
+  letter-spacing: 0;
 }
 
 .sidebar__footer {
@@ -343,14 +334,14 @@ select:focus-visible {
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  min-height: 42px;
-  padding: var(--space-2) var(--space-3);
+  min-height: 36px;
+  padding: 6px var(--space-3);
   border: none;
   border-radius: var(--radius-md);
   background: none;
   color: var(--text-2);
   font-size: .95rem;
-  font-weight: 550;
+  font-weight: 500;
   text-align: left;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
 }
@@ -363,18 +354,18 @@ select:focus-visible {
 
 .nav-item--active,
 .nav-item--active:hover {
-  background: var(--text);
-  color: var(--surface);
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 .nav-item--active .icon {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .course-chip {
-  min-height: 36px;
+  min-height: 34px;
   font-size: .88rem;
-  font-weight: 500;
+  font-weight: 400;
 }
 
 .course-chip .course-dot {
@@ -434,7 +425,6 @@ select:focus-visible {
     overflow: visible;
     border-top: 1px solid var(--border);
     border-right: none;
-    box-shadow: 0 -8px 24px rgba(16, 26, 60, .08);
   }
 
   .sidebar__nav,
@@ -476,7 +466,7 @@ select:focus-visible {
 
   .nav-item--active,
   .nav-item--active:hover {
-    color: var(--text);
+    color: var(--accent-text);
   }
 
   .nav-item--active .icon {
@@ -496,12 +486,12 @@ select:focus-visible {
   justify-content: center;
   gap: var(--space-2);
   flex-shrink: 0;
-  min-height: 42px;
+  min-height: 40px;
   padding: 0 1.1rem;
   border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  font-size: .95rem;
-  font-weight: 650;
+  border-radius: var(--radius-full);
+  font-size: .94rem;
+  font-weight: 600;
   white-space: nowrap;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
@@ -532,20 +522,18 @@ select:focus-visible {
 }
 
 .btn-secondary {
-  border-color: var(--border-strong);
-  background: var(--surface);
+  background: var(--surface-hover);
   color: var(--text);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  border-color: var(--text-3);
-  background: var(--surface-hover);
+  background: var(--border);
 }
 
 .btn-secondary--small {
-  min-height: 36px;
+  min-height: 34px;
   padding-inline: .9rem;
-  font-size: .88rem;
+  font-size: .86rem;
 }
 
 .btn-delete {
@@ -576,9 +564,9 @@ select:focus-visible {
   flex-shrink: 0;
   width: 36px;
   height: 36px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
+  border: none;
+  border-radius: 50%;
+  background: none;
   color: var(--text-2);
   transition: background var(--dur-fast) var(--ease);
 }
@@ -592,7 +580,7 @@ select:focus-visible {
 .toggle {
   display: inline-flex;
   gap: 2px;
-  padding: 4px;
+  padding: 3px;
   border-radius: var(--radius-md);
   background: var(--surface-hover);
 }
@@ -602,7 +590,7 @@ select:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 34px;
+  min-height: 30px;
   padding: 0 .9rem;
   border: none;
   border-radius: var(--radius-sm);
@@ -665,7 +653,7 @@ textarea {
   color: var(--text);
   font: inherit;
   font-size: 1rem; /* a phone zooms in on anything smaller */
-  font-weight: 450;
+  font-weight: 400;
 }
 
 input::placeholder,
@@ -681,19 +669,19 @@ textarea {
 
 .label-hint {
   color: var(--text-3);
-  font-weight: 450;
+  font-weight: 400;
 }
 
 .error {
   color: var(--danger-fg);
   font-size: .92rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .success {
   color: var(--success-fg);
   font-size: .92rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .choice {
@@ -702,7 +690,7 @@ textarea {
   gap: 10px;
   color: var(--text);
   font-size: .92rem;
-  font-weight: 450;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
@@ -711,11 +699,11 @@ textarea {
   width: 1.15rem;
   height: 1.15rem;
   margin-top: .1rem;
-  accent-color: var(--accent-active);
+  accent-color: var(--accent);
 }
 
 .choice--main {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .choice:has(input:disabled) {
@@ -765,7 +753,7 @@ textarea {
 
 .card {
   padding: var(--space-5);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -788,11 +776,11 @@ textarea {
   align-items: center;
   width: fit-content;
   padding: .2rem .6rem;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--surface-hover);
   color: var(--text-2);
-  font-size: .82rem;
-  font-weight: 650;
+  font-size: .8rem;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -806,7 +794,7 @@ textarea {
 }
 
 .progress-bar {
-  height: 8px;
+  height: 6px;
   overflow: hidden;
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--course, var(--accent)) 18%, var(--surface-hover));
@@ -825,8 +813,8 @@ textarea {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-12) var(--space-6);
-  border: 2px dashed var(--border-strong);
   border-radius: var(--radius-lg);
+  background: var(--surface);
   text-align: center;
 }
 
@@ -844,8 +832,8 @@ textarea {
 }
 
 .empty-state__title {
-  font-size: 1.1rem;
-  font-weight: 700;
+  font-size: 1.06rem;
+  font-weight: 600;
 }
 
 .empty-state__body {
@@ -882,7 +870,7 @@ textarea {
   padding: var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   color: var(--text-2);
   font-size: .94rem;
 }
@@ -903,7 +891,6 @@ textarea {
 }
 
 .notice--accent {
-  border-color: var(--accent-tint-2);
   background: var(--accent-tint);
 }
 
@@ -912,7 +899,6 @@ textarea {
 }
 
 .notice--warn {
-  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
   background: var(--warning-tint);
   color: var(--warning-fg);
 }
@@ -963,27 +949,6 @@ textarea {
 
 .hero {
   position: relative;
-  overflow: hidden;
-  padding: var(--space-8) var(--space-8) var(--space-5);
-  border-radius: var(--radius-xl);
-  background:
-    radial-gradient(circle at 88% 110%, var(--night-2), transparent 62%),
-    var(--night);
-  color: var(--night-text);
-}
-
-/* Stars */
-.hero::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(circle, #fff 1px, transparent 1.6px),
-    radial-gradient(circle, #fff .8px, transparent 1.4px),
-    radial-gradient(circle, #fff 1.2px, transparent 1.8px);
-  background-position: 20px 30px, 110px 90px, 200px 10px;
-  background-size: 190px 170px, 260px 230px, 340px 290px;
-  opacity: .28;
 }
 
 .hero > * {
@@ -998,20 +963,20 @@ textarea {
 }
 
 .hero__date {
-  color: var(--night-text-2);
-  font-weight: 550;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 .hero h1 {
-  margin: 2px 0 var(--space-2);
-  font-size: clamp(1.9rem, 4.6vw, 3rem);
-  font-stretch: 122%;
-  line-height: 1.08;
+  margin: 2px 0 var(--space-1);
+  font-size: clamp(1.9rem, 4vw, 2.3rem);
+  line-height: 1.12;
 }
 
 .hero__summary {
   max-width: 46ch;
-  font-size: 1.08rem;
+  color: var(--text-2);
+  font-size: 1.05rem;
 }
 
 .hero__facts {
@@ -1019,9 +984,9 @@ textarea {
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-5);
   margin-top: var(--space-3);
-  color: var(--night-text-2);
+  color: var(--text-2);
   font-size: .94rem;
-  font-weight: 550;
+  font-weight: 500;
   list-style: none;
 }
 
@@ -1044,7 +1009,7 @@ textarea {
 }
 
 .progress-ring__track {
-  stroke: rgba(255, 255, 255, .16);
+  stroke: var(--surface-hover);
 }
 
 .progress-ring__value {
@@ -1062,58 +1027,61 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--night-text-2);
-  font-size: 1.05rem;
-  font-weight: 600;
+  color: var(--text-2);
+  font-size: .88rem;
+  font-weight: 500;
 }
 
 .progress-ring__label b {
-  color: var(--night-text);
-  font-size: 1.9rem;
-  font-weight: 800;
-  font-stretch: var(--wide);
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 700;
 }
 
 .progress-ring__label .icon {
-  width: 44px;
-  height: 44px;
+  width: 34px;
+  height: 34px;
   color: var(--accent);
   stroke-width: 2.4;
 }
 
-/* The semester as a climb */
+/* The semester as a line */
 .path {
-  margin-top: var(--space-2);
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-5) var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.path figcaption {
+  font-size: .94rem;
+  font-weight: 600;
 }
 
 .path__plot {
   position: relative;
-  height: 132px;
-  margin-inline: 8px;
+  height: 24px;
+  margin: var(--space-3) 8px 0;
 }
 
-.path__plot svg {
+/* What is left, and over it what has passed. */
+.path__plot::before,
+.path__done {
+  content: '';
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+  top: 10px;
+  left: 0;
+  height: 4px;
+  border-radius: var(--radius-full);
 }
 
-.path__plot path {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.path__ahead {
-  stroke: var(--night-line);
-  stroke-dasharray: 2 8;
+.path__plot::before {
+  right: 0;
+  background: var(--surface-hover);
 }
 
 .path__done {
-  stroke: var(--accent);
+  background: var(--accent);
 }
 
 .path__plot ul {
@@ -1123,7 +1091,8 @@ textarea {
 .path__plot .path__stop,
 .path__today {
   position: absolute;
-  transform: translate(-50%, 50%);
+  top: 12px;
+  transform: translate(-50%, -50%);
 }
 
 .path__stop {
@@ -1135,19 +1104,13 @@ textarea {
   content: '';
   position: absolute;
   inset: 5px;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
   border-radius: 50%;
   background: var(--course);
 }
 
 .path__stop--past::before {
-  border-color: rgba(255, 255, 255, .55);
-  background: var(--night);
-}
-
-.path__stop[data-tip]:hover::after {
-  background: #fff;
-  color: #101a3c;
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
 }
 
 /* Near the right edge the details open to the left. */
@@ -1160,19 +1123,18 @@ textarea {
 .path__today {
   width: 18px;
   height: 18px;
-  border: 3px solid #fff;
+  border: 4px solid var(--accent);
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 6px rgba(255, 122, 47, .3), 0 0 30px 8px rgba(255, 122, 47, .45);
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface);
 }
 
 .path__months {
   position: relative;
   height: 1.4em;
-  margin: var(--space-2) 8px 0;
-  color: var(--night-text-2);
-  font-size: .84rem;
-  font-weight: 550;
+  margin: var(--space-1) 8px 0;
+  color: var(--text-3);
+  font-size: .8rem;
 }
 
 .path__months span {
@@ -1197,8 +1159,8 @@ textarea {
   animation: fall 1.9s var(--ease) both;
 }
 
-.confetti i:nth-child(3n) { background: #7da2ff; }
-.confetti i:nth-child(3n + 1) { background: #fff; }
+.confetti i:nth-child(3n) { background: var(--course-3); }
+.confetti i:nth-child(3n + 1) { background: var(--course-5); }
 .confetti i:nth-child(1) { left: 5%; }
 .confetti i:nth-child(2) { left: 12%; animation-delay: .16s; }
 .confetti i:nth-child(3) { left: 19%; animation-delay: .05s; }
@@ -1235,7 +1197,7 @@ textarea {
 }
 
 .dash-section h2 {
-  font-size: 1.25rem;
+  font-size: 1.15rem;
 }
 
 .section-header {
@@ -1249,7 +1211,9 @@ textarea {
 .task-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   list-style: none;
 }
 
@@ -1257,12 +1221,19 @@ textarea {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: 72px;
+  position: relative;
+  min-height: 64px;
   padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  transition: background var(--dur) var(--ease);
+}
+
+/* The line between two rows starts at the text, not at the edge. */
+.task + .task::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 56px;
+  border-top: 1px solid var(--border);
 }
 
 .task__check {
@@ -1271,10 +1242,10 @@ textarea {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  border: 2.5px solid var(--course);
-  border-radius: 10px;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--course);
+  border-radius: 50%;
   background: none;
   color: transparent;
   transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur) var(--ease);
@@ -1284,10 +1255,12 @@ textarea {
 .task__check::before {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -12px;
 }
 
 .task__check .icon {
+  width: 15px;
+  height: 15px;
   stroke-width: 3;
 }
 
@@ -1314,8 +1287,8 @@ textarea {
 }
 
 .task__name {
-  font-size: 1.04rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -1328,9 +1301,7 @@ textarea {
 }
 
 .task__open:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  color: var(--accent-text);
 }
 
 .task__actions {
@@ -1343,12 +1314,8 @@ textarea {
   color: var(--accent-text);
 }
 
-.task--done {
-  background: transparent;
-}
-
 /* On the narrowest phones the buttons go below, so names keep whole words. */
-@media (max-width: 419px) {
+@media (max-width: 374px) {
   .task:has(.task__actions) {
     flex-wrap: wrap;
   }
@@ -1380,7 +1347,7 @@ textarea {
   gap: 6px;
   color: var(--text-2);
   font-size: .87rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .difficulty {
@@ -1427,18 +1394,17 @@ textarea {
   width: 50px;
   padding: 5px 0;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--course) 14%, var(--surface));
+  background: color-mix(in srgb, var(--course) 10%, var(--surface));
   color: var(--text-2);
-  font-size: .78rem;
+  font-size: .76rem;
   font-weight: 600;
   line-height: 1.15;
 }
 
 .coming__date b {
   color: var(--text);
-  font-size: 1.25rem;
-  font-weight: 800;
-  font-stretch: var(--wide);
+  font-size: 1.15rem;
+  font-weight: 600;
 }
 
 .coming__text {
@@ -1449,7 +1415,7 @@ textarea {
 }
 
 .coming__name {
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -1506,12 +1472,12 @@ textarea {
 .week__label {
   color: var(--text-2);
   font-size: .8rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .week__day--today .week__label {
   color: var(--text);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .legend {
@@ -1544,23 +1510,21 @@ textarea {
   align-items: end;
   gap: var(--space-3) var(--space-3);
   padding: var(--space-4);
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
 
 .course-progress__name {
   align-self: start;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .course-progress__percent {
   align-self: start;
-  font-size: 1.5rem;
-  font-weight: 800;
-  font-stretch: var(--wide);
+  font-size: 1.3rem;
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -1582,28 +1546,11 @@ textarea {
 
 @media (max-width: 719px) {
   .hero {
-    margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
-    padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-5) var(--space-4);
-    border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    padding-top: calc(var(--space-2) + env(safe-area-inset-top));
   }
 
-  .hero .progress-ring,
-  .hero .progress-ring > svg {
-    width: 88px !important;
-    height: 88px !important;
-  }
-
-  .progress-ring__label b {
-    font-size: 1.5rem;
-  }
-
-  .progress-ring__label .icon {
-    width: 36px;
-    height: 36px;
-  }
-
-  .path__plot {
-    height: 104px;
+  .path {
+    padding-inline: var(--space-4);
   }
 }
 
@@ -1631,20 +1578,19 @@ textarea {
   align-items: center;
   gap: 2px;
   padding: var(--space-2) 0 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text-2);
-  font-size: .82rem;
-  font-weight: 550;
+  font-size: .8rem;
+  font-weight: 500;
   transition: background var(--dur-fast) var(--ease);
 }
 
 .day-pill b {
   color: var(--text);
   font-size: 1.3rem;
-  font-weight: 750;
-  font-stretch: 110%;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -1658,8 +1604,9 @@ textarea {
 
 .day-pill[aria-pressed='true'],
 .day-pill[aria-pressed='true'] b {
-  background: var(--text);
-  color: var(--surface);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 
 .day-pill__dots {
@@ -1669,10 +1616,14 @@ textarea {
 }
 
 .day-pill__dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
   background: var(--course);
+}
+
+.day-pill[aria-pressed='true'] .day-pill__dots i {
+  background: var(--accent-fg);
 }
 
 .day-pill__exam {
@@ -1778,7 +1729,7 @@ textarea {
   min-height: 122px;
   padding: 8px;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: var(--surface);
   text-align: left;
@@ -1806,13 +1757,13 @@ textarea {
 }
 
 .calendar-cell--today {
-  border: 2px solid var(--accent);
+  border-color: var(--accent);
 }
 
 .calendar-cell--today .calendar-day-num {
   align-self: flex-start;
   padding: 0 8px;
-  border-radius: 7px;
+  border-radius: var(--radius-full);
   background: var(--accent);
   color: var(--accent-fg);
 }
@@ -1854,7 +1805,7 @@ textarea {
   border-radius: 6px;
   background: var(--course);
   color: #fff;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .calendar-exam > span {
@@ -1943,13 +1894,23 @@ textarea {
   align-items: stretch;
   gap: var(--space-3);
   padding: var(--space-5);
-  border: 1px solid color-mix(in srgb, var(--course) 30%, var(--border));
   border-radius: var(--radius-lg);
-  background: linear-gradient(color-mix(in srgb, var(--course) 15%, var(--surface)), var(--surface) 120px);
+  background: var(--surface);
+}
+
+.course-card__name::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 9px;
+  border-radius: 50%;
+  background: var(--course);
+  vertical-align: .06em;
 }
 
 .course-card__name {
-  font-size: 1.25rem;
+  font-size: 1.12rem;
   overflow-wrap: anywhere;
 }
 
@@ -2011,7 +1972,7 @@ textarea {
 
 .wizard-step {
   padding-top: var(--space-2);
-  border-top: 4px solid var(--border-strong);
+  border-top: 3px solid var(--border);
   color: var(--text-3);
   font-size: .88rem;
   font-weight: 600;
@@ -2038,7 +1999,7 @@ textarea {
   align-items: center;
   gap: 4px;
   padding: var(--space-8) var(--space-5);
-  border: 2px dashed var(--border-strong);
+  border: 1.5px dashed var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--surface-2);
   text-align: center;
@@ -2080,7 +2041,7 @@ textarea {
 
 .dropzone__hint {
   max-width: 44ch;
-  font-weight: 450;
+  font-weight: 400;
 }
 
 .photo-list {
@@ -2138,8 +2099,8 @@ textarea {
   gap: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius-lg);
-  background: var(--night);
-  color: var(--night-text);
+  background: var(--surface);
+  color: var(--text);
   overflow-wrap: anywhere;
 }
 
@@ -2160,7 +2121,7 @@ textarea {
   position: absolute;
   inset: 0;
   border-bottom: 3px solid var(--accent);
-  background: linear-gradient(transparent 40%, rgba(255, 122, 47, .45));
+  background: linear-gradient(transparent 40%, color-mix(in srgb, var(--accent) 35%, transparent));
   animation: scan 1.7s ease-in-out infinite alternate;
 }
 
@@ -2212,8 +2173,8 @@ textarea {
 .chat-bubble--user {
   align-self: flex-end;
   border-bottom-right-radius: 5px;
-  background: var(--text);
-  color: var(--surface);
+  background: var(--accent);
+  color: var(--accent-fg);
 }
 
 .chat-bubble--bot {
@@ -2276,12 +2237,12 @@ textarea {
 .suggestions button {
   min-height: 38px;
   padding: 0 .9rem;
-  border: 1px solid var(--accent-tint-2);
-  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
   background: var(--accent-tint);
-  color: var(--text);
+  color: var(--accent-text);
   font-size: .9rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .suggestions button:hover {
@@ -2294,7 +2255,6 @@ textarea {
   align-items: flex-start;
   gap: var(--space-4);
   padding: var(--space-5);
-  border: 2px solid var(--accent);
   border-radius: var(--radius-lg);
   background: var(--surface);
 }
@@ -2314,7 +2274,7 @@ textarea {
   align-items: center;
   justify-content: center;
   padding: var(--space-4);
-  background: rgba(9, 14, 34, .6);
+  background: var(--scrim);
 }
 
 .modal {
@@ -2374,7 +2334,7 @@ textarea {
   align-items: center;
   gap: var(--space-2);
   color: var(--success-fg);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 /* A sheet from the bottom on a phone */
@@ -2625,7 +2585,7 @@ textarea {
 
 .module-card__head input {
   flex: 1 1 10rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .editor-dates {
@@ -2695,7 +2655,7 @@ textarea {
 .module-fieldset legend {
   padding: 0 var(--space-1);
   color: var(--text);
-  font-weight: 650;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -2953,11 +2913,11 @@ textarea {
   gap: var(--space-1);
   width: 460px;
   padding: 6px;
-  border: 1px solid var(--night-line);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  background: radial-gradient(circle at 90% 140%, var(--night-2), transparent 70%), var(--night);
+  background: var(--surface);
   box-shadow: var(--shadow-lg);
-  color: var(--night-text);
+  color: var(--text);
   animation: rise .25s var(--ease);
 }
 
@@ -2985,20 +2945,19 @@ textarea {
 .focus-bar__name {
   overflow: hidden;
   font-size: .95rem;
-  font-weight: 650;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .focus-bar__status {
-  color: var(--night-text-2);
+  color: var(--text-2);
   font-size: .8rem;
 }
 
 .focus-bar__time {
   font-size: 1.2rem;
-  font-weight: 750;
-  font-stretch: var(--wide);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3012,13 +2971,13 @@ textarea {
   border: none;
   border-radius: var(--radius-md);
   background: none;
-  color: var(--night-text);
+  color: var(--text);
   transition: background var(--dur-fast) var(--ease);
 }
 
 .focus-bar__open:hover,
 .focus-bar__button:hover:not(:disabled) {
-  background: var(--night-2);
+  background: var(--surface-hover);
 }
 
 .focus-bar__button:disabled {
@@ -3054,7 +3013,7 @@ textarea {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .focus-notice .icon {
@@ -3079,7 +3038,7 @@ textarea {
   gap: var(--space-2);
 }
 
-/* The focus mode is a night sky in both themes, like the hero. */
+/* The focus mode: only the topic and its time. */
 .focus-mode {
   position: fixed;
   inset: 0;
@@ -3091,8 +3050,8 @@ textarea {
     calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5)
     calc(var(--space-4) + env(safe-area-inset-bottom));
   overflow-y: auto;
-  background: radial-gradient(circle at 50% 125%, var(--night-2), transparent 65%), var(--night);
-  color: var(--night-text);
+  background: var(--bg);
+  color: var(--text);
   animation: focus-in .3s var(--ease);
 }
 
@@ -3102,21 +3061,6 @@ textarea {
 
 @keyframes focus-in {
   from { opacity: 0; }
-}
-
-/* Stars */
-.focus-mode::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  background-image:
-    radial-gradient(circle, var(--night-text) 1px, transparent 1.6px),
-    radial-gradient(circle, var(--night-text) .8px, transparent 1.4px),
-    radial-gradient(circle, var(--night-text) 1.2px, transparent 1.8px);
-  background-position: 20px 30px, 110px 90px, 200px 10px;
-  background-size: 230px 210px, 310px 270px, 430px 370px;
-  opacity: .3;
-  pointer-events: none;
 }
 
 .focus-mode > * {
@@ -3139,14 +3083,14 @@ textarea {
   border: none;
   border-radius: var(--radius-md);
   background: none;
-  color: var(--night-text-2);
+  color: var(--text-2);
   font-size: .92rem;
   font-weight: 600;
 }
 
 .focus-mode__quiet:hover {
-  background: var(--night-2);
-  color: var(--night-text);
+  background: var(--surface-hover);
+  color: var(--text);
 }
 
 /* Centered while there is room, and scrolled from its top when there isn't. */
@@ -3169,7 +3113,6 @@ textarea {
   max-width: 24ch;
   margin: 0 auto;
   font-size: clamp(1.4rem, 4vw, 2rem);
-  font-stretch: var(--wide);
 }
 
 .focus-mode__course {
@@ -3178,8 +3121,8 @@ textarea {
   justify-content: center;
   gap: var(--space-2);
   margin-bottom: var(--space-1);
-  color: var(--night-text-2);
-  font-weight: 550;
+  color: var(--text-2);
+  font-weight: 500;
 }
 
 .focus-ring {
@@ -3201,7 +3144,7 @@ textarea {
 }
 
 .focus-ring__track {
-  stroke: var(--night-line);
+  stroke: var(--border-strong);
   opacity: .3;
 }
 
@@ -3212,7 +3155,7 @@ textarea {
 }
 
 .focus-mode--break .focus-ring__value {
-  stroke: var(--night-text-2);
+  stroke: var(--text-2);
 }
 
 .focus-ring__label {
@@ -3227,8 +3170,7 @@ textarea {
 
 .focus-mode__time {
   font-size: clamp(2.6rem, min(13vw, 8vh), 4.4rem);
-  font-weight: 800;
-  font-stretch: var(--wide);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.02em;
   line-height: 1.05;
@@ -3237,26 +3179,27 @@ textarea {
 .focus-mode__status,
 .focus-mode__detail,
 .focus-mode__hint {
-  color: var(--night-text-2);
+  color: var(--text-2);
   font-size: .92rem;
 }
 
 .focus-mode__status {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .focus-mode__modes {
-  background: var(--night-2);
+  background: var(--surface-hover);
 }
 
 .focus-mode__modes button,
 .focus-mode__modes button:hover:not(.active) {
-  color: var(--night-text);
+  color: var(--text);
 }
 
 .focus-mode__modes button.active {
-  background: var(--night-text);
-  color: var(--night);
+  background: var(--selected);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
 }
 
 .focus-mode__error {
@@ -3264,7 +3207,7 @@ textarea {
   border-radius: var(--radius-md);
   background: var(--danger-tint);
   color: var(--danger-fg);
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .focus-mode__actions {
@@ -3281,13 +3224,13 @@ textarea {
 
 .focus-mode__actions .btn-secondary {
   min-height: 52px;
-  border-color: var(--night-line);
+  border-color: var(--border-strong);
   background: transparent;
-  color: var(--night-text);
+  color: var(--text);
 }
 
 .focus-mode__actions .btn-secondary:hover {
-  background: var(--night-2);
+  background: var(--surface-hover);
 }
 
 @media (max-width: 719px) {
@@ -3377,15 +3320,13 @@ textarea {
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-4);
-  background: var(--accent-tint);
-  border-color: var(--accent-tint-2);
   color: var(--text-2);
   font-size: .94rem;
   text-align: left;
   transition: border-color var(--dur-fast) var(--ease);
 }
 
-.recall-prompt:hover { border-color: var(--accent); }
+.recall-prompt:hover { border-color: var(--border-strong); }
 .recall-prompt strong { color: var(--text); }
 .recall-prompt .icon { color: var(--accent-text); }
 .recall-prompt .icon:first-child { font-size: 1.3rem; }
@@ -3422,7 +3363,6 @@ textarea {
   gap: var(--space-5);
   padding: clamp(var(--space-4), 4vw, var(--space-8));
   border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-md);
   overflow-wrap: anywhere;
 }
 
@@ -3453,7 +3393,6 @@ textarea {
 .recall-question h2,
 .recall-summary h2 {
   font-size: clamp(1.35rem, 4vw, 1.9rem);
-  font-stretch: var(--wide);
   letter-spacing: -.015em;
   line-height: 1.3;
 }
@@ -3478,7 +3417,7 @@ textarea {
   padding: 1px 5px;
   border: 1px solid currentColor;
   border-radius: 5px;
-  font: 550 .75rem var(--font-mono);
+  font: 500 .75rem var(--font-mono);
 }
 
 .recall-comparison {
@@ -3606,9 +3545,8 @@ textarea {
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-6);
-  border: 1px solid color-mix(in srgb, var(--course) 30%, var(--border));
   border-radius: var(--radius-lg);
-  background: linear-gradient(color-mix(in srgb, var(--course) 15%, var(--surface)), var(--surface) 160px);
+  background: var(--surface);
   overflow-wrap: anywhere;
 }
 
@@ -3870,7 +3808,7 @@ textarea {
   margin-bottom: var(--space-2);
   color: var(--text-2);
   font-size: .82rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .todo-done {
@@ -3889,27 +3827,30 @@ textarea {
 /* One list, so a full day of to-dos stays short. */
 .todo-list {
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
   list-style: none;
 }
 
 .todo {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-height: 52px;
   padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
 }
 
-.todo + .todo {
+.todo + .todo::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 56px;
   border-top: 1px solid var(--border);
 }
 
 .todo .icon-button {
-  border-color: transparent;
-  background: none;
   color: var(--text-3);
 }
 
@@ -3923,10 +3864,10 @@ textarea {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: 2px solid var(--course, var(--border-strong));
-  border-radius: 8px;
+  border-radius: 50%;
   background: none;
   color: transparent;
 }
@@ -3934,10 +3875,12 @@ textarea {
 .todo__check::before {
   content: '';
   position: absolute;
-  inset: -8px;
+  inset: -12px;
 }
 
 .todo__check .icon {
+  width: 15px;
+  height: 15px;
   stroke-width: 3;
 }
 
@@ -3965,15 +3908,13 @@ textarea {
   background: none;
   color: inherit;
   font: inherit;
-  font-weight: 650;
+  font-weight: 500;
   text-align: left;
   overflow-wrap: anywhere;
 }
 
 .todo__title:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  color: var(--accent-text);
 }
 
 .todo--done .todo__title {
@@ -3989,14 +3930,8 @@ textarea {
   font-size: .84rem;
 }
 
-.todo__course {
-  color: var(--course, var(--text-2));
-  font-weight: 600;
-}
-
 .todo--overdue .todo__due {
   color: var(--danger-fg);
-  font-weight: 600;
 }
 
 .todo--edit {
@@ -4134,7 +4069,7 @@ textarea {
   align-items: flex-start;
   justify-content: center;
   padding: 12vh var(--space-4) var(--space-4);
-  background: rgba(9, 14, 34, .6);
+  background: var(--scrim);
 }
 
 .palette {
@@ -4190,7 +4125,7 @@ textarea {
 }
 
 .palette__search:focus-within {
-  box-shadow: inset 0 -2px 0 var(--accent);
+  box-shadow: none; /* the caret shows it, and nothing else in the dialog takes the focus */
 }
 
 .palette__search input:focus-visible {
@@ -4247,13 +4182,17 @@ textarea {
   text-align: left;
 }
 
-.palette-list__row:hover,
-.palette-list__row--active {
+.palette-list__row:hover {
   background: var(--surface-hover);
 }
 
-.palette-list__row--active {
-  box-shadow: inset 3px 0 0 var(--accent);
+.palette-list__row--active,
+.palette-list__row--active:hover {
+  background: var(--accent-tint-2);
+}
+
+.palette-list__row--active * {
+  color: var(--text);
 }
 
 .palette-list__icon {
@@ -4332,7 +4271,7 @@ textarea {
   color: var(--text);
   font-family: var(--font-sans);
   font-size: .85rem;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 @media (max-width: 719px) {
@@ -4392,8 +4331,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  border-color: color-mix(in srgb, var(--course) 30%, var(--border));
-  background: linear-gradient(color-mix(in srgb, var(--course) 12%, var(--surface)), var(--surface) 110px);
+  background: var(--surface);
 }
 
 .grade-card__head {
@@ -4434,8 +4372,7 @@ textarea {
 .grade-card__current-num {
   color: var(--text);
   font-size: 1.25rem;
-  font-weight: 750;
-  font-stretch: var(--wide);
+  font-weight: 700;
 }
 
 .grade-card__current-empty {
@@ -4472,7 +4409,7 @@ textarea {
 .grade-card__sentence {
   color: var(--text);
   font-size: .98rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .grade-card__meter {
@@ -4501,7 +4438,7 @@ textarea {
   color: var(--text);
   font: inherit;
   font-size: .95rem;
-  font-weight: 450;
+  font-weight: 400;
 }
 
 .grades-input--num {
@@ -4672,6 +4609,8 @@ textarea {
 .insight-loading .skeleton + .skeleton { height: 19rem; }
 
 .hero.insight-week {
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -4682,8 +4621,7 @@ textarea {
 .insight-week__time,
 .insight-week__facts strong,
 .insight-rate strong {
-  font-stretch: var(--wide);
-  font-weight: 780;
+  font-weight: 700;
   letter-spacing: -.02em;
   line-height: 1.15;
 }
@@ -4699,7 +4637,7 @@ textarea {
   flex-wrap: wrap;
   justify-content: space-evenly;
   gap: var(--space-4);
-  color: var(--night-text-2);
+  color: var(--text-2);
   font-size: .9rem;
 }
 
@@ -4708,7 +4646,7 @@ textarea {
   align-items: center;
   gap: var(--space-1);
   margin-bottom: var(--space-1);
-  color: var(--night-text);
+  color: var(--text);
   font-size: 1.45rem;
 }
 
@@ -4725,7 +4663,7 @@ textarea {
   grid-template-columns: calc(50% + 1.2rem) minmax(0, 1fr);
   color: var(--text-3);
   font-size: .8rem;
-  font-weight: 550;
+  font-weight: 500;
 }
 
 .insight-map__half {
@@ -4833,8 +4771,7 @@ textarea {
 }
 
 .insight-courses__row span:last-child {
-  font-weight: 650;
-  font-stretch: var(--wide);
+  font-weight: 600;
 }
 
 @media (hover: hover) {
@@ -4934,7 +4871,7 @@ textarea {
   .insight-week__facts {
     justify-content: flex-start;
     gap: var(--space-3) var(--space-6);
-    border-top: 1px solid var(--night-line);
+    border-top: 1px solid var(--border-strong);
     padding-top: var(--space-4);
   }
   .insight-map {

@@ -2,7 +2,7 @@
 
 **Turns your syllabus into a day-by-day study plan, and helps you work through it every day.**
 
-![Opening the sample semester, finishing today's topics and looking at the month](docs/images/demo.gif)
+![Opening the sample semester, timing a topic, recalling two others from memory, looking at the progress and adding a to-do](docs/images/demo.gif)
 
 Give it a syllabus as a PDF, as photos or as text. The AI model you choose, hosted or on your
 own computer, finds the topics and exam dates. StudyOS then spreads the topics over the days
@@ -55,6 +55,8 @@ Your courses and progress stay when you stop, update or rebuild. See [Your data]
   what is left to reach your target.
 - **Reminds you.** Browser reminders and a calendar feed, with [some limits](#reminders-calendar-and-app).
 
+![The Progress screen: this week's study time, the streak, a map of study days, time by course and the recall forecast](docs/images/progress.png)
+
 **The plan**
 
 - **Reads your syllabus.** PDF, pasted text, or up to 8 photos and screenshots, including
@@ -78,7 +80,7 @@ guides, suggested cards and answer checks. Everything else works without it.
 
 It has a light and a dark theme, and adapts to a phone's screen.
 
-![StudyOS at phone size: today's plan, the month in the dark theme, and a syllabus added as photos](docs/images/phone.png)
+![StudyOS at phone size: today's plan, a recall card in the dark theme, and the study time of the last months](docs/images/phone.png)
 
 ### Keyboard shortcuts
 

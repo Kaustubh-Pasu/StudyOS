@@ -74,7 +74,7 @@ function keepInside(event, dialog) {
   (event.shiftKey ? buttons.at(-1) : buttons[0]).focus();
 }
 
-// The whole screen for one topic: a night sky, a large ring and nothing else to look at.
+// The whole screen for one topic: a large ring and nothing else to look at.
 // `phase` and the handlers come from FocusBar, which shows the same timer.
 export default function FocusMode({ active, phase, busy, error, onToggle, onFinishTopic, onOpenTopic, onClose }) {
   const { finish, discard, setMode, sound, toggleSound } = useFocus();
