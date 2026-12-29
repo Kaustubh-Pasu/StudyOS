@@ -656,6 +656,84 @@ database and the other files have still been cleared.
 
 ## Topics — `backend/src/routes/topics.js`
 
+One topic of a course, with the student's notes and the help the AI gives with it. A topic is
+called a concept in other routes, and its ID is the same there. Every route with an `:id`
+answers `404` when there is no such topic.
+
+### `GET /topics`
+Every topic, for search, by course and then in course order.
+
+**Response `200`:** `[{ "id": "uuid", "name": "Sorting", "courseId": "cs-101-abc123", "courseName": "CS 101", "status": "planned" }]`
+
+### `GET /topics/:id`
+**Response `200`:**
+```json
+{
+  "id": "3f1c…-uuid",
+  "name": "Sorting",
+  "difficulty": 3,
+  "minutes": 90,
+  "courseId": "cs-101-abc123",
+  "courseName": "CS 101",
+  "moduleName": "Arrays",
+  "status": "finished",
+  "plannedOn": "2026-07-06",
+  "finishedOn": "2026-07-08",
+  "notes": "Merge sort is stable.",
+  "guide": null,
+  "secondsStudied": 2700,
+  "neighbors": { "previous": { "id": "a41b…-uuid", "name": "Dynamic arrays" }, "next": null }
+}
+```
+- `status` is `planned`, `finished` or `unplanned`. `plannedOn` is `null` only when unplanned, and
+  a finished topic keeps the day it was planned for.
+- `minutes` is the time the plan allows. `secondsStudied` adds up the topic's focus sessions.
+- `notes` is `""` when there are none. `guide` is what `POST /topics/:id/guide` returned last.
+- `neighbors` are the topics before and after it in the course, also across modules.
+
+### `PUT /topics/:id/notes`
+Replaces the notes. Blank notes are removed.
+
+**Request body:** `{ "notes": "Merge sort is stable." }`, at most 50,000 characters.
+
+**Response `200`:** `{ "ok": true }`. `400` if `notes` isn't text or is too long.
+
+### `POST /topics/:id/guide`
+Asks the AI for a study guide and stores it in place of the old one, which stays if this fails.
+Takes no body.
+
+**Response `200`:**
+```json
+{
+  "summary": "string",
+  "keyIdeas": ["string"],
+  "example": "string",
+  "mistakes": ["string"],
+  "questions": [{ "question": "string", "answer": "string" }]
+}
+```
+`mistakes` can be empty; the other lists can't. The strings are plain text.
+
+### `POST /topics/:id/cards/suggest`
+Asks the AI for recall cards that differ from the ones the topic has. Takes no body and stores
+nothing: the ones the student picks go to `POST /cards`, whose limits they already meet.
+
+**Response `200`:** `{ "cards": [{ "front": "string", "back": "string" }] }`
+
+### `POST /topics/:id/check`
+Asks the AI how good an explanation from memory is. Stores nothing.
+
+**Request body:** `{ "answer": "It puts things in order." }`, 1 to 10,000 characters.
+
+**Response `200`:**
+```json
+{ "verdict": "partial", "right": ["string"], "missing": ["string"], "tip": "string" }
+```
+`verdict` is `solid`, `partial` or `off`. Both lists can be empty.
+
+**Errors (guide, cards and check):** [AI provider errors](#ai-provider-errors), and `400` for a
+blank or too long `answer`.
+
 <!-- end: Topics -->
 
 ---
