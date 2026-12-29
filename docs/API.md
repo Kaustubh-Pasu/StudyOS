@@ -666,6 +666,61 @@ database and the other files have still been cleared.
 
 ## Grades — `backend/src/routes/grades.js`
 
+### `GET /grades`
+Returns the saved target, grade items and standing for every course.
+
+**Response `200`:**
+```json
+[
+  {
+    "courseId": "cs-101-abc123",
+    "courseName": "CS 101",
+    "target": 90,
+    "items": [
+      { "id": "8a1c…-uuid", "name": "Midterm", "weight": 50, "score": 48, "maxScore": 50 },
+      { "id": "9b2d…-uuid", "name": "Final", "weight": 50, "score": null, "maxScore": 100 }
+    ],
+    "standing": {
+      "current": 96,
+      "gradedWeight": 50,
+      "totalWeight": 100,
+      "lowest": 48,
+      "highest": 98,
+      "needed": 84
+    }
+  }
+]
+```
+- `current` is the weighted percentage over graded items (`score` not `null`), or `null` when
+  nothing with positive weight is graded.
+- `lowest` and `highest` are the final percentages if all remaining weighted items score 0% or
+  100% (scaled over `totalWeight`).
+- `needed` is the average percentage required on the remaining weighted items to reach `target`,
+  clamped at `0` when the target is already guaranteed, or `null` when there is no target or
+  nothing weighted is left.
+
+### `PUT /grades/:courseId`
+Replaces a course's target and grade items in one transaction, keeping existing item IDs.
+
+**Request body:**
+```json
+{
+  "target": 90,
+  "items": [
+    { "id": "8a1c…-uuid", "name": "Midterm", "weight": 50, "score": 48, "maxScore": 50 },
+    { "name": "Final", "weight": 50, "score": null, "maxScore": 100 }
+  ]
+}
+```
+- `target` is `null` or a number from `0` to `100`.
+- Each item needs a non-empty `name`, `weight` from `0` to `100`, `maxScore` above `0`, and
+  `score` either `null` or `>= 0` (extra credit may exceed `maxScore`).
+- Existing `id`s that belong to this course are preserved; new or duplicated ones receive a new UUID.
+
+**Response `200`:** the updated course entry, in the same shape as `GET /grades`.
+
+**Errors:** `400` if `courseId` or any field is invalid; `404` if the course does not exist.
+
 <!-- end: Grades -->
 
 ---
