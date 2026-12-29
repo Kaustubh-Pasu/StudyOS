@@ -18,7 +18,7 @@ import PaletteList from './PaletteList';
 function keepFocusInside(event, root) {
   if (event.key !== 'Tab' || !root) return;
   const nodes = [...root.querySelectorAll(
-    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
   )];
   if (nodes.length === 0) return;
   const first = nodes[0];
@@ -50,10 +50,11 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
   const [loadError, setLoadError] = useState(null);
   const [actionError, setActionError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeKey, setActiveKey] = useState(null); // the chosen row; the first when null
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
   const openerRef = useRef(null);
+  const opening = useRef(0); // counts openings, for requests that finish after the palette closed
   const goArmed = useRef(false);
   const goTimer = useRef(null);
   const today = localToday();
@@ -63,9 +64,11 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
     [query, topics, courses, today, pickingFocus],
   );
 
-  const activeItem = items[activeIndex] ?? null;
+  // Kept by key, so results that arrive late don't move the choice to another row.
+  const activeItem = items.find((item) => itemKey(item) === activeKey) ?? items[0] ?? null;
 
   const close = useCallback(() => {
+    opening.current += 1;
     setOpen(false);
     setQuery('');
     setPickingFocus(false);
@@ -83,7 +86,7 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
     setQuery('');
     setPickingFocus(false);
     setActionError(null);
-    setActiveIndex(0);
+    setActiveKey(null);
   }, []);
 
   useEffect(() => {
@@ -125,8 +128,8 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
   }, [open]);
 
   useEffect(() => {
-    setActiveIndex(0);
-  }, [query, pickingFocus, items.length]);
+    setActiveKey(null);
+  }, [query, pickingFocus]);
 
   useEffect(() => {
     if (!activeItem) return;
@@ -195,6 +198,26 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
     };
   }, [open, helpOpen, close, openPalette, onNavigate]);
 
+  // Closes the palette when `work` is done, unless it was closed or opened again meanwhile.
+  async function runRequest(work) {
+    const mine = opening.current;
+    setBusy(true);
+    try {
+      await work();
+      if (opening.current === mine) close();
+    } catch (err) {
+      if (opening.current !== mine) return;
+      setActionError(err.message);
+      setBusy(false);
+    }
+  }
+
+  function moveChoice(step) {
+    if (items.length === 0) return;
+    const index = items.indexOf(activeItem);
+    setActiveKey(itemKey(items[(index + step + items.length) % items.length]));
+  }
+
   async function runItem(item) {
     if (!item || busy) return;
     setActionError(null);
@@ -230,59 +253,44 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
       return;
     }
     if (item.kind === 'action' && item.id === 'replan') {
-      setBusy(true);
-      try {
-        await sendJSON('/schedule/generate', 'POST', { today }, 'Failed to replan. Try again.');
+      await runRequest(async () => {
+        await sendJSON('/schedule/generate', 'POST', { today: localToday() }, 'Failed to replan. Try again.');
         announcePlanChange();
-        close();
-      } catch (err) {
-        setActionError(err.message);
-      } finally {
-        setBusy(false);
-      }
+      });
       return;
     }
     if (item.kind === 'todo') {
-      setBusy(true);
-      try {
-        const parsed = item.parsed;
-        await addTodo({
-          title: parsed.title,
-          dueOn: parsed.dueOn,
-          dueTime: parsed.dueTime,
-          courseId: parsed.courseId,
-        });
-        close();
-      } catch (err) {
-        setActionError(err.message);
-      } finally {
-        setBusy(false);
-      }
+      const { title, dueOn, dueTime, courseId } = item.parsed;
+      await runRequest(() => addTodo({ title, dueOn, dueTime, courseId }));
     }
   }
 
-  function onFieldKey(event) {
+  // Escape goes no further: a window under the palette would close too.
+  function onDialogKey(event) {
     if (event.key === 'Escape') {
       event.preventDefault();
+      event.stopPropagation();
       close();
       return;
     }
+    keepFocusInside(event, dialogRef.current);
+  }
+
+  function onFieldKey(event) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((index) => (items.length === 0 ? 0 : (index + 1) % items.length));
+      moveChoice(1);
       return;
     }
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex((index) => (items.length === 0 ? 0 : (index - 1 + items.length) % items.length));
+      moveChoice(-1);
       return;
     }
     if (event.key === 'Enter') {
       event.preventDefault();
       runItem(activeItem);
-      return;
     }
-    keepFocusInside(event, dialogRef.current);
   }
 
   const placeholder = pickingFocus ? 'Which topic?' : 'Search screens, topics and actions';
@@ -309,7 +317,7 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
             aria-modal="true"
             aria-labelledby={labelId}
             ref={dialogRef}
-            onKeyDown={(event) => keepFocusInside(event, dialogRef.current)}
+            onKeyDown={onDialogKey}
           >
             <h2 id={labelId} className="sr-only">Search</h2>
             <div className="palette__search">
@@ -325,7 +333,7 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
                 aria-activedescendant={activeOptionId}
                 placeholder={placeholder}
                 value={query}
-                disabled={busy}
+                readOnly={busy}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={onFieldKey}
               />

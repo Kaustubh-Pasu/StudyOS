@@ -142,7 +142,7 @@ function DayView({
 export default function ScheduleView({ onAddCourse, onOpenTopic }) {
   const todayStr = localToday();
   const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
-  const { todos, error: todoError, update, toggle, remove } = useTodos();
+  const { todos, error: todoError, reload: reloadTodos, update, toggle, remove } = useTodos();
   const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]); // for their exams
   const [viewDate, setViewDate] = useState(todayStr);
@@ -227,9 +227,7 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
           onSelect={setViewDate}
         />
         {taskError && <p className="error" role="alert">{taskError}</p>}
-        {(todoError || todoActionError) && (
-          <p className="error" role="alert">{todoActionError || todoError}</p>
-        )}
+        {todoActionError && <p className="error" role="alert">{todoActionError}</p>}
         <DayView
           viewDate={viewDate}
           todayStr={todayStr}
@@ -284,6 +282,12 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
           </button>
         </div>
       </div>
+      {todoError && (
+        <div className="notice">
+          <p className="notice__text error" role="alert">{todoError}</p>
+          <button type="button" className="btn-secondary" onClick={reloadTodos}>Try again</button>
+        </div>
+      )}
       {content()}
       <RescheduleModal open={modalOpen} onClose={() => setModalOpen(false)} onRescheduled={reload} />
     </div>

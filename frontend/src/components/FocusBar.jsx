@@ -90,8 +90,9 @@ function useFocusReturn(startedAt) {
 }
 
 // Floats over every screen while a timer runs, and opens the focus mode. Also says what
-// happened to the time of a timer that stopped. `onFinished` runs after a topic was finished.
-export default function FocusBar({ onOpenTopic, onFinished }) {
+// happened to the time of a timer that stopped. `onFinished` runs after a topic was
+// finished. `visit` is a new value for every screen that is opened.
+export default function FocusBar({ visit, onOpenTopic, onFinished }) {
   const {
     active, pause, resume, finish, unsaved, retryUnsaved, dropUnsaved, notice, clearNotice,
   } = useFocus();
@@ -101,8 +102,9 @@ export default function FocusBar({ onOpenTopic, onFinished }) {
   const startedAt = active?.startedAt;
   useFocusReturn(startedAt);
 
-  // The focus mode belongs to one timer; the next one starts as a bar.
-  useEffect(() => setOpen(false), [startedAt]);
+  // The focus mode belongs to one timer; the next one starts as a bar. It also makes way for
+  // a screen that was opened with the command palette.
+  useEffect(() => setOpen(false), [startedAt, visit]);
 
   useEffect(() => {
     if (!notice) return undefined;

@@ -169,6 +169,11 @@ export function FocusProvider({ children }) {
     try {
       await saveSession(session);
     } catch (err) {
+      if (err.status === NOT_FOUND) {
+        dropUnsaved(startedAt);
+        setNotice({ text: `${session.task.conceptName} and its course were deleted, so its time was not saved.` });
+        return;
+      }
       setErrors((current) => ({ ...current, [startedAt]: err.message }));
       return;
     }

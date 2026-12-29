@@ -16,7 +16,7 @@ import { useCourseStyle } from '../lib/courseColor';
 import { SESSION_SAVED, useFocus } from '../lib/focusTimer';
 import { formatMinutes, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
-import { useSchedule } from '../lib/useSchedule';
+import { PLAN_CHANGED, useSchedule } from '../lib/useSchedule';
 import ComingUp from './ComingUp';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
@@ -120,7 +120,11 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
 
   useEffect(() => {
     fetchWarnings();
-    return () => warningsRequest.current?.abort();
+    window.addEventListener(PLAN_CHANGED, fetchWarnings);
+    return () => {
+      window.removeEventListener(PLAN_CHANGED, fetchWarnings);
+      warningsRequest.current?.abort();
+    };
   }, []);
 
   // Fetched apart from the plan, so a slow or failed request never blocks it.

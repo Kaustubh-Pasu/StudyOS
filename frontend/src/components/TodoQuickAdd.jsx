@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { dateWithYear, shiftDate } from '../lib/dashboard';
 import { formatTime } from '../lib/format';
 import { parseQuickAdd } from '../lib/quickAdd';
+import { localToday } from '../lib/today';
 import Icon from './Icon';
 
 function describeDay(dueOn, today) {
@@ -33,13 +34,10 @@ export default function TodoQuickAdd({ today, courses, onAdd, disabled }) {
   async function submit(event) {
     event.preventDefault();
     if (!parsed.title.trim() || disabled) return;
-    const saved = await onAdd({
-      title: parsed.title,
-      dueOn: parsed.dueOn,
-      dueTime: parsed.dueTime,
-      courseId: parsed.courseId,
-    });
-    if (saved !== false) setText('');
+    // Read again, because "tomorrow" may have been typed before midnight.
+    const { title, dueOn, dueTime, courseId } = parseQuickAdd(text, { today: localToday(), courses });
+    const saved = await onAdd({ title, dueOn, dueTime, courseId });
+    if (saved !== false) setText((current) => (current === text ? '' : current));
   }
 
   return (

@@ -368,7 +368,7 @@ export default function App() {
               )}
             </div>
           </main>
-          <FocusBar onOpenTopic={openTopic} onFinished={announcePlanChange} />
+          <FocusBar visit={visit} onOpenTopic={openTopic} onFinished={announcePlanChange} />
           <CommandPalette onNavigate={handleNavigate} onOpenTopic={openTopic} onAddCourse={handleAddCourse} />
         </div>
       </FocusProvider>

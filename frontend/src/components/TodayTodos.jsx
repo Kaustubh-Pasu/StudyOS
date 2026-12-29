@@ -56,9 +56,13 @@ export default function TodayTodos() {
 
   // Deleting asks nothing, because it can be taken back.
   async function handleRemove(id) {
-    const { title, dueOn, dueTime, courseId } = todos.find((todo) => todo.id === id);
+    const { title, dueOn, dueTime, courseId, doneOn } = todos.find((todo) => todo.id === id);
+    async function restore() {
+      const restored = await add({ title, dueOn, dueTime, courseId });
+      if (doneOn) await toggle(restored.id, true);
+    }
     const ok = await run(id, () => remove(id));
-    if (ok) setUndo({ message: `Deleted “${title}”.`, run: () => add({ title, dueOn, dueTime, courseId }) });
+    if (ok) setUndo({ message: `Deleted “${title}”.`, run: restore });
     return ok;
   }
 
@@ -96,7 +100,7 @@ export default function TodayTodos() {
       {undo && (
         <p className="notice todo-undo">
           <span className="notice__text" role="status">{undo.message}</span>
-          <button type="button" className="btn-secondary" onClick={handleUndo}>Undo</button>
+          <button type="button" className="btn-secondary" disabled={busyId === 'undo'} onClick={handleUndo}>Undo</button>
         </p>
       )}
       {todos === null && !error && (

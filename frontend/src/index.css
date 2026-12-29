@@ -4005,6 +4005,8 @@ textarea {
 }
 
 .todo-edit {
+  min-width: 0;
+  border: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -4049,7 +4051,7 @@ textarea {
 }
 
 .day-pill__todo {
-  background: var(--accent);
+  --course: var(--accent);
 }
 
 .calendar-todos {

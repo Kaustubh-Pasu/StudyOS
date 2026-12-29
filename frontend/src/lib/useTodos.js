@@ -60,6 +60,8 @@ export function useTodos() {
       { ...fields, today: localToday() },
       'Failed to save this. Try again.'
     );
+    // Shown even if loading the list again fails.
+    setTodos((list) => list?.map((todo) => (todo.id === id ? { ...todo, ...saved } : todo)) ?? list);
     announceTodosChange();
     return saved;
   }
@@ -73,5 +75,5 @@ export function useTodos() {
     announceTodosChange();
   }
 
-  return { todos, error, add, update, toggle, remove };
+  return { todos, error, reload: load, add, update, toggle, remove };
 }
