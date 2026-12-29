@@ -1,4 +1,4 @@
-const { schedule, describeInterval } = require('../services/recall');
+const { RATINGS, schedule, describeInterval } = require('../services/recall');
 
 const TODAY = '2028-02-28';
 
@@ -15,6 +15,21 @@ it('starts over on a lapse and never lowers ease below 1.3', () => {
   const missed = schedule(card, 'again', TODAY);
   expect(missed).toEqual({ intervalDays: 1, dueOn: '2028-02-29', reps: 0, lapses: 3, ease: 1.3 });
   expect(schedule(missed, 'good', missed.dueOn)).toMatchObject({ intervalDays: 1, reps: 1, lapses: 3 });
+});
+
+it('uses ease for Good after a first Easy', () => {
+  const card = schedule({}, 'easy', TODAY);
+  expect(schedule(card, 'good', card.dueOn).intervalDays).toBe(8);
+});
+
+it('keeps Again, Hard, Good and Easy in order after every sequence of up to six ratings', () => {
+  function check(card, remaining) {
+    const next = RATINGS.map((rating) => schedule(card, rating, card.dueOn ?? TODAY));
+    const days = next.map((result) => result.intervalDays);
+    expect(days).toEqual([...days].sort((a, b) => a - b));
+    if (remaining) next.forEach((result) => check(result, remaining - 1));
+  }
+  check({}, 6);
 });
 
 it.each([

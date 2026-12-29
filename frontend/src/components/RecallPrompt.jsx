@@ -1,19 +1,11 @@
-import { useEffect } from 'react';
 import { formatMinutes } from '../lib/format';
-import { useRecallQueue } from '../lib/recall';
+import { useRecallQueue, useRecallRefresh } from '../lib/recall';
 import Icon from './Icon';
 
 export default function RecallPrompt({ onOpen }) {
   const { queue, error, reload } = useRecallQueue(1);
 
-  useEffect(() => {
-    window.addEventListener('studyos:plan-changed', reload);
-    window.addEventListener('focus', reload);
-    return () => {
-      window.removeEventListener('studyos:plan-changed', reload);
-      window.removeEventListener('focus', reload);
-    };
-  }, [reload]);
+  useRecallRefresh(reload);
 
   if (error) {
     return (

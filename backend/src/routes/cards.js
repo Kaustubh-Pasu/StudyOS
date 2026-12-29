@@ -1,6 +1,7 @@
 const express = require('express');
 const store = require('../db/cards');
 const { RATINGS, intervals } = require('../services/recall');
+const { isValidDate } = require('../lib/dates');
 const { resolveToday } = require('../lib/today');
 const { RequestError, sendError } = require('../lib/errors');
 
@@ -13,10 +14,10 @@ function requireTopic(conceptId) {
   if (!store.topicExists(conceptId)) throw new RequestError('Topic not found.', 404);
 }
 
-function requireCard(id, editing = false) {
+function requireEditableCard(id) {
   const card = store.getCard(id);
   if (!card) throw new RequestError('Card not found.', 404);
-  if (editing && card.kind === 'topic') {
+  if (card.kind === 'topic') {
     throw new RequestError('Automatic topic cards cannot be edited or deleted.');
   }
   return card;
@@ -41,11 +42,16 @@ function queueLimit(value = '20') {
 }
 
 function queueCard(card, today) {
-  const { id, kind, front, back, conceptId, conceptName, courseId, courseName, dueOn } = card;
+  const { id, kind, front, back, conceptId, conceptName, courseId, courseName, dueOn, reps, lapses } = card;
   return {
-    id, kind, front, back, conceptId, conceptName, courseId, courseName, dueOn,
+    id, kind, front, back, conceptId, conceptName, courseId, courseName, dueOn, reps, lapses,
     intervals: intervals(card, today),
   };
+}
+
+function validSeen(seen) {
+  const { dueOn, reps, lapses } = seen ?? {};
+  return isValidDate(dueOn) && [reps, lapses].every((count) => Number.isSafeInteger(count) && count >= 0);
 }
 
 router.get('/queue', (req, res) => {
@@ -60,10 +66,14 @@ router.get('/queue', (req, res) => {
 
 router.post('/:id/review', (req, res) => {
   try {
-    const { rating, today } = req.body ?? {};
+    const { rating, today, seen } = req.body ?? {};
     if (!RATINGS.includes(rating)) throw new RequestError('Choose Again, Hard, Good or Easy.');
+    if (seen !== undefined && !validSeen(seen)) {
+      throw new RequestError('Include the last due date, reps and lapses for this card.');
+    }
     const date = resolveToday(today);
-    const card = store.reviewCard(requireCard(req.params.id), rating, date);
+    const card = store.reviewCard(req.params.id, rating, date, seen);
+    if (!card) throw new RequestError('Card not found.', 404);
     res.json({ ...card, intervals: intervals(card, date) });
   } catch (err) {
     sendError(res, err, 'POST /cards/:id/review error', 'Could not save this rating. Try again.');
@@ -94,7 +104,7 @@ router.post('/', (req, res) => {
 
 router.patch('/:id', (req, res) => {
   try {
-    const card = requireCard(req.params.id, true);
+    const card = requireEditableCard(req.params.id);
     res.json(store.updateCard(card.id, cardText(req.body)));
   } catch (err) {
     sendError(res, err, 'PATCH /cards/:id error', 'Could not save this card. Try again.');
@@ -103,7 +113,7 @@ router.patch('/:id', (req, res) => {
 
 router.delete('/:id', (req, res) => {
   try {
-    const card = requireCard(req.params.id, true);
+    const card = requireEditableCard(req.params.id);
     store.deleteCard(card.id);
     res.json({ ok: true });
   } catch (err) {

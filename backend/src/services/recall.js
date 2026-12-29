@@ -5,11 +5,12 @@ const INITIAL_EASE = 2.5;
 const EASE_CHANGE = { again: -0.2, hard: -0.15, good: 0, easy: 0.15 };
 
 function nextInterval(rating, days, ease, reps) {
+  const good = reps === 0 ? 1 : reps === 1 && days === 1 ? 3 : days * ease;
   switch (rating) {
     case 'again': return 1;
     case 'hard': return days * 1.2;
-    case 'good': return reps === 0 ? 1 : reps === 1 ? 3 : days * ease;
-    case 'easy': return days * ease * 1.3;
+    case 'good': return good;
+    case 'easy': return Math.max(good, days * ease * 1.3);
     default: throw new RangeError('Unknown recall rating.');
   }
 }

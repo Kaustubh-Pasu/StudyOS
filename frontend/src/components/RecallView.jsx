@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { requestJSON } from '../lib/api';
 import { mayMoveFocus } from '../lib/focus';
 import { formatDate, pluralize } from '../lib/format';
-import { afterReview, startSession, useRecallQueue } from '../lib/recall';
+import { afterReview, startSession, useRecallQueue, useRecallRefresh } from '../lib/recall';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
 import ProgressBar from './ProgressBar';
@@ -18,6 +18,7 @@ function Summary({ queue, session, onContinue }) {
   const remaining = queue.due - total;
   const next = [queue.nextDue, ...Object.values(session.returns)].filter(Boolean).sort()[0];
   const repeats = session.reviews - total;
+  useRecallRefresh(onContinue, { summary: true });
 
   useEffect(() => {
     if (mayMoveFocus(heading.current)) heading.current.focus();
@@ -69,6 +70,7 @@ function Session({ queue, onOpenTopic, onContinue }) {
       </div>
       <RecallCard
         key={session.reviews}
+        first={session.reviews === 0}
         card={card}
         ready={ready}
         settingsError={settingsError}
@@ -82,6 +84,7 @@ function Session({ queue, onOpenTopic, onContinue }) {
 
 export default function RecallView({ onOpenTopic }) {
   const { queue, error, reload } = useRecallQueue(20);
+  useRecallRefresh(queue?.due ? null : reload);
   return (
     <div className="screen screen--narrow recall">
       <div className="screen-head"><h1>Recall</h1></div>
@@ -95,7 +98,7 @@ export default function RecallView({ onOpenTopic }) {
           <span className="sr-only">Loading recall cards…</span>
         </div>
       ) : queue.due > 0 ? (
-        <Session queue={queue} onOpenTopic={onOpenTopic} onContinue={reload} />
+        <Session key={queue.key} queue={queue} onOpenTopic={onOpenTopic} onContinue={reload} />
       ) : queue.nextDue ? (
         <EmptyState icon="check" title="All done for today" body={nextVisit(queue.nextDue)} />
       ) : (
