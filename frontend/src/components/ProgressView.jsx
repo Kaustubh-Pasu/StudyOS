@@ -10,6 +10,13 @@ const TABS = [
 // What the work has added up to: study time and recall, or grades.
 export default function ProgressView({ onOpenTopic }) {
   const [tab, setTab] = useState('insights');
+  const [gradesOpened, setGradesOpened] = useState(false);
+
+  function showTab(next) {
+    setTab(next);
+    if (next === 'grades') setGradesOpened(true);
+  }
+
   return (
     <div className="screen">
       <div className="screen-head">
@@ -21,14 +28,19 @@ export default function ProgressView({ onOpenTopic }) {
               type="button"
               className={tab === key ? 'active' : ''}
               aria-pressed={tab === key}
-              onClick={() => setTab(key)}
+              onClick={() => showTab(key)}
             >
               {label}
             </button>
           ))}
         </div>
       </div>
-      {tab === 'insights' ? <InsightsPanel onOpenTopic={onOpenTopic} /> : <GradesPanel />}
+      {tab === 'insights' && <InsightsPanel onOpenTopic={onOpenTopic} />}
+      {gradesOpened && (
+        <div hidden={tab !== 'grades'}>
+          <GradesPanel />
+        </div>
+      )}
     </div>
   );
 }

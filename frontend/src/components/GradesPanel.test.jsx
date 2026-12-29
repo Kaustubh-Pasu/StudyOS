@@ -2,9 +2,11 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import GradesPanel from './GradesPanel';
+import { forgetGradeDrafts } from './GradeCard';
 
 afterEach(() => {
   cleanup();
+  forgetGradeDrafts();
   vi.unstubAllGlobals();
 });
 
@@ -112,6 +114,31 @@ describe('new courses and editing', () => {
     expect(screen.getByDisplayValue('Quiz')).toBeTruthy();
     expect(screen.getByDisplayValue('Final exam')).toBeTruthy();
     expect(screen.getAllByPlaceholderText('Assessment name')).toHaveLength(2);
+  });
+
+  it('shows the error when a course without grades cannot be loaded', async () => {
+    stubFetch(async (url) => {
+      if (url.endsWith('/grades')) {
+        return {
+          body: [
+            {
+              courseId: 'hist101',
+              courseName: 'History 101',
+              target: null,
+              items: [],
+              standing: { current: null, gradedWeight: 0, totalWeight: 0, lowest: null, highest: null, needed: null },
+            },
+          ],
+        };
+      }
+      if (url.endsWith('/courses/hist101')) {
+        return { ok: false, status: 500, body: { error: 'Could not load this course.' } };
+      }
+      return { body: {} };
+    });
+
+    render(<GradesPanel />);
+    expect((await screen.findByRole('alert')).textContent).toBe('Could not load this course.');
   });
 
   it('saves edits and keeps typed values if saving fails', async () => {

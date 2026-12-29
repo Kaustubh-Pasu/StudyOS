@@ -161,6 +161,17 @@ describe('what a student adds to their courses', () => {
     expect(parseBackup(file).courses[0].grades).toEqual({ target: 85, items: [] });
   });
 
+  it('accepts a target of 0 or 100 and a grade name of 200 characters', () => {
+    const file = fullFile();
+    file.courses[0].grades = {
+      target: 0,
+      items: [{ name: 'x'.repeat(200), weight: 100, score: null, maxScore: 100 }],
+    };
+    expect(parseBackup(file).courses[0].grades.target).toBe(0);
+    file.courses[0].grades.target = 100;
+    expect(parseBackup(file).courses[0].grades).toEqual(file.courses[0].grades);
+  });
+
   it('counts an emoji as one character', () => {
     const file = fullFile();
     file.todos[0].title = '\u{1F4DA}'.repeat(300);
@@ -191,7 +202,9 @@ describe('what a student adds to their courses', () => {
     ['a review without a date', (f) => { delete card(f).reviews[0].reviewedOn; }],
     ['grades that are a list', (f) => { f.courses[0].grades = []; }],
     ['a text target', (f) => { f.courses[0].grades.target = '90'; }],
+    ['a target over 100', (f) => { f.courses[0].grades.target = 101; }],
     ['a grade without a name', (f) => { delete f.courses[0].grades.items[0].name; }],
+    ['a grade name over 200 characters', (f) => { f.courses[0].grades.items[0].name = 'x'.repeat(201); }],
     ['a weight over 100', (f) => { f.courses[0].grades.items[0].weight = 101; }],
     ['a negative score', (f) => { f.courses[0].grades.items[0].score = -1; }],
     ['a highest score of 0', (f) => { f.courses[0].grades.items[0].maxScore = 0; }],

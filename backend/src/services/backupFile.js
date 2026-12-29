@@ -296,7 +296,10 @@ function parseGrades(grades, check) {
   if (grades === undefined || grades === null) return null;
   check(isObject(grades) && Array.isArray(grades.items ?? []), 'its grades are not valid');
   const target = grades.target ?? null;
-  check(target === null || isNumberFrom(target, 0), 'its target grade is not valid');
+  check(
+    target === null || (isNumberFrom(target, 0) && target <= 100),
+    'its target grade is not valid'
+  );
   const items = (grades.items ?? []).map((item) => parseGradeItem(item, check));
   return gradesOrNull({ target, items });
 }
@@ -304,6 +307,7 @@ function parseGrades(grades, check) {
 function parseGradeItem(item, check) {
   check(isObject(item) && isText(item.name), 'a grade has no name');
   const { name, weight, maxScore } = item;
+  check(name.length <= 200, 'a grade name is too long');
   const score = item.score ?? null;
   check(
     isNumberFrom(weight, 0) &&

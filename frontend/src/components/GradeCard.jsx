@@ -19,19 +19,51 @@ function makeEmptyRow(key, name = '') {
   return { key, id: null, name, weight: '', score: '', maxScore: '100' };
 }
 
+// Drafts that could not be saved when Progress was left, so they are still there on return.
+const pendingDrafts = new Map();
+
+export function forgetGradeDrafts() {
+  pendingDrafts.clear();
+}
+
+async function saveDraft(courseId, draft) {
+  const checked = validateDraft(draft);
+  if (checked.error) return { error: checked.error };
+  try {
+    const updated = await sendJSON(
+      `/grades/${encodeURIComponent(courseId)}`,
+      'PUT',
+      checked.value,
+      'Failed to save grades.'
+    );
+    pendingDrafts.delete(courseId);
+    return { updated };
+  } catch (err) {
+    pendingDrafts.set(courseId, draft);
+    return { error: err.message };
+  }
+}
+
 export default function GradeCard({ course, onSaved }) {
   const courseStyle = useCourseStyle();
   const headingId = useId();
   const [saved, setSaved] = useState(course);
-  const [draft, setDraft] = useState(() => toDraft(course));
+  const [draft, setDraft] = useState(() => pendingDrafts.get(course.courseId) ?? toDraft(course));
   const [whatIfDraft, setWhatIfDraft] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [savedNotice, setSavedNotice] = useState(false);
   const nextKeyRef = useRef(1);
   const focusIdRef = useRef(null);
   const lastSavedRef = useRef(course);
+  const draftRef = useRef(draft);
+  const savedRef = useRef(saved);
+  const onSavedRef = useRef(onSaved);
+  draftRef.current = draft;
+  savedRef.current = saved;
+  onSavedRef.current = onSaved;
 
   const whatIf = whatIfDraft !== null;
   const activeDraft = whatIf ? whatIfDraft : draft;
@@ -40,7 +72,7 @@ export default function GradeCard({ course, onSaved }) {
     if (course === lastSavedRef.current) return;
     lastSavedRef.current = course;
     setSaved(course);
-    setDraft(toDraft(course));
+    setDraft(pendingDrafts.get(course.courseId) ?? toDraft(course));
     setWhatIfDraft(null);
     setSaveError(null);
     setSavedNotice(false);
@@ -50,18 +82,33 @@ export default function GradeCard({ course, onSaved }) {
   useEffect(() => {
     if (saved.items.length > 0) {
       setSuggestions([]);
+      setLoadError(null);
       return undefined;
     }
     const controller = new AbortController();
+    setLoadError(null);
     requestJSON(
       `/courses/${encodeURIComponent(saved.courseId)}`,
       { signal: controller.signal },
       'Failed to load course assessments.'
     )
       .then((detail) => setSuggestions(assessmentSuggestions(detail)))
-      .catch(() => {});
+      .catch((err) => {
+        if (err.name !== 'AbortError') setLoadError(err.message);
+      });
     return () => controller.abort();
   }, [saved.courseId, saved.items.length]);
+
+  // Grades are saved with a button, so leaving Progress would otherwise drop the draft.
+  useEffect(() => () => {
+    const currentDraft = draftRef.current;
+    const currentSaved = savedRef.current;
+    if (!isDraftDirty(currentDraft, currentSaved)) return;
+    pendingDrafts.set(currentSaved.courseId, currentDraft);
+    saveDraft(currentSaved.courseId, currentDraft).then(({ updated }) => {
+      if (updated) onSavedRef.current?.(updated);
+    });
+  }, []);
 
   useLayoutEffect(() => {
     if (!focusIdRef.current) return;
@@ -137,6 +184,7 @@ export default function GradeCard({ course, onSaved }) {
   }
 
   function handleDiscard() {
+    pendingDrafts.delete(saved.courseId);
     setDraft(toDraft(saved));
     setSaveError(null);
     setSavedNotice(false);
@@ -153,19 +201,16 @@ export default function GradeCard({ course, onSaved }) {
     setSaveError(null);
     setSavedNotice(false);
     try {
-      const updated = await sendJSON(
-        `/grades/${encodeURIComponent(saved.courseId)}`,
-        'PUT',
-        checked.value,
-        'Failed to save grades.'
-      );
-      lastSavedRef.current = updated;
-      setSaved(updated);
-      setDraft(toDraft(updated));
+      const result = await saveDraft(saved.courseId, draft);
+      if (result.error) {
+        setSaveError(result.error);
+        return;
+      }
+      lastSavedRef.current = result.updated;
+      setSaved(result.updated);
+      setDraft(toDraft(result.updated));
       setSavedNotice(true);
-      onSaved(updated);
-    } catch (err) {
-      setSaveError(err.message);
+      onSaved(result.updated);
     } finally {
       setSaving(false);
     }
@@ -370,6 +415,10 @@ export default function GradeCard({ course, onSaved }) {
             })}
           </tbody>
         </table>
+      )}
+
+      {loadError && (
+        <p className="error grade-card__error" role="alert">{loadError}</p>
       )}
 
       {saveError && (

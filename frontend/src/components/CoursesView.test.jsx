@@ -52,7 +52,7 @@ describe('opening a course', () => {
 });
 
 describe('the sample semester', () => {
-  const SAMPLE = { id: 'sample-cs', name: 'Sample CS', ...COUNTS };
+  const SAMPLE = { id: 'sample-cs-2114', name: 'Sample CS', ...COUNTS };
 
   it('can be removed, which keeps the courses of the student', async () => {
     await open(undefined, [SAMPLE, COURSES[0]]);
@@ -60,7 +60,7 @@ describe('the sample semester', () => {
 
     const deleted = () => fetch.mock.calls.filter(([, options]) => options?.method === 'DELETE').map(([url]) => url);
     await waitFor(() => expect(deleted()).toHaveLength(1));
-    expect(deleted()[0]).toContain('/courses/sample-cs?today=');
+    expect(deleted()[0]).toContain('/courses/sample-cs-2114?today=');
   });
 
   it('takes its study hours along when there are no other courses', async () => {
@@ -76,6 +76,11 @@ describe('the sample semester', () => {
 
   it('is not mentioned otherwise', async () => {
     await open();
+    expect(screen.queryByRole('button', { name: 'Remove the sample' })).toBeNull();
+  });
+
+  it('is not offered for a real course whose id only starts with sample-', async () => {
+    await open(undefined, [{ id: 'sample-biology-lxk2a1', name: 'Sample Biology', ...COUNTS }]);
     expect(screen.queryByRole('button', { name: 'Remove the sample' })).toBeNull();
   });
 });

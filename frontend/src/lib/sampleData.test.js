@@ -94,6 +94,11 @@ describe.each(DAYS)('the sample opened on %s', (today) => {
   });
 });
 
+it('does not treat a real course whose id only starts with sample- as the sample', () => {
+  expect(isSampleCourse('sample-biology-lxk2a1')).toBe(false);
+  expect(isSampleCourse('sample-cs')).toBe(false);
+});
+
 it('gives every course grades whose weights add up to 100', () => {
   for (const { grades } of buildSampleExport('2026-12-29').courses) {
     expect(grades.items.reduce((sum, { weight }) => sum + weight, 0)).toBe(100);
@@ -143,6 +148,25 @@ describe('loading and removing', () => {
     const changes = stubServer({ courses: [{ id: 'bio' }] });
     await expect(loadSample()).rejects.toThrow('You already have courses');
     expect(changes).toEqual([]);
+  });
+
+  it('keeps the sample when the plan cannot be made, and a retry only plans it', async () => {
+    const first = stubServer({
+      courses: [],
+      todos: [],
+      sessions: [],
+      failOn: '/schedule/generate',
+    });
+    await expect(loadSample()).rejects.toThrow('The sample is loaded, but the study plan still has to be made.');
+    expect(first.map(([, path]) => path)).toEqual(['/data/import', '/schedule/generate']);
+
+    const retry = stubServer({
+      courses: [SAMPLE_COURSE],
+      todos: [],
+      sessions: [],
+    });
+    await loadSample();
+    expect(retry.map(([, path]) => path)).toEqual(['/schedule/generate']);
   });
 
   it('leaves only what the student added when there are no other courses', async () => {
