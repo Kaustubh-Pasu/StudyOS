@@ -338,6 +338,7 @@ export default function App() {
                 <TopicView
                   key={visit.topicId}
                   topicId={visit.topicId}
+                  onOpenTopic={openTopic}
                   onBack={() => handleNavigate(visit.from ?? VIEWS.DASHBOARD)}
                 />
               )}

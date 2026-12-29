@@ -4,7 +4,7 @@ import { useCourseStyle } from '../lib/courseColor';
 import { useFocus } from '../lib/focusTimer';
 import { localToday } from '../lib/today';
 import { describeStatus, describeStudyTime, useAiReady, useNotes } from '../lib/topic';
-import { announcePlanChange } from '../lib/useSchedule';
+import { PLAN_CHANGED, announcePlanChange } from '../lib/useSchedule';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
 import ProgressBar from './ProgressBar';
@@ -12,7 +12,6 @@ import TopicCards from './TopicCards';
 import TopicGuide from './TopicGuide';
 import TopicNotes from './TopicNotes';
 
-const PLAN_CHANGED = 'studyos:plan-changed'; // sent by announcePlanChange
 const GONE = 404;
 
 // Loads the topic, and again after the plan changed or a focus timer for it ended. The old

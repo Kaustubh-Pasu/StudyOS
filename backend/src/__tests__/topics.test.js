@@ -13,6 +13,7 @@ const { useTempData } = require('./helpers/tempData');
 useTempData();
 
 const app = express();
+app.use(express.json({ limit: '1mb' })); // as in index.js
 app.use('/topics', topicsRouter);
 
 const GUIDE = {

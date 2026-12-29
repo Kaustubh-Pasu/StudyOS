@@ -3,7 +3,7 @@ import { requestJSON, sendJSON } from './api';
 import { localToday } from './today';
 
 const NOTHING_PLANNED = 404;
-const PLAN_CHANGED = 'studyos:plan-changed';
+export const PLAN_CHANGED = 'studyos:plan-changed';
 
 // Tells every open screen to load the plan again, after something else changed it.
 export const announcePlanChange = () => window.dispatchEvent(new Event(PLAN_CHANGED));

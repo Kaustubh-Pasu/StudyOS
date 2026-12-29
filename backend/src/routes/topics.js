@@ -9,10 +9,6 @@ const router = express.Router();
 const MAX_NOTES = 50_000;
 const MAX_ANSWER = 10_000;
 
-// Notes in some languages take more bytes than the app-wide JSON limit allows. A body that
-// was read before it got here is left alone.
-router.use(express.json({ limit: '1mb' }));
-
 function notFound() {
   return new RequestError('Topic not found.', 404);
 }
