@@ -2,6 +2,7 @@
 // are counted from today, which keeps it in the middle of the semester whenever it's opened.
 import { requestJSON, sendJSON } from './api';
 import { shiftDate, weekdayShort } from './dashboard';
+import { forgetGradeDrafts } from './gradeDrafts';
 import { FIRST_RATINGS, GRADES, TODOS, TOPIC_STUDY } from './sampleContent';
 import { localToday } from './today';
 
@@ -277,8 +278,10 @@ const PLAN_STILL_NEEDED = 'The sample is loaded, but the study plan still has to
 
 const storedCourses = (failed) => requestJSON(`/courses?today=${localToday()}`, undefined, failed);
 
-const replaceEverything = (file, failed) =>
-  sendJSON('/data/import', 'POST', { mode: 'replace', file, today: localToday() }, failed);
+async function replaceEverything(file, failed) {
+  await sendJSON('/data/import', 'POST', { mode: 'replace', file, today: localToday() }, failed);
+  forgetGradeDrafts();
+}
 
 // To-dos and study time can exist without a course, so a student can have some of their own
 // before the sample is loaded or while it is there.

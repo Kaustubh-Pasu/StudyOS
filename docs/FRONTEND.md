@@ -186,8 +186,10 @@ and only on `CREATE`, `REVIEW` and `CHAT`, the screens that need AI.
   made with Web Audio.
 - `topic.js` — `useNotes()`, `useAiReady()` and the wording of the topic page. Notes are saved after
   0.8 seconds without typing, on blur, when the tab is hidden and when the topic is left. Until
-  then a draft is in `localStorage`. Each save sends the revision it started from; if the notes
-  were changed in another tab, both texts are kept, one below the other.
+  then a draft is in `localStorage`. Reopening a topic waits for any earlier save and uses the
+  confirmed text and revision to decide what still needs saving. If another tab changed the
+  notes, both texts are kept, one below the other. An incomplete conflict response leaves the
+  draft in place and shows a save error.
 - `recall.js` — `useRecallQueue()` and the steps of a recall session. The intervals come from the
   server.
 - `commands.js` — **pure** ranking of what the palette finds, the list of screens and shortcuts,
@@ -195,6 +197,9 @@ and only on `CREATE`, `REVIEW` and `CHAT`, the screens that need AI.
 - `insights.js` — **pure** wording and levels for `InsightsPanel`. Unit-tested.
 - `grades.js` — **pure** grade drafts, and the same `standing` as in the backend's
   `services/gradeMath.js`, for scores that aren't saved. Keep the two the same. Unit-tested.
+- `gradeDrafts.js` — keeps incomplete or failed grade drafts in memory when leaving Progress.
+  Only the latest save for a course can clear its draft. Replacing or deleting everything
+  clears all grade drafts and ignores replies to earlier saves.
 - `reminders.js` — `startReminders()` checks every minute whether a reminder is due, asks the
   backend what is left, and sends each at most once a day, whichever tab does it.
 - `images.js` — turns a photo into a JPEG that every provider can read (`toJpeg`). Goes by a

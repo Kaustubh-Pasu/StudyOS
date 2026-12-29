@@ -4,6 +4,7 @@ import DeleteDataPanel from './DeleteDataPanel';
 import { requestJSON, sendJSON } from '../lib/api';
 import { downloadExport } from '../lib/exportData';
 import { formatBytes, pluralize } from '../lib/format';
+import { forgetGradeDrafts } from '../lib/gradeDrafts';
 import { localToday } from '../lib/today';
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // the server's limit
@@ -199,6 +200,7 @@ export default function DataSettings({
     run('import', async () => {
       const body = { ...choices, file: panel.file, today: localToday() };
       const result = await sendJSON('/data/import', 'POST', body, 'Failed to import this file.');
+      if (choices.mode === 'replace') forgetGradeDrafts();
       setStatus(importMessage(choices.mode, result.courseCount));
       setNeedsSetup(!result.planned);
       closePanel(importButtonRef);

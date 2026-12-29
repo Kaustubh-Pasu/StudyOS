@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { requestJSON, sendJSON } from '../lib/api';
+import { requestJSON } from '../lib/api';
 import { useCourseStyle } from '../lib/courseColor';
+import { discardDraft, draftFor, saveDraft } from '../lib/gradeDrafts';
 import {
   assessmentSuggestions,
   describeStanding,
@@ -15,47 +16,32 @@ import {
 import Icon from './Icon';
 import ProgressBar from './ProgressBar';
 
+export { forgetGradeDrafts } from '../lib/gradeDrafts';
+
+// Restored rows keep their keys across visits to Progress.
+let nextKey = 1;
+
+function takeKey() {
+  const key = `new-${nextKey}`;
+  nextKey += 1;
+  return key;
+}
+
 function makeEmptyRow(key, name = '') {
   return { key, id: null, name, weight: '', score: '', maxScore: '100' };
-}
-
-// Drafts that could not be saved when Progress was left, so they are still there on return.
-const pendingDrafts = new Map();
-
-export function forgetGradeDrafts() {
-  pendingDrafts.clear();
-}
-
-async function saveDraft(courseId, draft) {
-  const checked = validateDraft(draft);
-  if (checked.error) return { error: checked.error };
-  try {
-    const updated = await sendJSON(
-      `/grades/${encodeURIComponent(courseId)}`,
-      'PUT',
-      checked.value,
-      'Failed to save grades.'
-    );
-    pendingDrafts.delete(courseId);
-    return { updated };
-  } catch (err) {
-    pendingDrafts.set(courseId, draft);
-    return { error: err.message };
-  }
 }
 
 export default function GradeCard({ course, onSaved }) {
   const courseStyle = useCourseStyle();
   const headingId = useId();
   const [saved, setSaved] = useState(course);
-  const [draft, setDraft] = useState(() => pendingDrafts.get(course.courseId) ?? toDraft(course));
+  const [draft, setDraft] = useState(() => draftFor(course));
   const [whatIfDraft, setWhatIfDraft] = useState(null);
   const [suggestions, setSuggestions] = useState([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [savedNotice, setSavedNotice] = useState(false);
-  const nextKeyRef = useRef(1);
   const focusIdRef = useRef(null);
   const lastSavedRef = useRef(course);
   const draftRef = useRef(draft);
@@ -72,7 +58,7 @@ export default function GradeCard({ course, onSaved }) {
     if (course === lastSavedRef.current) return;
     lastSavedRef.current = course;
     setSaved(course);
-    setDraft(pendingDrafts.get(course.courseId) ?? toDraft(course));
+    setDraft(draftFor(course));
     setWhatIfDraft(null);
     setSaveError(null);
     setSavedNotice(false);
@@ -104,7 +90,6 @@ export default function GradeCard({ course, onSaved }) {
     const currentDraft = draftRef.current;
     const currentSaved = savedRef.current;
     if (!isDraftDirty(currentDraft, currentSaved)) return;
-    pendingDrafts.set(currentSaved.courseId, currentDraft);
     saveDraft(currentSaved.courseId, currentDraft).then(({ updated }) => {
       if (updated) onSavedRef.current?.(updated);
     });
@@ -116,12 +101,6 @@ export default function GradeCard({ course, onSaved }) {
     focusIdRef.current = null;
     document.getElementById(id)?.focus();
   });
-
-  function takeKey() {
-    const key = `new-${nextKeyRef.current}`;
-    nextKeyRef.current += 1;
-    return key;
-  }
 
   function updateActiveDraft(updater) {
     setSaveError(null);
@@ -184,7 +163,7 @@ export default function GradeCard({ course, onSaved }) {
   }
 
   function handleDiscard() {
-    pendingDrafts.delete(saved.courseId);
+    discardDraft(saved.courseId);
     setDraft(toDraft(saved));
     setSaveError(null);
     setSavedNotice(false);
@@ -206,10 +185,13 @@ export default function GradeCard({ course, onSaved }) {
         setSaveError(result.error);
         return;
       }
+      if (!result.updated) return;
       lastSavedRef.current = result.updated;
       setSaved(result.updated);
-      setDraft(toDraft(result.updated));
-      setSavedNotice(true);
+      if (draftRef.current === draft) {
+        setDraft(toDraft(result.updated));
+        setSavedNotice(true);
+      }
       onSaved(result.updated);
     } finally {
       setSaving(false);
