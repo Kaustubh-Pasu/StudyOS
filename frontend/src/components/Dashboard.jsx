@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
-import { API_BASE } from '../lib/api';
+import { API_BASE, requestJSON } from '../lib/api';
 import {
-  computeStreak,
   countOverdue,
   dailyLoad,
   dayLabel,
@@ -99,6 +98,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
   const [courses, setCourses] = useState([]);
   const [warnings, setWarnings] = useState(null);
   const warningsRequest = useRef(null);
+  const [streak, setStreak] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
 
   // Only the latest warnings request may update the banner: starting one aborts
@@ -133,6 +133,16 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
     return () => controller.abort();
   }, []);
 
+  // The same streak as in Progress. Loaded again when the plan changes, and left out if it fails.
+  useEffect(() => {
+    if (schedule === null) return undefined;
+    const controller = new AbortController();
+    requestJSON(`/insights?today=${localToday()}`, { signal: controller.signal }, 'Failed to load your streak.')
+      .then((data) => setStreak(data.streak?.current ?? 0))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [schedule]);
+
   async function handleToggle(taskId, completed) {
     if (await setCompleted(todayStr, taskId, completed)) fetchWarnings();
   }
@@ -152,7 +162,6 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
   const allDone = tasks.length > 0 && done === tasks.length;
   const hasPlan = Object.keys(plan).length > 0;
   const assessments = upcomingAssessments(courses, todayStr);
-  const streak = computeStreak(plan, todayStr) + (allDone ? 1 : 0);
   const span = hasPlan ? semesterSpan(plan, courses, todayStr) : null;
 
   // Not twice: the warning has the same button when planning again solves it.
