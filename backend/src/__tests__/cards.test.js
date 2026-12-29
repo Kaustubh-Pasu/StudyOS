@@ -139,6 +139,23 @@ describe('Recall queue', () => {
     expect(stored.reviews.map((item) => item.rating)).toEqual(['again', 'again', 'good']);
   });
 
+  it('returns the committed rating on a same retry and conflicts when the rating differs', async () => {
+    await add(topic());
+    const [{ id, reps, lapses, dueOn }] = (await queue()).body.cards;
+    const seen = { reps, lapses, dueOn };
+    const easy = await review(id, 'easy', TODAY, seen).expect(200);
+    expect(easy.body.rating).toBe('easy');
+
+    const retry = await review(id, 'easy', TODAY, seen).expect(200);
+    expect(retry.body).toEqual(easy.body);
+
+    const conflict = await review(id, 'again', TODAY, seen).expect(409);
+    expect(conflict.body).toMatchObject({ rating: 'easy', reps: easy.body.reps, dueOn: easy.body.dueOn });
+    const [stored] = readEverything().courses[0].modules[0].concepts[0].cards;
+    expect(stored.reviews.map((item) => item.rating)).toEqual(['easy']);
+    expect(stored).toMatchObject({ reps: easy.body.reps, dueOn: easy.body.dueOn, intervalDays: easy.body.intervalDays });
+  });
+
   it('rejects unknown ratings, invalid dates and invalid limits without moving the card', async () => {
     const { body: [card] } = await add(topic());
     await review(card.id, 'great').expect(400);

@@ -74,7 +74,12 @@ router.post('/:id/review', (req, res) => {
     const date = resolveToday(today);
     const card = store.reviewCard(req.params.id, rating, date, seen);
     if (!card) throw new RequestError('Card not found.', 404);
-    res.json({ ...card, intervals: intervals(card, date) });
+    const { conflict, ...saved } = card;
+    const body = { ...saved, intervals: intervals(saved, date) };
+    if (conflict) {
+      return res.status(409).json({ error: 'This card was already rated.', ...body });
+    }
+    res.json(body);
   } catch (err) {
     sendError(res, err, 'POST /cards/:id/review error', 'Could not save this rating. Try again.');
   }

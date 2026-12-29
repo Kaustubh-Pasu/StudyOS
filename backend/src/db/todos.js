@@ -1,4 +1,4 @@
-const { getDb } = require('./index');
+const { getDb, transaction } = require('./index');
 
 const SELECT = `
   SELECT todos.id AS id, todos.title AS title, todos.due_on AS dueOn, todos.due_time AS dueTime,
@@ -38,6 +38,21 @@ function insertTodo({ id, title, dueOn, dueTime, courseId, createdAt }) {
   return getTodo(id);
 }
 
+// Puts a deleted to-do back with the same id. A retry finds the row already there.
+function restoreTodo({ id, title, dueOn, dueTime, courseId, doneOn, createdAt }) {
+  return transaction(() => {
+    const existing = getTodo(id);
+    if (existing) return existing;
+    getDb()
+      .prepare(
+        `INSERT INTO todos (id, course_id, title, due_on, due_time, done_on, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(id, courseId, title, dueOn, dueTime, doneOn, createdAt);
+    return getTodo(id);
+  });
+}
+
 function updateTodo(id, { title, dueOn, dueTime, courseId, doneOn }) {
   getDb()
     .prepare(
@@ -52,4 +67,4 @@ function deleteTodo(id) {
   return getDb().prepare('DELETE FROM todos WHERE id = ?').run(id).changes > 0;
 }
 
-module.exports = { listTodos, getTodo, insertTodo, updateTodo, deleteTodo };
+module.exports = { listTodos, getTodo, insertTodo, restoreTodo, updateTodo, deleteTodo };

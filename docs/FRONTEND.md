@@ -100,10 +100,10 @@ production build, registers the service worker.
 | `TopicView` | `src/components/TopicView.jsx` | One topic: its place in the plan, time studied against the plan, finish or reopen, the timer, and the topics before and after it. Loads `GET /topics/:id`, and again when the plan changes or study time was saved. |
 | `TopicNotes` / `TopicGuide` / `TopicCards` | `src/components/…` | The parts of the topic page. The notes save themselves (`useNotes`) and are saved before the AI reads them. The guide hides the answers to its questions until asked. `TopicCards` offers suggested cards to pick from and holds `CardEditor`. Without AI, the guide says how to turn it on and nothing is suggested. |
 | `CardEditor` | `src/components/CardEditor.jsx` | Lists, adds, edits and deletes a topic's own cards. |
-| `RecallView` / `RecallCard` | `src/components/…` | A session of up to 20 due cards, one at a time: think or type an answer, reveal, rate. A card rated Again comes back at the end of the session. **Check my answer** is offered for a typed answer to a topic's own card when AI is ready. |
+| `RecallView` / `RecallCard` | `src/components/…` | A session of up to 20 due cards, one at a time: think or type an answer, reveal, rate. A card rated Again comes back at the end of the session. The session follows the rating the server confirms, including after a retry. **Check my answer** is offered for a typed answer to a topic's own card when AI is ready. |
 | `RecallPrompt` | `src/components/RecallPrompt.jsx` | On Today: how many cards are due. Renders nothing when none are. |
 | `FocusBar` / `FocusMode` / `FocusRing` | `src/components/…` | The running timer as a bar over every screen, and as a full-screen dialog with a large ring. The bar also shows time that couldn't be saved, with another try. |
-| `TodayTodos` | `src/components/TodayTodos.jsx` | To-dos on Today: overdue, today, undated, the next three days, and those done lately. Finishing and deleting can be undone. |
+| `TodayTodos` | `src/components/TodayTodos.jsx` | To-dos on Today: overdue, today, undated, the next three days, and those done lately. Finishing and deleting can be undone. Undo of a delete restores the same to-do, including its original completion day. |
 | `TodoList` / `TodoItem` / `TodoQuickAdd` | `src/components/…` | A list of to-dos, one that is edited in place, and the line that shows live what it understood. `ScheduleView` uses the first two. |
 | `CommandPalette` | `src/components/CommandPalette.jsx` | Search for a screen, topic or action, or add the text as a to-do. Also owns the app-wide keyboard shortcuts, and the round search button on a phone. |
 | `PaletteList` / `PaletteHelp` | `src/components/…` | Its results, and the list of shortcuts. |
@@ -222,7 +222,8 @@ and only on `CREATE`, `REVIEW` and `CHAT`, the screens that need AI.
   `perCourseProgress`, `dayLabel`, `shortDate` …), unit-tested in
   `dashboard.test.js`; reused by `CoursesView` for per-course progress.
 - `today.js` — `localToday()`, the browser's local date as `YYYY-MM-DD`, and `useToday()`, which
-  changes at midnight; `App` uses it to start Today, Schedule and Progress over. Every
+  changes at midnight. Today, Schedule and Progress subscribe to it so date-dependent
+  data and calculations refresh without remounting those screens or their editors. Every
   request that depends on the date sends it as `today` (see "Today's date" in
   `docs/API.md`); never compute it from the server.
 - `warnings.js` — **pure** `warningLines(warnings)`: turns the API's

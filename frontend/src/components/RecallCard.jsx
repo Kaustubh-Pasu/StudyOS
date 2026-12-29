@@ -99,8 +99,12 @@ export default function RecallCard({ card, first, ready, settingsError, onOpenTo
       const { reps, lapses, dueOn } = card;
       const body = { rating, today: localToday(), seen: { reps, lapses, dueOn } };
       const saved = await sendJSON(path, 'POST', body, 'Could not save this rating. Try again.');
-      onRated(rating, saved);
+      onRated(saved.rating ?? rating, saved);
     } catch (err) {
+      if (err.status === 409 && err.data?.rating) {
+        onRated(err.data.rating, err.data);
+        return;
+      }
       setSaveError(err.message);
       setSaving(null);
     }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { requestJSON } from '../lib/api';
 import { shiftDate, weekdayLong } from '../lib/dashboard';
-import { localToday } from '../lib/today';
+import { useToday } from '../lib/today';
 import { useTodos } from '../lib/useTodos';
 import EmptyState from './EmptyState';
 import TodoList from './TodoList';
@@ -14,8 +14,8 @@ function openOn(todos, date) {
 }
 
 export default function TodayTodos() {
-  const today = localToday();
-  const { todos, error, add, update, toggle, remove } = useTodos();
+  const today = useToday();
+  const { todos, error, add, update, toggle, remove, restore } = useTodos();
   const [courses, setCourses] = useState([]);
   const [actionError, setActionError] = useState(null);
   const [busyId, setBusyId] = useState(null);
@@ -56,13 +56,10 @@ export default function TodayTodos() {
 
   // Deleting asks nothing, because it can be taken back.
   async function handleRemove(id) {
-    const { title, dueOn, dueTime, courseId, doneOn } = todos.find((todo) => todo.id === id);
-    async function restore() {
-      const restored = await add({ title, dueOn, dueTime, courseId });
-      if (doneOn) await toggle(restored.id, true);
-    }
+    const snapshot = todos.find((todo) => todo.id === id);
+    const { title } = snapshot;
     const ok = await run(id, () => remove(id));
-    if (ok) setUndo({ message: `Deleted “${title}”.`, run: restore });
+    if (ok) setUndo({ message: `Deleted “${title}”.`, run: () => restore(snapshot) });
     return ok;
   }
 

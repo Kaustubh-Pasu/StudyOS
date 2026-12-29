@@ -113,13 +113,21 @@ function getQueue(today, limit) {
   });
 }
 
+function lastRating(cardId) {
+  return getDb().prepare(
+    'SELECT rating FROM reviews WHERE card_id = ? ORDER BY id DESC LIMIT 1'
+  ).get(cardId)?.rating ?? null;
+}
+
 function reviewCard(id, rating, today, seen) {
   return transaction(() => {
     const card = getCard(id);
     if (!card) return null;
     // A retry after a lost response must not advance the same schedule twice.
+    // The same rating is that retry; a different one is a conflict with what was saved.
     if (seen && (seen.reps !== card.reps || seen.lapses !== card.lapses || seen.dueOn !== card.dueOn)) {
-      return card;
+      const committed = lastRating(card.id);
+      return { ...card, rating: committed, conflict: committed !== rating };
     }
     const next = schedule(card, rating, today);
     const db = getDb();
@@ -128,7 +136,7 @@ function reviewCard(id, rating, today, seen) {
     ).run(next.dueOn, next.intervalDays, next.ease, next.reps, next.lapses, card.id);
     db.prepare('INSERT INTO reviews (card_id, reviewed_on, rating) VALUES (?, ?, ?)')
       .run(card.id, today, rating);
-    return { ...card, ...next };
+    return { ...card, ...next, rating };
   });
 }
 

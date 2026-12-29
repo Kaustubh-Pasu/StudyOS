@@ -19,7 +19,7 @@ import { openPalette } from './lib/commands';
 import { CourseOrderProvider } from './lib/courseColor';
 import { forgetGradeDrafts } from './components/GradeCard';
 import { FocusProvider, forgetFocus } from './lib/focusTimer';
-import { localToday, useToday } from './lib/today';
+import { localToday } from './lib/today';
 import { forgetDrafts } from './lib/topic';
 import { announcePlanChange } from './lib/useSchedule';
 
@@ -57,7 +57,6 @@ export default function App() {
   const mainRef = useRef(null);
   const visitRef = useRef(visit); // the current visit, for requests that finish later
   visitRef.current = visit;
-  const today = useToday(); // the screens about today start over at midnight
   const { theme, cycle, setTheme } = useTheme();
   const courseOrder = useMemo(() => (courses ?? []).map((course) => course.id), [courses]);
 
@@ -294,7 +293,6 @@ export default function App() {
               )}
               {view === VIEWS.DASHBOARD && (
                 <Dashboard
-                  key={today}
                   onAddCourse={handleAddCourse}
                   needsSetup={setupDone === false}
                   onSetup={handleSetup}
@@ -338,7 +336,7 @@ export default function App() {
                 />
               )}
               {view === VIEWS.SCHEDULE && (
-                <ScheduleView key={today} onAddCourse={handleAddCourse} onOpenTopic={openTopic} />
+                <ScheduleView onAddCourse={handleAddCourse} onOpenTopic={openTopic} />
               )}
               {view === VIEWS.COURSES && (
                 <CoursesView
@@ -348,7 +346,7 @@ export default function App() {
                 />
               )}
               {view === VIEWS.RECALL && <RecallView onOpenTopic={openTopic} />}
-              {view === VIEWS.PROGRESS && <ProgressView key={today} onOpenTopic={openTopic} />}
+              {view === VIEWS.PROGRESS && <ProgressView onOpenTopic={openTopic} />}
               {view === VIEWS.TOPIC && (
                 <TopicView
                   key={visit.topicId}

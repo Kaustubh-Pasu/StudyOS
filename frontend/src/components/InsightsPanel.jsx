@@ -4,7 +4,7 @@ import { useCourseStyle } from '../lib/courseColor';
 import { pluralize } from '../lib/format';
 import { describePace, studyTime } from '../lib/insights';
 import { SESSION_SAVED } from '../lib/focusTimer';
-import { localToday } from '../lib/today';
+import { localToday, useToday } from '../lib/today';
 import { PLAN_CHANGED } from '../lib/useSchedule';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
@@ -90,6 +90,7 @@ function LoadingInsights() {
 }
 
 export default function InsightsPanel({ onOpenTopic }) {
+  const today = useToday();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const request = useRef(null);
@@ -120,7 +121,7 @@ export default function InsightsPanel({ onOpenTopic }) {
       window.removeEventListener(SESSION_SAVED, load);
       window.removeEventListener('focus', load);
     };
-  }, []);
+  }, [today]);
 
   return (
     <div className="insights">

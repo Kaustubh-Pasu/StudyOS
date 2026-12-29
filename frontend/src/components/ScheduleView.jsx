@@ -4,7 +4,7 @@ import { assessmentsByDate, todosByDate } from '../lib/calendar';
 import { shiftDate, weekdayShort } from '../lib/dashboard';
 import { useFocus } from '../lib/focusTimer';
 import { formatMinutes, pluralize } from '../lib/format';
-import { localToday } from '../lib/today';
+import { useToday } from '../lib/today';
 import { useCourseStyle } from '../lib/courseColor';
 import { useSchedule } from '../lib/useSchedule';
 import { useTodos } from '../lib/useTodos';
@@ -140,7 +140,7 @@ function DayView({
 }
 
 export default function ScheduleView({ onAddCourse, onOpenTopic }) {
-  const todayStr = localToday();
+  const todayStr = useToday();
   const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
   const { todos, error: todoError, reload: reloadTodos, update, toggle, remove } = useTodos();
   const { start: startFocus } = useFocus();
@@ -158,7 +158,7 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [todayStr]);
 
   const exams = assessmentsByDate(courses);
   const datedTodos = todosByDate(todos);
