@@ -3921,6 +3921,116 @@ textarea {
 /* ============================================================
    Reminders and calendar feed
    ============================================================ */
+.reminder-settings__desc,
+.calendar-feed__desc {
+  margin-bottom: var(--space-4);
+}
+
+.reminder-settings__notice {
+  margin-bottom: var(--space-4);
+}
+
+.reminder-settings__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.reminder-settings__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+
+.reminder-settings__row .choice {
+  flex: 1 1 14rem;
+}
+
+.reminder-settings__time {
+  flex-shrink: 0;
+}
+
+.reminder-settings__time input[type='time'] {
+  min-height: 44px;
+  padding: .45rem .75rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.reminder-settings__actions {
+  margin-top: var(--space-3);
+}
+
+.reminder-settings__feedback,
+.calendar-feed__feedback {
+  margin-top: var(--space-3);
+}
+
+.calendar-feed__includes {
+  margin-bottom: var(--space-4);
+  border: none;
+  min-width: 0;
+}
+
+.calendar-feed__legend {
+  margin-bottom: var(--space-2);
+  color: var(--text-2);
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.calendar-feed__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+
+.calendar-feed__box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.calendar-feed__url {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: .86rem;
+  overflow-wrap: anywhere;
+}
+
+.calendar-feed__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 719px) {
+  .reminder-settings__row {
+    align-items: flex-start;
+  }
+
+  .reminder-settings__time {
+    width: 100%;
+    padding-left: calc(1.15rem + 10px);
+  }
+
+  .calendar-feed__actions .btn-secondary {
+    flex: 1 1 9rem;
+  }
+}
 
 /* end: Reminders and calendar feed */
 
