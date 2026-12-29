@@ -227,6 +227,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
           </EmptyState>
         )
       )}
+      {schedule !== null && !hasPlan && <TodayTodos />}
       {hasPlan && (
         <>
           {setupPrompt}

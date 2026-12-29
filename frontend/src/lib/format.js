@@ -42,3 +42,10 @@ export function formatMinutes(minutes) {
 export function describeFiles(names) {
   return names.length > 2 ? `${names.length} photos` : joinNames(names);
 }
+
+export function formatTime(dueTime) {
+  const [hours, minutes] = dueTime.split(':').map(Number);
+  const suffix = hours >= 12 ? 'pm' : 'am';
+  const hour = hours % 12 || 12;
+  return minutes ? `${hour}:${String(minutes).padStart(2, '0')} ${suffix}` : `${hour} ${suffix}`;
+}

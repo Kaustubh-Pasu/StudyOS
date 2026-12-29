@@ -15,6 +15,7 @@ import Sidebar from './components/Sidebar';
 import TopicView from './components/TopicView';
 import { useTheme } from './lib/theme';
 import { API_BASE, requestJSON } from './lib/api';
+import { openPalette } from './lib/commands';
 import { CourseOrderProvider } from './lib/courseColor';
 import { FocusProvider } from './lib/focusTimer';
 import { localToday } from './lib/today';
@@ -32,6 +33,9 @@ const VIEWS = Object.freeze({
   TOPIC: 'topic',
   SETTINGS: 'settings',
 });
+
+// Everything else works without an AI provider, so only these ask for one.
+const NEEDS_AI = [VIEWS.CREATE, VIEWS.REVIEW, VIEWS.CHAT];
 
 export default function App() {
   // A new object for every visit to a screen. `view` is null while the first is decided.
@@ -256,6 +260,7 @@ export default function App() {
             view={view}
             courses={courses ?? []}
             setupDone={setupDone}
+            onSearch={openPalette}
             onNavigate={handleNavigate}
             onAddCourse={handleAddCourse}
             onSetup={handleSetup}
@@ -263,7 +268,7 @@ export default function App() {
             onCycleTheme={cycle}
           />
           <main className="app-main" ref={mainRef} tabIndex={-1}>
-            {!aiReady && view !== VIEWS.SETTINGS && (
+            {!aiReady && NEEDS_AI.includes(view) && (
               <div className="settings-banner">
                 <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
                 <button className="btn-primary" onClick={() => leave(() => setView(VIEWS.SETTINGS))}>

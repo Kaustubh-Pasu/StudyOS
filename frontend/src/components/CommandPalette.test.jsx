@@ -238,7 +238,7 @@ describe('choosing a result', () => {
     fireEvent.change(field, { target: { value: 'essay draft' } });
     const list = await screen.findByRole('listbox');
     const options = within(list).getAllByRole('option');
-    expect(options.at(-1).textContent).toContain('Add to-do "essay draft"');
+    expect(options.at(-1).textContent).toContain('Add to-do “essay draft”');
     fireEvent.click(options.at(-1));
     await waitFor(() => {
       const posted = fetchMock.mock.calls.find(([url, options]) => url.endsWith('/todos') && options?.method === 'POST');

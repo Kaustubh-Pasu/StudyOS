@@ -123,8 +123,9 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
     <div className="card settings-card">
       <h2 className="settings-row-title">AI provider</h2>
       <p className="settings-row-desc" style={{ marginBottom: 'var(--space-4)' }}>
-        Used to read your files and photos, and for chat. Hosted providers receive those, and the
-        names and dates in your course, on their servers.
+        Used to read your files and photos, for chat, and for the study help you ask for on a topic.
+        Hosted providers receive those files and messages, the names and dates in your course, and
+        the notes and answers of a topic you ask about, on their servers.
       </p>
 
       {providers.length > 0 && (

@@ -1,14 +1,8 @@
 import { useMemo, useState } from 'react';
 import { dateWithYear, shiftDate } from '../lib/dashboard';
+import { formatTime } from '../lib/format';
 import { parseQuickAdd } from '../lib/quickAdd';
 import Icon from './Icon';
-
-function formatTime(dueTime) {
-  const [hours, minutes] = dueTime.split(':').map(Number);
-  const suffix = hours >= 12 ? 'pm' : 'am';
-  const hour = hours % 12 || 12;
-  return minutes ? `${hour}:${String(minutes).padStart(2, '0')} ${suffix}` : `${hour} ${suffix}`;
-}
 
 function describeDay(dueOn, today) {
   if (!dueOn) return null;
@@ -76,5 +70,3 @@ export default function TodoQuickAdd({ today, courses, onAdd, disabled }) {
     </form>
   );
 }
-
-export { formatTime };

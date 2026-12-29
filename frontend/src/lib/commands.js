@@ -1,5 +1,11 @@
-import { dateWithYear, daysUntil } from './dashboard';
+import { daysUntil, shortDate, weekdayShort } from './dashboard';
+import { formatTime } from './format';
 import { parseQuickAdd } from './quickAdd';
+
+export const OPEN_PALETTE = 'studyos:open-palette';
+
+// For buttons outside the palette. The keyboard shortcuts are in CommandPalette.
+export const openPalette = () => window.dispatchEvent(new Event(OPEN_PALETTE));
 
 // Screens the palette can open. `search` includes the names the spec uses.
 export const SCREENS = [
@@ -76,16 +82,16 @@ function dayLabel(dueOn, today) {
   const days = daysUntil(dueOn, today);
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
-  return dateWithYear(dueOn, today);
+  return `${weekdayShort(dueOn)}, ${shortDate(dueOn)}`;
 }
 
 // What the parser took from the typed text, for the to-do row.
 export function todoHint(parsed, { today, courses }) {
   const parts = [];
   if (parsed.dueOn) {
-    parts.push(parsed.dueTime ? `${dayLabel(parsed.dueOn, today)} at ${parsed.dueTime}` : dayLabel(parsed.dueOn, today));
+    parts.push(parsed.dueTime ? `${dayLabel(parsed.dueOn, today)} at ${formatTime(parsed.dueTime)}` : dayLabel(parsed.dueOn, today));
   } else if (parsed.dueTime) {
-    parts.push(parsed.dueTime);
+    parts.push(formatTime(parsed.dueTime));
   }
   const course = courses.find((entry) => entry.id === parsed.courseId);
   if (course) parts.push(course.name);
@@ -151,7 +157,7 @@ export function paletteItems({ query, topics = [], courses = [], today, pickingF
   const todo = {
     kind: 'todo',
     id: 'add-todo',
-    label: `Add to-do "${typed}"`,
+    label: `Add to-do “${parsed.title}”`,
     hint: todoHint(parsed, { today, courses }),
     parsed,
   };

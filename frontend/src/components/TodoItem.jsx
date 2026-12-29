@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { dateWithYear } from '../lib/dashboard';
 import { useCourseStyle } from '../lib/courseColor';
+import { formatTime } from '../lib/format';
 import Icon from './Icon';
-import { formatTime } from './TodoQuickAdd';
 
 export default function TodoItem({ todo, today, courses, busy, onToggle, onSave, onRemove }) {
   const courseStyle = useCourseStyle();
@@ -96,7 +96,7 @@ export default function TodoItem({ todo, today, courses, busy, onToggle, onSave,
         </button>
         <span className="todo__meta">
           {todo.dueTime && <span>{formatTime(todo.dueTime)}</span>}
-          {todo.dueOn && todo.dueOn !== today && <span>{dateWithYear(todo.dueOn, today)}</span>}
+          {todo.dueOn && todo.dueOn !== today && <span className="todo__due">{dateWithYear(todo.dueOn, today)}</span>}
           {todo.courseName && <span className="todo__course">{todo.courseName}</span>}
           {done && <span className="sr-only">Done</span>}
         </span>

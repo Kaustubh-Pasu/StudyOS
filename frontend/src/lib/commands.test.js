@@ -97,7 +97,7 @@ describe('todoHint', () => {
     expect(todoHint(
       { title: 'essay', dueOn: '2026-07-07', dueTime: '17:00', courseId: 'c2' },
       { today: '2026-07-06', courses: COURSES },
-    )).toBe('Tomorrow at 17:00 · BIO 110');
+    )).toBe('Tomorrow at 5 pm · BIO 110');
   });
 
   it('says when nothing extra was understood', () => {
@@ -140,7 +140,7 @@ describe('paletteItems', () => {
     });
     const last = items.at(-1);
     expect(last.kind).toBe('todo');
-    expect(last.label).toBe('Add to-do "essay draft fri"');
+    expect(last.label).toBe('Add to-do “essay draft”');
   });
 
   it('puts the to-do first when nothing contains the typed text', () => {

@@ -291,6 +291,32 @@ select:focus-visible {
   height: 34px;
 }
 
+.sidebar__search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: .9rem;
+  text-align: left;
+}
+
+.sidebar__search:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.sidebar__search kbd {
+  margin-left: auto;
+  font-family: inherit;
+  font-size: .78rem;
+  font-weight: 600;
+}
+
 .sidebar__nav,
 .sidebar__courses,
 .sidebar__footer {
@@ -370,12 +396,14 @@ select:focus-visible {
 
   .sidebar__wordmark,
   .sidebar__heading,
+  .sidebar__search kbd,
   .nav-item__label,
   .course-chip__name {
     display: none;
   }
 
   .sidebar__brand,
+  .sidebar__search,
   .nav-item,
   .course-chip {
     justify-content: center;
@@ -417,6 +445,7 @@ select:focus-visible {
 
   .sidebar__brand,
   .sidebar__heading,
+  .sidebar__search,
   .course-chip,
   .nav-item--add,
   .nav-item--wide-only {
@@ -3125,6 +3154,10 @@ textarea {
   margin-top: var(--space-8);
 }
 
+.todos .section-header {
+  margin-bottom: var(--space-3);
+}
+
 .todo-add {
   margin-bottom: var(--space-4);
 }
@@ -3157,7 +3190,7 @@ textarea {
 }
 
 .todo-group {
-  margin-top: var(--space-5);
+  margin-top: var(--space-4);
 }
 
 .todo-group h3,
@@ -3166,14 +3199,27 @@ textarea {
   color: var(--text-2);
   font-size: .82rem;
   font-weight: 700;
-  letter-spacing: .04em;
-  text-transform: uppercase;
 }
 
+.todo-done {
+  margin-top: var(--space-4);
+}
+
+.todo-done summary {
+  width: fit-content;
+  padding: var(--space-2) 0;
+  color: var(--text-2);
+  font-size: .88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* One list, so a full day of to-dos stays short. */
 .todo-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   list-style: none;
 }
 
@@ -3181,15 +3227,22 @@ textarea {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 56px;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  min-height: 52px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
 }
 
-.todo--overdue {
-  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+.todo + .todo {
+  border-top: 1px solid var(--border);
+}
+
+.todo .icon-button {
+  border-color: transparent;
+  background: none;
+  color: var(--text-3);
+}
+
+.todo .icon-button:hover:not(:disabled) {
+  color: var(--danger);
 }
 
 .todo__check {
@@ -3266,6 +3319,11 @@ textarea {
 
 .todo__course {
   color: var(--course, var(--text-2));
+  font-weight: 600;
+}
+
+.todo--overdue .todo__due {
+  color: var(--danger-fg);
   font-weight: 600;
 }
 
@@ -3607,7 +3665,7 @@ textarea {
   .palette-launch {
     position: fixed;
     right: var(--space-4);
-    bottom: calc(76px + env(safe-area-inset-bottom));
+    bottom: calc(76px + env(safe-area-inset-bottom) + var(--focus-space, 0px));
     z-index: 45;
     display: grid;
     place-items: center;

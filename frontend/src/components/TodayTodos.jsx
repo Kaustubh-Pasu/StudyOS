@@ -19,7 +19,7 @@ export default function TodayTodos() {
   const [courses, setCourses] = useState([]);
   const [actionError, setActionError] = useState(null);
   const [busyId, setBusyId] = useState(null);
-  const [undo, setUndo] = useState(null); // { id, title }
+  const [undo, setUndo] = useState(null); // { message, run }, for the last to-do finished or deleted
 
   useEffect(() => {
     const controller = new AbortController();
@@ -50,15 +50,20 @@ export default function TodayTodos() {
   async function handleToggle(id, done) {
     const current = todos.find((todo) => todo.id === id);
     const ok = await run(id, () => toggle(id, done));
-    if (ok && done) setUndo({ id, title: current.title });
-    if (ok && !done) setUndo(null);
+    if (ok) setUndo(done ? { message: `Finished “${current.title}”.`, run: () => toggle(id, false) } : null);
+    return ok;
+  }
+
+  // Deleting asks nothing, because it can be taken back.
+  async function handleRemove(id) {
+    const { title, dueOn, dueTime, courseId } = todos.find((todo) => todo.id === id);
+    const ok = await run(id, () => remove(id));
+    if (ok) setUndo({ message: `Deleted “${title}”.`, run: () => add({ title, dueOn, dueTime, courseId }) });
     return ok;
   }
 
   async function handleUndo() {
-    if (!undo) return;
-    const ok = await run(undo.id, () => toggle(undo.id, false));
-    if (ok) setUndo(null);
+    if (await run('undo', undo.run)) setUndo(null);
   }
 
   const list = todos ?? [];
@@ -78,7 +83,7 @@ export default function TodayTodos() {
     busyId,
     onToggle: handleToggle,
     onSave: (id, fields) => run(id, () => update(id, fields)),
-    onRemove: (id) => run(id, () => remove(id)),
+    onRemove: handleRemove,
   };
 
   return (
@@ -90,7 +95,7 @@ export default function TodayTodos() {
       {(error || actionError) && <p className="error" role="alert">{actionError || error}</p>}
       {undo && (
         <p className="notice todo-undo">
-          <span className="notice__text">Finished “{undo.title}”.</span>
+          <span className="notice__text" role="status">{undo.message}</span>
           <button type="button" className="btn-secondary" onClick={handleUndo}>Undo</button>
         </p>
       )}
@@ -133,10 +138,10 @@ export default function TodayTodos() {
         </div>
       ))}
       {done.length > 0 && (
-        <div className="todo-group">
-          <h3>Done</h3>
+        <details className="todo-done">
+          <summary>{done.length} done this week</summary>
           <TodoList todos={done} {...shared} />
-        </div>
+        </details>
       )}
     </section>
   );

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { requestJSON, sendJSON } from '../lib/api';
 import {
   GO_TO,
+  OPEN_PALETTE,
   isDialogOpen,
   isTypingTarget,
   paletteItems,
@@ -84,6 +85,11 @@ export default function CommandPalette({ onNavigate, onOpenTopic, onAddCourse })
     setActionError(null);
     setActiveIndex(0);
   }, []);
+
+  useEffect(() => {
+    window.addEventListener(OPEN_PALETTE, openPalette);
+    return () => window.removeEventListener(OPEN_PALETTE, openPalette);
+  }, [openPalette]);
 
   // Topics and courses are read when the palette opens, so a course added since
   // the last visit is found.
