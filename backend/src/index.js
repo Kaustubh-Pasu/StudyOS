@@ -29,7 +29,7 @@ app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next();
 // Before express.json(): these accept larger bodies.
 app.use('/data', dataRouter);
 app.use('/courses', coursesRouter);
-app.use(express.json());
+app.use(express.json({ limit: '1mb' })); // room for a topic's longest notes, or 50 long cards
 app.get('/health', (_req, res) => res.json({ ok: true }));
 app.use('/upload', uploadRouter);
 app.use('/chat', chatRouter);
