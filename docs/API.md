@@ -746,6 +746,53 @@ blank or too long `answer`.
 
 ## Focus sessions — `backend/src/routes/sessions.js`
 
+Time spent studying. A session belongs to a topic, to a course, or to neither. It stays when
+its topic is removed, and goes when its course is deleted.
+
+### `POST /sessions`
+**Request body:**
+```json
+{
+  "conceptId": "uuid",
+  "courseId": null,
+  "startedAt": "2026-07-06T15:30:00.000Z",
+  "seconds": 1500,
+  "today": "2026-07-06"
+}
+```
+- `conceptId` and `courseId` can each be `null`. With a `conceptId`, the course is that
+  topic's, and `courseId` is ignored.
+- `seconds` is a whole number from 1 to 43200 (12 hours).
+- `today` (see [Today's date](#todays-date)) is the day the time counts for. The focus timer
+  sends the day it was started, so studying past midnight counts for one day.
+- A session with the same start, topic and course as a stored one is the same session. It isn't
+  stored again, and the answer is the stored one, so a request can be repeated safely.
+
+**Response `201`:**
+```json
+{
+  "id": "uuid",
+  "courseId": "cs-101-abc123",
+  "conceptId": "uuid",
+  "startedAt": "2026-07-06T15:30:00.000Z",
+  "studiedOn": "2026-07-06",
+  "seconds": 1500
+}
+```
+
+**Errors:** `400` for an unusable value. `404` if the topic or course doesn't exist.
+
+### `GET /sessions?from=2026-07-01&to=2026-07-31`
+The sessions of these days, both included, in the order they started and shaped as above.
+Either day can be left out.
+
+**Errors:** `400` if a day isn't a real date.
+
+### `DELETE /sessions/:id`
+**Response `200`:** `{ "ok": true }`
+
+**Errors:** `404` if there is no such session.
+
 <!-- end: Focus sessions -->
 
 ---
