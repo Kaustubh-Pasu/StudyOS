@@ -102,6 +102,13 @@ function putNotes(topicId, notes, revision) {
 const CHANGED_ELSEWHERE = 409;
 const REMEMBERED = 5;
 
+function isNotesConflict(err) {
+  if (err.status !== CHANGED_ELSEWHERE || typeof err.data?.notes !== 'string') return false;
+  const { revision } = err.data;
+  if (revision === null) return err.data.notes === '';
+  return typeof revision === 'string' && revision.trim() !== '';
+}
+
 // What this page sent for each topic: { queue, texts }. Leaving a topic and opening it again
 // makes a new editor while the old one may still be saving. They take turns, and `texts` tells
 // their own saves apart from a change made in another tab.
@@ -121,11 +128,18 @@ export function useNotes(topicId, stored, storedRevision) {
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const latest = useRef(text);
+  const edited = useRef(text !== stored);
   const saved = useRef(stored); // null after a failure, when the server may have either text
   const base = useRef(stored); // the last text known to be on the server
   const revision = useRef(storedRevision);
   const timer = useRef(null);
   const running = useRef(null);
+
+  function remember(notes, nextRevision) {
+    revision.current = nextRevision;
+    base.current = notes;
+    saved.current = notes;
+  }
 
   // Someone else's text is kept with ours. Our own, from a save whose answer was lost or an
   // editor that was left, is simply replaced.
@@ -135,9 +149,7 @@ export function useNotes(topicId, stored, storedRevision) {
       setText(latest.current);
       writeDraft(topicId, { text: latest.current, base: server.notes });
     }
-    revision.current = server.revision;
-    base.current = server.notes;
-    saved.current = server.notes;
+    remember(server.notes, server.revision);
   }
 
   async function send(notes) {
@@ -145,17 +157,24 @@ export function useNotes(topicId, stored, storedRevision) {
     sentFor(topicId).texts = [...texts.filter((sent) => sent !== notes), notes].slice(-REMEMBERED);
     try {
       const answer = await putNotes(topicId, notes, revision.current);
-      revision.current = answer.revision;
-      base.current = notes;
-      saved.current = notes;
+      remember(notes, answer.revision);
     } catch (err) {
-      if (err.status !== CHANGED_ELSEWHERE || err.data.revision === revision.current) throw err;
+      if (!isNotesConflict(err) || err.data.revision === revision.current) throw err;
       takeOver(err.data);
     }
   }
 
   // One request at a time, so an older text can't arrive last. Repeats for text typed meanwhile.
-  async function saveAll() {
+  async function saveAll(previous) {
+    // A previous visit may have saved since this editor loaded the topic.
+    if (previous) {
+      remember(previous.notes, previous.revision);
+      // Without a draft or an edit, show the confirmed text instead of saving a stale copy.
+      if (!edited.current) {
+        latest.current = previous.notes;
+        setText(previous.notes);
+      }
+    }
     while (latest.current !== saved.current) {
       const notes = latest.current;
       try {
@@ -168,14 +187,14 @@ export function useNotes(topicId, stored, storedRevision) {
         saved.current = null;
         setError(err.message);
         setStatus('failed');
-        return false;
+        return null;
       }
     }
     setError(null);
     setStatus((current) => (current === 'idle' ? current : 'saved'));
     // The topic may have been opened again since, with newer text in the draft.
     if (readDraft(topicId)?.text === saved.current) writeDraft(topicId, null);
-    return true;
+    return { notes: saved.current, revision: revision.current };
   }
 
   function save() {
@@ -186,13 +205,14 @@ export function useNotes(topicId, stored, storedRevision) {
         running.current = null;
         if (sent.queue === turn) sent.queue = null;
       });
-      running.current = turn;
+      running.current = turn.then(Boolean);
       sent.queue = turn;
     }
     return running.current;
   }
 
   function change(next) {
+    edited.current = true;
     setText(next);
     latest.current = next;
     writeDraft(topicId, { text: next, base: base.current });

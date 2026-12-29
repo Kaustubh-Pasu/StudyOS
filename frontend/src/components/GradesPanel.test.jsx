@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import GradesPanel from './GradesPanel';
 import { forgetGradeDrafts } from './GradeCard';
 
@@ -77,6 +77,73 @@ describe('GradesPanel states', () => {
 });
 
 describe('new courses and editing', () => {
+  it('does not restore an older score when its save fails after a newer save', async () => {
+    let fail;
+    let course = SAMPLE_COURSES[0];
+    const mock = stubFetch(async (url, options) => {
+      if (options?.method !== 'PUT') return { body: [course] };
+      course = { ...course, ...JSON.parse(options.body) };
+      return { body: course };
+    });
+    const first = render(<GradesPanel />);
+    fireEvent.change(await screen.findByLabelText('Score for Final'), { target: { value: '70' } });
+    mock.mockImplementationOnce(() => new Promise((resolve) => {
+      fail = () => resolve({ ok: false, json: async () => ({ error: 'Could not save.' }) });
+    }));
+    first.unmount();
+
+    const second = render(<GradesPanel />);
+    fireEvent.change(await screen.findByLabelText('Score for Final'), { target: { value: '85' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Saved');
+    await act(async () => fail());
+    second.unmount();
+
+    render(<GradesPanel />);
+    expect((await screen.findByLabelText('Score for Final')).value).toBe('85');
+  });
+
+  it.each(['on leaving', 'with the button'])('keeps rows added during a save started %s', async (when) => {
+    let finish;
+    const mock = stubFetch(async () => ({ body: SAMPLE_COURSES }));
+    const first = render(<GradesPanel />);
+    fireEvent.change(await screen.findByLabelText('Score for Final'), { target: { value: '70' } });
+    mock.mockImplementationOnce((url, options) => new Promise((resolve) => {
+      const updated = { ...SAMPLE_COURSES[0], ...JSON.parse(options.body) };
+      finish = () => resolve({ ok: true, json: async () => updated });
+    }));
+    if (when === 'on leaving') {
+      first.unmount();
+      const second = render(<GradesPanel />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+      second.unmount();
+      await act(async () => finish());
+      render(<GradesPanel />);
+      await screen.findByLabelText('Score for Final');
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+      await act(async () => finish());
+    }
+    expect(screen.getAllByPlaceholderText('Assessment name')).toHaveLength(3);
+  });
+
+  it('edits and removes a new row independently of a restored row', async () => {
+    stubFetch(async () => ({ body: SAMPLE_COURSES }));
+    const first = render(<GradesPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    fireEvent.change(screen.getByLabelText('Item 3 name'), { target: { value: 'Quiz' } });
+    first.unmount();
+
+    render(<GradesPanel />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    fireEvent.change(screen.getByLabelText('Item 4 name'), { target: { value: 'Lab' } });
+    expect(screen.getByLabelText('Item 3 name').value).toBe('Quiz');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Lab' }));
+    expect(screen.getByLabelText('Item 3 name').value).toBe('Quiz');
+    expect(screen.queryByLabelText('Item 4 name')).toBeNull();
+  });
+
   it('offers unique assessment rows from GET /courses/:id for a course with no items', async () => {
     stubFetch(async (url) => {
       if (url.endsWith('/grades')) {

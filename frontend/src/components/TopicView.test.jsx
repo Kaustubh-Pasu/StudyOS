@@ -243,6 +243,39 @@ describe('notes', () => {
     expect(notes().value).toHaveLength(50_010);
   });
 
+  it.each([
+    ['a truncated body', async () => { throw new SyntaxError('Unexpected end of JSON input'); }],
+    ['no revision', async () => ({ notes: 'Other' })],
+    ['no text', async () => ({ revision: 'r2' })],
+    ['text but a null revision', async () => ({ notes: 'Other', revision: null })],
+  ])('keeps the draft without retrying a notes conflict with %s', async (_, json) => {
+    topic = { ...TOPIC, notesRevision: 'r1' };
+    replies['PUT /topics/t1/notes'] = () => {
+      setReply('PUT /topics/t1/notes', 200, { revision: 'r3' });
+      return { ok: false, status: 409, json };
+    };
+    await open();
+    type('My notes');
+    await act(async () => fireEvent.blur(notes()));
+    expect(sent('PUT', '/topics/t1/notes')).toEqual([{ notes: 'My notes', revision: 'r1' }]);
+    expect(screen.getByRole('alert').textContent).toMatch(/Failed to save your notes/);
+    expect(notes().value).toBe('My notes');
+    expect(JSON.parse(storage.get(DRAFT_KEY))).toEqual({ text: 'My notes', base: 'Old notes' });
+  });
+
+  it('retries with a null revision when another tab cleared the notes', async () => {
+    topic = { ...TOPIC, notesRevision: 'r1' };
+    replies['PUT /topics/t1/notes'] = () => {
+      setReply('PUT /topics/t1/notes', 200, { revision: 'r2' });
+      return reply(409, { notes: '', revision: null });
+    };
+    await open();
+    type('My notes');
+    fireEvent.blur(notes());
+    await screen.findByText('Saved');
+    expect(sent('PUT', '/topics/t1/notes').at(-1)).toEqual({ notes: 'My notes', revision: null });
+  });
+
   it('keeps both texts when another tab changed the notes', async () => {
     topic = { ...TOPIC, notesRevision: 'r1' };
     let puts = 0;
@@ -272,6 +305,45 @@ describe('notes', () => {
     fireEvent.blur(notes());
     await screen.findByText('Saved');
     expect(sent('PUT', '/topics/t1/notes').at(-1)).toEqual({ notes: 'Old notes' });
+  });
+
+  it('saves an edit back to the original text after the previous visit saves', async () => {
+    topic = { ...TOPIC, notesRevision: 'r1' };
+    let finish;
+    replies['PUT /topics/t1/notes'] = () => new Promise((resolve) => {
+      finish = () => resolve(reply(200, { revision: 'r2' }));
+    });
+    const { unmount } = await open();
+    type('First visit');
+    unmount();
+    await open();
+    type('Old notes');
+    fireEvent.blur(notes());
+    setReply('PUT /topics/t1/notes', 200, { revision: 'r3' });
+    await act(async () => finish());
+    await screen.findByText('Saved');
+    expect(sent('PUT', '/topics/t1/notes')).toEqual([
+      { notes: 'First visit', revision: 'r1' },
+      { notes: 'Old notes', revision: 'r2' },
+    ]);
+    expect(storage.has(DRAFT_KEY)).toBe(false);
+  });
+
+  it('does not write back stale notes when a reopened topic has no browser draft', async () => {
+    localStorage.setItem = () => { throw new Error('Full'); };
+    topic = { ...TOPIC, notesRevision: 'r1' };
+    let finish;
+    replies['PUT /topics/t1/notes'] = () => new Promise((resolve) => {
+      finish = () => resolve(reply(200, { revision: 'r2' }));
+    });
+    const { unmount } = await open();
+    type('First visit');
+    unmount();
+    await open();
+    setReply('PUT /topics/t1/notes', 200, { revision: 'r3' });
+    await act(async () => finish());
+    expect(sent('PUT', '/topics/t1/notes')).toEqual([{ notes: 'First visit', revision: 'r1' }]);
+    expect(notes().value).toBe('First visit');
   });
 
   it('waits for the save of an earlier visit', async () => {

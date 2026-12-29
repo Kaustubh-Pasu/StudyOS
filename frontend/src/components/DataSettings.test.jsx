@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import DataSettings from './DataSettings';
+import GradeCard, { forgetGradeDrafts } from './GradeCard';
 import { API_BASE } from '../lib/api';
 import { downloadExport } from '../lib/exportData';
 import { localToday } from '../lib/today';
@@ -50,6 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  forgetGradeDrafts();
   vi.unstubAllGlobals();
 });
 
@@ -269,6 +271,32 @@ describe('adding courses', () => {
 });
 
 describe('replacing everything', () => {
+  it.each(['before', 'after'])('forgets a grade save that fails %s replacement', async (when) => {
+    const grades = (score) => ({
+      courseId: 'math', courseName: 'MATH 200', target: 90,
+      items: [{ id: 'g1', name: 'Final', score, weight: 100, maxScore: 100 }],
+    });
+    let fail;
+    replies['PUT /grades/math'] = new Promise((resolve) => {
+      fail = () => resolve({ ok: false, json: async () => ({ error: 'Could not save.' }) });
+    });
+    const first = render(<GradeCard course={grades(80)} />);
+    fireEvent.change(screen.getByLabelText('Score for Final'), { target: { value: '55' } });
+    first.unmount();
+    if (when === 'before') await act(async () => fail());
+
+    await openImport();
+    fireEvent.click(radio('Replace everything'));
+    click('Replace everything');
+    await screen.findByText('Your data now matches the file: 1 course.');
+    if (when === 'after') await act(async () => fail());
+
+    const next = render(<GradeCard course={grades(99)} />);
+    expect(screen.getByLabelText('Score for Final').value).toBe('99');
+    next.unmount();
+    expect(mockFetch.mock.calls.filter(([, options]) => options?.method === 'PUT')).toHaveLength(1);
+  });
+
   it('says what is lost and sends only what replace needs', async () => {
     reply('POST /data/import', { courseCount: 3, planned: true });
     await openImport();
