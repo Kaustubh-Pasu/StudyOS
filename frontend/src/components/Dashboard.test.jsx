@@ -60,6 +60,7 @@ function stubApi({ warnings = NO_WARNINGS, courses = COURSES, schedule = SCHEDUL
     if (path === '/schedule/complete' || path === '/schedule/generate') return respond({ ok: true });
     if (path === '/schedule') return respond(schedule);
     if (path === '/courses') return respond(courses);
+    if (path === '/todos') return respond([]);
     if (path === '/chat') return respond({ message: 'What changed?' });
     return respond({}, false);
   });

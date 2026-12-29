@@ -2891,6 +2891,270 @@ textarea {
    To-dos
    ============================================================ */
 
+.todos {
+  margin-top: var(--space-8);
+}
+
+.todo-add {
+  margin-bottom: var(--space-4);
+}
+
+.todo-add__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.todo-add__row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-add .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+
+.todo-add__hint {
+  margin-top: var(--space-2);
+  color: var(--text-2);
+  font-size: .9rem;
+}
+
+.todo-undo {
+  margin-bottom: var(--space-4);
+}
+
+.todo-group {
+  margin-top: var(--space-5);
+}
+
+.todo-group h3,
+.day-todos h3 {
+  margin-bottom: var(--space-2);
+  color: var(--text-2);
+  font-size: .82rem;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+}
+
+.todo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.todo--overdue {
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--border));
+}
+
+.todo__check {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--course, var(--border-strong));
+  border-radius: 8px;
+  background: none;
+  color: transparent;
+}
+
+.todo__check::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.todo__check .icon {
+  stroke-width: 3;
+}
+
+.todo__check:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--course, var(--accent)) 16%, transparent);
+  color: var(--course, var(--accent-text));
+}
+
+.todo--done .todo__check,
+.todo--done .todo__check:hover:not(:disabled) {
+  background: var(--course, var(--success));
+  color: var(--surface);
+}
+
+.todo__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.todo__title {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.todo__title:hover {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.todo--done .todo__title {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.todo__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  color: var(--text-2);
+  font-size: .84rem;
+}
+
+.todo__course {
+  color: var(--course, var(--text-2));
+  font-weight: 600;
+}
+
+.todo--edit {
+  align-items: stretch;
+  padding: var(--space-4);
+}
+
+.todo-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.todo-edit label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: .86rem;
+  font-weight: 600;
+}
+
+.todo-edit input[type='time'],
+.todo-edit select {
+  min-height: 44px;
+  padding: .55rem .8rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+}
+
+.todo-edit__fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.todo-edit__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.day-todos {
+  margin-top: var(--space-6);
+}
+
+.day-pill__todo {
+  background: var(--accent);
+}
+
+.calendar-todos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.calendar-todos > span {
+  overflow: hidden;
+  padding-left: 7px;
+  border-left: 3px dashed var(--course, var(--accent));
+  color: var(--text-2);
+  font-size: .78rem;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-todos .done {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+
+.calendar-todos small {
+  color: var(--text-3);
+  font-size: .76rem;
+}
+
+@media (max-width: 719px) {
+  .todo-add__row {
+    flex-wrap: wrap;
+  }
+
+  .todo-add .btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .todo-edit__fields {
+    grid-template-columns: 1fr;
+  }
+
+  .calendar-todos {
+    flex-direction: row;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+
+  .calendar-todos > span {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: none;
+    border-radius: 3px;
+    background: var(--course, var(--accent));
+    text-indent: 100%;
+  }
+
+  .calendar-todos small {
+    display: none;
+  }
+}
+
 /* end: To-dos */
 
 /* ============================================================

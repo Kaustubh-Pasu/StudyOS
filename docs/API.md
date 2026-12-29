@@ -674,6 +674,61 @@ database and the other files have still been cleared.
 
 ## To-dos — `backend/src/routes/todos.js`
 
+Homework and other dated work that sits beside the study plan. A to-do may belong
+to a course; deleting the course keeps the to-do and clears the course.
+
+A time is `HH:MM` in 24-hour form. A time needs a day. Titles are 1 to 300
+characters after trimming. `today` is the student's local date (see "Today's date").
+
+Each to-do is:
+
+```json
+{
+  "id": "3c1e…-uuid",
+  "title": "Lab report",
+  "dueOn": "2026-07-08",
+  "dueTime": "17:00",
+  "courseId": "bio",
+  "courseName": "BIO 110",
+  "doneOn": null,
+  "createdAt": "2026-07-06T12:00:00.000Z"
+}
+```
+
+`dueOn`, `dueTime`, `courseId`, `courseName` and `doneOn` are `null` when they do
+not apply.
+
+### `GET /todos?today=`
+Open to-dos, and those finished today or in the seven days before it. Ordered by
+day (undated last), then time (untimed last), then age.
+
+**Response `200`:** a list of to-dos.
+
+**Errors:** `400` if `today` is not a real date.
+
+### `POST /todos`
+**Request:** `{ "title", "dueOn", "dueTime", "courseId", "today" }`. `dueOn`,
+`dueTime` and `courseId` may be omitted or `null`.
+
+**Response `201`:** the saved to-do.
+
+**Errors:** `400` for a bad title, day or time, or a time without a day; `404` if
+the course does not exist.
+
+### `PATCH /todos/:id`
+Any of `title`, `dueOn`, `dueTime`, `courseId`, or `{ "done": true|false, "today" }`.
+`done: true` sets `doneOn` to `today`; `done: false` clears it. Clearing the day
+also clears the time.
+
+**Response `200`:** the updated to-do.
+
+**Errors:** `400` for bad input; `404` if the to-do or the course does not exist.
+
+### `DELETE /todos/:id`
+**Response `200`:** `{ "ok": true }`.
+
+**Errors:** `404` if the to-do does not exist.
+
 <!-- end: To-dos -->
 
 ---
