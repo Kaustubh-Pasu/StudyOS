@@ -740,6 +740,70 @@ blank or too long `answer`.
 
 ## Recall — `backend/src/routes/cards.js`
 
+### `GET /cards/queue?today=2026-12-29&limit=20`
+
+Returns cards due through the student's local `today`, oldest day first. Courses
+take turns within a day. `limit` is a positive whole number and defaults to 20.
+`due` counts all due cards before the limit. `nextDue` is the first date after
+today with a card scheduled, or `null` when there is none.
+
+```json
+{
+  "due": 1,
+  "cards": [{
+    "id": "9c21…", "kind": "topic",
+    "front": "Explain \"Recursion\" from memory.", "back": "Start with the base case.",
+    "conceptId": "a41b…", "conceptName": "Recursion",
+    "courseId": "cs101", "courseName": "CS 101", "dueOn": "2026-12-29",
+    "intervals": { "again": "1 day", "hard": "1 day", "good": "1 day", "easy": "3 days" }
+  }],
+  "nextDue": "2026-12-31"
+}
+```
+
+Reading the queue creates one `topic` card per finished topic that lacks one.
+It is first due the day after completion. Its question uses the current name and
+its answer uses the latest notes, or `""`. Reopening the topic hides both kinds
+of card, including their future dates, until it is finished again.
+
+### `POST /cards/:id/review`
+
+Send `{ "rating": "good", "today": "2026-12-29" }`. Ratings are `again`, `hard`,
+`good` and `easy`. Each saves one review and updates the schedule together.
+Returns the saved card (below) with fresh `intervals` labels. After `again`,
+the card is due tomorrow and the client also puts it last in this session.
+A second rating counts as another review.
+
+### `GET /cards?conceptId=…`
+
+Returns a list of the topic's own question and answer cards in insertion order.
+Each saved card has this shape.
+
+```json
+{
+  "id": "4eb1…", "conceptId": "a41b…", "kind": "card",
+  "front": "What stops a recursive call?", "back": "The base case.",
+  "createdOn": "2026-12-29", "dueOn": "2026-12-29",
+  "intervalDays": 0, "ease": 2.5, "reps": 0, "lapses": 0
+}
+```
+
+### `POST /cards`
+
+Send `{ "conceptId": "a41b…", "cards": [{ "front": "Question", "back": "Answer" }], "today": "2026-12-29" }`.
+Adds 1 to 50 cards together and returns the saved list with `201`. Each side
+must be a nonblank string of 1 to 2,000 characters. New questions are due
+today and appear in recall once the topic is finished.
+
+### `PATCH /cards/:id` and `DELETE /cards/:id`
+
+Send `{ "front": "Question", "back": "Answer" }` to replace both sides and
+receive the saved card. Editing preserves the schedule and history. Deletion
+removes the card and its reviews and returns `{ "ok": true }`.
+
+All routes return `404` for an unknown topic or card and `400` for invalid
+input, including an attempt to edit or delete an automatic topic card.
+
 <!-- end: Recall -->
 
 ---
