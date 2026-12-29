@@ -299,3 +299,55 @@ describe('shortcuts', () => {
     expect(within(help).getByText('Go to Today')).toBeTruthy();
   });
 });
+
+describe('while something is loading', () => {
+  it('keeps the chosen row when results arrive', async () => {
+    let arrive;
+    const answer = fetch;
+    vi.stubGlobal('fetch', vi.fn((url, options) => (
+      url.endsWith('/topics')
+        ? new Promise((resolve) => { arrive = () => resolve(respond([{ ...TOPICS[0], name: 'Repetition' }])); })
+        : answer(url, options)
+    )));
+    renderPalette();
+    openWithCtrlK();
+    const input = screen.getByRole('combobox', { name: 'Search' });
+    fireEvent.change(input, { target: { value: 'rep' } });
+    fireEvent.keyDown(input, { key: 'ArrowUp' }); // the last row adds a to-do
+    const chosen = input.getAttribute('aria-activedescendant');
+    expect(chosen).toMatch(/^palette-todo/);
+    arrive();
+    await screen.findByRole('option', { name: /Repetition/ });
+    expect(input.getAttribute('aria-activedescendant')).toBe(chosen);
+  });
+
+  it('is not closed by a request from before it was opened again', async () => {
+    let finish;
+    const answer = fetch;
+    vi.stubGlobal('fetch', vi.fn((url, options) => (
+      options?.method === 'POST' ? new Promise((resolve) => { finish = () => resolve(respond({ id: 'n1' })); }) : answer(url, options)
+    )));
+    renderPalette();
+    openWithCtrlK();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'buy milk' } });
+    fireEvent.click(await screen.findByRole('option', { name: /buy milk/ }));
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    openWithCtrlK();
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'something else' } });
+    finish();
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    expect(screen.getByRole('combobox').value).toBe('something else');
+  });
+});
+
+it('closes alone with Escape, also from its Close button', () => {
+  const underneath = vi.fn();
+  window.addEventListener('keydown', underneath);
+  renderPalette();
+  openWithCtrlK();
+  underneath.mockClear();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Close' }), { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(underneath).not.toHaveBeenCalled();
+  window.removeEventListener('keydown', underneath);
+});

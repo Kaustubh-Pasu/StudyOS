@@ -60,15 +60,4 @@ function deleteSession(id) {
   return getDb().prepare('DELETE FROM sessions WHERE id = ?').run(id).changes > 0;
 }
 
-// Map of concept id to the seconds studied. Topics without study time are not in it.
-function secondsByConcept() {
-  const rows = getDb()
-    .prepare(
-      `SELECT concept_id AS conceptId, SUM(seconds) AS seconds FROM sessions
-       WHERE concept_id IS NOT NULL GROUP BY concept_id`
-    )
-    .all();
-  return new Map(rows.map(({ conceptId, seconds }) => [conceptId, seconds]));
-}
-
-module.exports = { courseIdOfConcept, saveSession, listSessions, deleteSession, secondsByConcept };
+module.exports = { courseIdOfConcept, saveSession, listSessions, deleteSession };

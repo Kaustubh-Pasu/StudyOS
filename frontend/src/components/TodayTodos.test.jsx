@@ -119,3 +119,23 @@ describe('TodayTodos', () => {
     await screen.findByText('Nothing on the list');
   });
 });
+
+it('sends only what an edit changed', async () => {
+  stubApi({ todos: [todo({ dueTime: '12:00' })] });
+  render(<TodayTodos />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit "Essay"' }));
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Long essay' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('button', { name: 'Edit "Long essay"' });
+  const [, options] = fetch.mock.calls.find(([, sent]) => sent?.method === 'PATCH');
+  expect(JSON.parse(options.body)).toEqual({ title: 'Long essay', today: TODAY });
+});
+
+it('brings back a deleted to-do, still done when it was', async () => {
+  stubApi({ todos: [todo({ doneOn: TODAY })] });
+  render(<TodayTodos />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete "Essay"', hidden: true }));
+  await screen.findByText('Deleted “Essay”.');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await screen.findByRole('button', { name: 'Mark "Essay" not done', hidden: true });
+});

@@ -3,7 +3,6 @@ const express = require('express');
 const sessionsRouter = require('../routes/sessions');
 const { getDb } = require('../db');
 const { createCourse } = require('../db/courses');
-const { secondsByConcept } = require('../db/sessions');
 const { toLocalDate } = require('../lib/dates');
 const { useTempData } = require('./helpers/tempData');
 
@@ -147,15 +146,6 @@ describe('DELETE /sessions/:id', () => {
 });
 
 describe('stored study time', () => {
-  it('adds up the time of each topic', async () => {
-    const [topic, other] = addCourse();
-    await save({ conceptId: topic, seconds: 100 });
-    await save({ conceptId: topic, seconds: 50, startedAt: '2026-07-07T10:00:00.000Z' });
-    await save({ courseId: 'cs101', seconds: 999 });
-    expect(secondsByConcept()).toEqual(new Map([[topic, 150]]));
-    expect(secondsByConcept().has(other)).toBe(false);
-  });
-
   it('stays when its topic is removed, and goes with its course', async () => {
     const [topic] = addCourse();
     await save({ conceptId: topic });

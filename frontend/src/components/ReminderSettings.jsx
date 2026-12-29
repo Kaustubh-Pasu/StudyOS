@@ -84,7 +84,7 @@ export default function ReminderSettings() {
       <h2 className="settings-row-title">Reminders</h2>
       <p className="settings-row-desc reminder-settings__desc">
         Send a daily study reminder and an evening check-in when work is left. Reminders arrive
-        only while StudyOS is open in a tab or installed as an app.
+        only while StudyOS is open in a tab or running as an installed app.
       </p>
 
       {!supported && (

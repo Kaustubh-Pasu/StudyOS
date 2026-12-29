@@ -35,7 +35,7 @@ describe('ReminderSettings', () => {
     stubNotification('default');
     render(<ReminderSettings />);
     screen.getByRole('heading', { name: 'Reminders' });
-    screen.getByText(/only while StudyOS is open in a tab or installed as an app/i);
+    screen.getByText(/only while StudyOS is open in a tab or running as an installed app/i);
   });
 
   it('requests permission when turning on a reminder and saves to localStorage', async () => {

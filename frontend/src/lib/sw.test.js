@@ -13,6 +13,8 @@ function createCacheStore() {
       put: vi.fn(async (req, res) => {
         map.set(typeof req === 'string' ? req : req.url, res);
       }),
+      keys: async () => [...map.keys()],
+      delete: async (key) => map.delete(key),
       addAll: vi.fn(async (urls) => {
         for (const u of urls) map.set(u, { url: u, ok: true, clone: () => ({ url: u, ok: true }) });
       }),
@@ -47,6 +49,7 @@ function makeFetchEvent(url, { method = 'GET', mode = 'cors' } = {}) {
     respondWith: vi.fn((p) => {
       promise = p;
     }),
+    waitUntil: vi.fn(),
   };
   return { event, getResult: () => promise };
 }
@@ -100,6 +103,29 @@ describe('service worker (public/sw.js)', () => {
     listeners.get('fetch')(offline.event);
     const fallback = await offline.getResult();
     expect(fallback.text).toBe('new shell');
+  });
+
+  it("doesn't keep another page as the app", async () => {
+    const { listeners } = loadServiceWorker(cachesMock, fetchMock);
+    fetchMock.mockResolvedValueOnce({ ok: true, clone: () => ({ text: 'licenses' }) });
+    const page = makeFetchEvent('http://localhost:3000/third-party-licenses.txt', { mode: 'navigate' });
+    listeners.get('fetch')(page.event);
+    await page.getResult();
+    expect(cachesMock.stores.has('studyos-shell-v1')).toBe(false);
+  });
+
+  it('drops the oldest assets', async () => {
+    const { listeners } = loadServiceWorker(cachesMock, fetchMock);
+    fetchMock.mockImplementation(async () => ({ ok: true, clone: () => ({}) }));
+    for (let i = 0; i < 45; i += 1) {
+      const asset = makeFetchEvent(`http://localhost:3000/assets/${i}.js`);
+      listeners.get('fetch')(asset.event);
+      await asset.getResult();
+      await asset.event.waitUntil.mock.calls[0][0];
+    }
+    const kept = [...cachesMock.stores.get('studyos-assets-v1').keys()];
+    expect(kept).toHaveLength(40);
+    expect(kept.at(-1)).toMatch(/44\.js$/);
   });
 
   it('serves hashed /assets/ cache-first', async () => {

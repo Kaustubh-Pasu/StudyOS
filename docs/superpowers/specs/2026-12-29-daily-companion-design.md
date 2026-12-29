@@ -47,7 +47,6 @@ Owns: `routes/sessions.js`, `db/sessions.js`, `lib/focusTimer.jsx`, `components/
 - `POST /sessions` `{ conceptId|null, courseId|null, startedAt (ISO), seconds, today }` → `201`
   the saved session. `seconds` is a whole number from 1 to 43200. With a `conceptId`, the course is that
   topic's. `GET /sessions?from=&to=` → `[{ id, courseId, conceptId, startedAt, studiedOn, seconds }]`.
-  `DELETE /sessions/:id`. Also `db/sessions.js` exports `secondsByConcept()` (Map).
 - `<FocusProvider>` and `useFocus()` → `{ active, start(task), pause(), resume(), finish(), discard() }`.
   `start` takes a task from `GET /schedule` (`{ id, conceptName, courseId, courseName, minutes }`); `minutes`
   may be missing. `active` is `null` or `{ task, startedAt, elapsedSeconds, running, mode … }`.

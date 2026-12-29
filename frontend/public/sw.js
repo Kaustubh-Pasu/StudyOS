@@ -1,6 +1,7 @@
 const SHELL_CACHE = 'studyos-shell-v1';
 const ASSETS_CACHE = 'studyos-assets-v1';
 const SHELL_URLS = ['/', '/index.html'];
+const MAX_ASSETS = 40; // several builds' worth; every build has new file names
 
 const API_PREFIXES = [
   '/health',
@@ -23,6 +24,12 @@ const API_PREFIXES = [
 
 function isApiPath(pathname) {
   return API_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
+// The oldest come first.
+async function dropOldAssets(cache) {
+  const requests = await cache.keys();
+  await Promise.all(requests.slice(0, -MAX_ASSETS).map((request) => cache.delete(request)));
 }
 
 self.addEventListener('install', (event) => {
@@ -57,7 +64,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.ok) {
+          // Other pages, such as the licenses, must not take the app's place.
+          if (response.ok && url.pathname === '/') {
             const copy = response.clone();
             caches.open(SHELL_CACHE).then((cache) => cache.put('/index.html', copy));
           }
@@ -77,8 +85,8 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         const response = await fetch(request);
-        if (response && response.ok) {
-          cache.put(request, response.clone());
+        if (response.ok) {
+          event.waitUntil(cache.put(request, response.clone()).then(() => dropOldAssets(cache)));
         }
         return response;
       })

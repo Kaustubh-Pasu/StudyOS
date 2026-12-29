@@ -220,9 +220,33 @@ describe('saving', () => {
     expect(saves().at(-1)).toMatchObject({ conceptId: null, courseId: 'c1', seconds: 120 });
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('gives up when the course was deleted too, and says so', async () => {
+    answers['POST /sessions'] = [404, 404];
+    const page = open();
+    await press('Study Arrays');
+    await wait(120);
+    await press('Stop and save');
+    expect(screen.getByRole('status').textContent).toMatch(/were deleted/);
+    page.unmount();
+    open();
+    expect(saves()).toHaveLength(2);
+  });
 });
 
 describe('several tabs', () => {
+  it("doesn't discard or save the timer another tab started since", async () => {
+    open();
+    await press('Study Arrays');
+    await wait(120);
+    const stored = JSON.parse(localStorage.getItem('studyos-focus'));
+    stored.timer = { ...stored.timer, startedAt: Date.now(), task: { ...stored.timer.task, id: 'g', conceptName: 'Graphs' } };
+    localStorage.setItem('studyos-focus', JSON.stringify(stored));
+    await press('Stop and save');
+    expect(bar().textContent).toContain('Graphs');
+    expect(saves()).toEqual([]);
+  });
+
   it('does not save a timer that another tab already stopped', async () => {
     open();
     await press('Study Arrays');
