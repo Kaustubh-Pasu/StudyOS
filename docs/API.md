@@ -678,6 +678,17 @@ database and the other files have still been cleared.
 
 ## Calendar feed — `backend/src/routes/calendar.js`
 
+### `GET /calendar/studyos.ics?include=plan,exams,todos`
+Returns an RFC 5545 iCalendar feed (`text/calendar; charset=utf-8`) for subscribing from
+local calendar apps or importing as a `.ics` file.
+
+- `include` — optional comma-separated list of `plan`, `exams`, and `todos`. Defaults to all
+  three; an empty string returns an empty calendar. Unknown names return `400`.
+- `download` — pass `download=1` to receive `Content-Disposition: attachment; filename="studyos.ics"`.
+- Plan days and assessments with real dates are all-day events; an assessment covering several
+  modules appears once. Open dated to-dos are all-day events, or floating local-time events
+  when a `dueTime` is set.
+
 <!-- end: Calendar feed -->
 
 ---
