@@ -80,7 +80,7 @@ guides, suggested cards and answer checks. Everything else works without it.
 
 It has a light and a dark theme, and adapts to a phone's screen.
 
-![StudyOS at phone size: today's plan, a recall card in the dark theme, and the study time of the last months](docs/images/phone.png)
+![StudyOS at phone size: today's plan, a recall card in the dark theme, and the week's study time with a map of study days](docs/images/phone.png)
 
 ### Keyboard shortcuts
 
