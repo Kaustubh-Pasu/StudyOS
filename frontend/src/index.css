@@ -2909,6 +2909,308 @@ textarea {
    Insights
    ============================================================ */
 
+.insights,
+.insights__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.insights .card__head {
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+.insight-note {
+  display: block;
+  color: var(--text-2);
+  font-size: .9rem;
+}
+
+.insight-loading .skeleton { height: 10rem; }
+.insight-loading .skeleton + .skeleton { height: 19rem; }
+
+.hero.insight-week {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.insight-week__time,
+.insight-week__facts strong,
+.insight-rate strong {
+  font-stretch: var(--wide);
+  font-weight: 780;
+  letter-spacing: -.02em;
+  line-height: 1.15;
+}
+
+.insight-week__time {
+  margin: var(--space-1) 0;
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+}
+
+.insight-week__facts {
+  flex: 1 1 26rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  gap: var(--space-4);
+  color: var(--night-text-2);
+  font-size: .9rem;
+}
+
+.insight-week__facts strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-1);
+  color: var(--night-text);
+  font-size: 1.45rem;
+}
+
+.insight-week__facts .icon {
+  width: 1em;
+  color: var(--accent);
+}
+
+/* The first row starts on the weekday 26 weeks back, so every column
+   contains seven real dates and today always ends the last column. */
+.insight-map {
+  --day-height: 24px;
+  display: grid;
+  grid-template-columns: calc(50% + 1.2rem) minmax(0, 1fr);
+  color: var(--text-3);
+  font-size: .8rem;
+  font-weight: 550;
+}
+
+.insight-map__half {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  grid-template-rows: 1.5rem auto;
+}
+
+.insight-map__axis {
+  grid-row: 2;
+  display: grid;
+  grid-auto-rows: var(--day-height);
+  align-items: center;
+}
+
+.insight-map__dates {
+  grid-column: -2;
+  display: grid;
+  grid-template-columns: 5fr 5fr 3fr;
+  padding-left: 2px;
+  white-space: nowrap;
+}
+
+.insight-map__cells {
+  grid-column: -2;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  grid-template-rows: repeat(7, var(--day-height));
+}
+
+.insight-mark {
+  border: 2px solid var(--surface);
+  border-radius: 6px;
+  background: var(--surface-hover);
+}
+
+.insight-mark--1 { background: color-mix(in srgb, var(--success) 30%, var(--surface)); }
+.insight-mark--2 { background: color-mix(in srgb, var(--success) 52%, var(--surface)); }
+.insight-mark--3 { background: color-mix(in srgb, var(--success) 76%, var(--surface)); }
+.insight-mark--4 { background: var(--success); }
+
+.insight-mark:is([aria-pressed="true"], :hover) {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
+}
+
+.insight-map__cells button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.insight-map__foot,
+.insight-map__key {
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+}
+
+.insight-map__foot {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: .9rem;
+}
+
+.insight-map__key {
+  gap: 2px;
+  font-size: .8rem;
+}
+
+.insight-map__key i {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 4px;
+}
+
+.insight-map__key i:first-child { margin-left: var(--space-1); }
+.insight-map__key i:last-child { margin-right: var(--space-1); }
+
+.insight-courses ul,
+.insight-topics {
+  list-style: none;
+}
+
+.insight-courses li {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+
+.insight-courses li:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.insight-courses__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.insight-courses__row span:last-child {
+  font-weight: 650;
+  font-stretch: var(--wide);
+}
+
+@media (hover: hover) {
+  .insight-courses li:not(:hover, :focus) .insight-note span { visibility: hidden; }
+}
+
+.insight-pace {
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-radius: var(--radius-md);
+  font-size: .92rem;
+}
+
+.insight-pace .icon {
+  color: var(--accent-text);
+}
+
+.insight-rate {
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.insight-rate strong {
+  margin-right: var(--space-1);
+  font-size: 1.9rem;
+}
+
+.insight-load,
+.insight-note + .insight-note {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.insight-load h3 { font-size: 1rem; }
+
+.insight-load .week {
+  gap: 2px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: var(--space-2);
+}
+
+.insight-load button {
+  width: 100%;
+  padding: var(--space-1) 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+}
+
+.insight-load button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--surface-hover);
+}
+
+.insight-load .week__bar {
+  max-width: 55%;
+  height: 80px;
+}
+
+.insight-load .week__bar i { background: var(--text-2); }
+.insight-load li:first-child .week__bar i { background: var(--accent); }
+
+.insight-topics li + li { border-top: 1px solid var(--border); }
+
+.insight-topics button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.insight-topics button:hover { background: var(--surface-2); }
+.insight-topics .icon { color: var(--text-3); }
+
+@media (min-width: 900px) {
+  .insights__columns { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+}
+
+@media (min-width: 720px) {
+  .insight-map__half + .insight-map__half { grid-template-columns: minmax(0, 1fr); }
+  .insight-map__half + .insight-map__half .insight-map__axis { display: none; }
+}
+
+@media (max-width: 719px) {
+  .insights { gap: var(--space-4); }
+  .insights .card, .hero.insight-week { padding: var(--space-4); }
+  .insight-week__facts {
+    justify-content: flex-start;
+    gap: var(--space-3) var(--space-6);
+    border-top: 1px solid var(--night-line);
+    padding-top: var(--space-4);
+  }
+  .insight-map {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+@media (max-width: 460px) {
+  .insight-topics button { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .insight-topics .badge { grid-row: 2; grid-column: 2; }
+  .insight-load .week__label { font-size: .75rem; }
+  .insight-map { font-size: .75rem; }
+}
+
 /* end: Insights */
 
 /* ============================================================
