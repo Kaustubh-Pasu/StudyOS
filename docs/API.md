@@ -577,7 +577,18 @@ What is stored and where.
   which deleting can't remove. The keys themselves are never returned.
 
 ### `GET /data/export`
-**Response `200`:** the export file.
+**Response `200`:** the export file. Its layout is in `docs/DATABASE.md`. Exports also have
+these fields, each left out when there is nothing in it (older exports have none of them):
+
+| On | Field |
+|---|---|
+| a topic | `notes`: text |
+| a topic | `guide`: `{ summary, keyIdeas, example, mistakes, questions: [{ question, answer }] }` |
+| a topic | `cards`: `[{ kind, front, back, createdOn, dueOn, intervalDays, ease, reps, lapses, reviews: [{ reviewedOn, rating }] }]` |
+| a course | `grades`: `{ target, items: [{ name, weight, score, maxScore }] }` |
+| a course | `sessions`: `[{ startedAt, studiedOn, seconds, topic }]`, where `topic` is `[module index, topic index]` or `null` |
+| the file | `todos`: `[{ id, title, dueOn, dueTime, courseId, doneOn, createdAt }]` |
+| the file | `sessions`: study time without a course, `[{ startedAt, studiedOn, seconds }]` |
 
 ### `POST /data/import/preview`
 Checks a file and summarises it. Writes nothing.
@@ -610,13 +621,16 @@ Checks the file again, then imports it in one transaction.
   "today": "2026-12-12"
 }
 ```
-- `mode: "add"` adds the courses in `courseIds`. Existing courses, finished work
-  and study hours are unchanged. The file's hours and planned dates are ignored,
-  and its finished work too unless `includeFinished` is `true`. All unfinished
-  work is replanned from `today`.
-- `mode: "replace"` replaces all courses, hours, plan and finished work with the
-  file's. The plan is restored as exported, not rebuilt. `courseIds` and
-  `includeFinished` are ignored, and AI settings are kept.
+- `mode: "add"` adds the courses in `courseIds`, each with its notes, guides, recall
+  cards, grades and to-dos. Everything already stored is unchanged, except that a to-do
+  that lost its course gets it back. The file's hours and planned dates are ignored. So
+  is its learning history unless `includeFinished` is `true`: finished work, study
+  sessions, and the schedule and reviews of recall cards, which start as new on
+  `today`. All unfinished work is replanned from `today`. To-dos and sessions without a
+  course are not added.
+- `mode: "replace"` replaces everything stored except the AI settings with the
+  file's data. The plan is restored as exported, not rebuilt. `courseIds` and
+  `includeFinished` are ignored.
 
 **Response `200`:** `{ "courseCount": 1, "planned": true }`. `planned` is `false`
 when setup still has to be finished: there are no study days, or, after a replace,
@@ -630,7 +644,7 @@ empty or has a course that isn't in the file or is already stored. Nothing is
 changed after an error.
 
 ### `DELETE /data`
-Deletes every course, the plan, finished work, study hours, `settings.json` (with
+Deletes every course with all that belongs to it, to-dos, study time, study hours, `settings.json` (with
 its saved API keys) and the JSON files older versions left. Safe to repeat.
 
 **Response `200`:** `{ "ok": true }`

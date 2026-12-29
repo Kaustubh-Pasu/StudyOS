@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { createCourse, addCourseFiles, getCourse, listCourses } = require('../db/courses');
+const { createCourse, addCourseFiles, getCourse, listCourses, deleteCourse } = require('../db/courses');
 const { getPreferences, savePreferences } = require('../db/preferences');
 const { getPlan, getFinished, completeConcept } = require('../db/plan');
 const { replaceEverything, addCourses, clearEverything } = require('../db/backup');
@@ -240,7 +240,7 @@ describe('importData: add', () => {
   it('rolls back when a write fails part-way', () => {
     const before = exportFile();
     const broken = { ...file.courses[1], name: null };
-    expect(() => addCourses([file.courses[0], broken], { includeFinished: false })).toThrow();
+    expect(() => addCourses([file.courses[0], broken])).toThrow();
     expect(exportFile()).toEqual(before);
   });
 });
@@ -309,6 +309,149 @@ describe('the files of a course', () => {
     expect(add(file, ['cs-v1'], { includeFinished: true })).toEqual({ courseCount: 1, planned: true });
     expect(getCourse('cs-v1').files).toEqual([]);
     expect(finishedIds()).toContain(conceptsOf('cs-v1')[0].id);
+  });
+});
+
+// ── what the student added ───────────────────────────────────────────────────
+
+describe('notes, guides, cards, grades, study time and to-dos', () => {
+  const GUIDE = { summary: 'S', keyIdeas: ['K'], example: 'E', mistakes: ['M'], questions: [{ question: 'Q', answer: 'A' }] };
+
+  // Puts one of everything on the first topic of CS 101, which is finished.
+  function seedStudy() {
+    seed();
+    const [arrays, trees] = conceptsOf('cs').map(({ id }) => id);
+    const run = (sql, ...values) => getDb().prepare(sql).run(...values);
+    const addCard = (id, conceptId, kind, front) =>
+      run("INSERT INTO cards VALUES (?, ?, ?, ?, 'back', '2026-12-10', '2026-12-20', 8, 2.3, 3, 1)", id, conceptId, kind, front);
+
+    run('INSERT INTO topic_notes VALUES (?, ?, ?)', arrays, 'Fixed size', NOW.toISOString());
+    run('INSERT INTO topic_guides VALUES (?, ?, ?)', arrays, JSON.stringify(GUIDE), NOW.toISOString());
+    addCard('c1', arrays, 'topic', 'Explain "Arrays" from memory.');
+    addCard('c2', arrays, 'card', 'Second?');
+    addCard('c3', arrays, 'card', 'First?');
+    run("INSERT INTO reviews (card_id, reviewed_on, rating) VALUES ('c2', '2026-12-11', 'again'), ('c1', '2026-12-11', 'good'), ('c2', '2026-12-12', 'good')");
+    const addSession = (id, courseId, conceptId, seconds) =>
+      run("INSERT INTO sessions VALUES (?, ?, ?, '2026-12-14T09:00:00.000Z', '2026-12-14', ?)", id, courseId, conceptId, seconds);
+    addSession('s1', 'cs', trees, 1500);
+    addSession('s2', 'cs', null, 600);
+    addSession('s3', null, null, 300);
+    const addTodo = (id, courseId, title, doneOn) =>
+      run("INSERT INTO todos VALUES (?, ?, ?, '2026-12-15', '17:00', ?, '2026-12-10T00:00:00.000Z')", id, courseId, title, doneOn);
+    addTodo('t1', 'cs', 'Lab report', null);
+    addTodo('t2', 'bio', 'Read', '2026-12-13');
+    addTodo('t3', null, 'Call home', null);
+    run("INSERT INTO grades VALUES ('g2', 'cs', 1, 'Final', 60, NULL, 100), ('g1', 'cs', 0, 'Quiz', 40, 17.5, 20)");
+    run("INSERT INTO grade_targets VALUES ('cs', 90)");
+  }
+
+  const inFile = (file, id) => file.courses.find((course) => course.id === id);
+  const tableSizes = () =>
+    Object.fromEntries(
+      ['topic_notes', 'topic_guides', 'cards', 'reviews', 'sessions', 'todos', 'grades', 'grade_targets'].map(
+        (table) => [table, getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n]
+      )
+    );
+  const storedTodos = () =>
+    getDb().prepare('SELECT id, course_id AS courseId FROM todos ORDER BY id').all().map((row) => ({ ...row }));
+
+  it('are exported', () => {
+    seedStudy();
+    const file = exportFile();
+    const cs = inFile(file, 'cs');
+    const [arrays, trees] = cs.modules[0].concepts;
+
+    expect(arrays).toMatchObject({ notes: 'Fixed size', guide: GUIDE });
+    expect(arrays.cards.map(({ front }) => front)).toEqual(['Explain "Arrays" from memory.', 'Second?', 'First?']);
+    expect(arrays.cards[1]).toEqual({
+      kind: 'card', front: 'Second?', back: 'back', createdOn: '2026-12-10', dueOn: '2026-12-20',
+      intervalDays: 8, ease: 2.3, reps: 3, lapses: 1,
+      reviews: [{ reviewedOn: '2026-12-11', rating: 'again' }, { reviewedOn: '2026-12-12', rating: 'good' }],
+    });
+    expect(trees).not.toHaveProperty('cards');
+    expect(cs.grades).toEqual({
+      target: 90,
+      items: [
+        { name: 'Quiz', weight: 40, score: 17.5, maxScore: 20 },
+        { name: 'Final', weight: 60, score: null, maxScore: 100 },
+      ],
+    });
+    expect(cs.sessions.map(({ topic, seconds }) => [topic, seconds])).toEqual([[[0, 1], 1500], [null, 600]]);
+    expect(file.sessions).toEqual([{ startedAt: '2026-12-14T09:00:00.000Z', studiedOn: '2026-12-14', seconds: 300 }]);
+    expect(file.todos.map(({ id, courseId }) => [id, courseId])).toEqual([['t1', 'cs'], ['t2', 'bio'], ['t3', null]]);
+  });
+
+  it('are restored exactly by replace, and nothing old stays', () => {
+    seedStudy();
+    const file = exportFile();
+    const sizes = tableSizes();
+    importData({ mode: 'replace', file });
+    expect(exportFile()).toEqual(file);
+    expect(tableSizes()).toEqual(sizes);
+
+    importData({ mode: 'replace', file: { app: 'studyos', formatVersion: 1, courses: [] } });
+    expect(Object.values(tableSizes()).every((n) => n === 0)).toBe(true);
+  });
+
+  it('come with a chosen course, with the learning history when asked', () => {
+    seedStudy();
+    const file = exportFile();
+    clearEverything();
+    add(file, ['cs'], { includeFinished: true });
+
+    const after = exportFile();
+    const { modules, grades, sessions } = inFile(after, 'cs');
+    const before = inFile(file, 'cs');
+    expect(modules[0].concepts[0]).toEqual(before.modules[0].concepts[0]);
+    expect({ grades, sessions }).toEqual({ grades: before.grades, sessions: before.sessions });
+    expect(after.todos.map(({ title }) => title)).toEqual(['Lab report']);
+    expect(after).not.toHaveProperty('sessions'); // belongs to no course
+  });
+
+  it('come without the learning history otherwise: every card is new', () => {
+    seedStudy();
+    const file = exportFile();
+    clearEverything();
+    add(file, ['cs']);
+
+    const cs = inFile(exportFile(), 'cs');
+    const [arrays] = cs.modules[0].concepts;
+    const fresh = {
+      kind: 'card', back: 'back', createdOn: TODAY, dueOn: TODAY, intervalDays: 0, ease: 2.5, reps: 0, lapses: 0, reviews: [],
+    };
+    expect(arrays).toMatchObject({ notes: 'Fixed size', guide: GUIDE });
+    expect(arrays.cards).toEqual([{ ...fresh, front: 'Second?' }, { ...fresh, front: 'First?' }]);
+    expect(cs).not.toHaveProperty('sessions');
+    expect(cs.grades).toEqual(inFile(file, 'cs').grades);
+  });
+
+  it('gives to-dos their course back when a deleted course is added again', () => {
+    seedStudy();
+    const file = exportFile();
+    deleteCourse('cs');
+    expect(storedTodos()[0]).toEqual({ id: 't1', courseId: null });
+
+    add(file, ['cs']);
+    expect(storedTodos()).toEqual([
+      { id: 't1', courseId: 'cs' },
+      { id: 't2', courseId: 'bio' },
+      { id: 't3', courseId: null },
+    ]);
+  });
+
+  it('changes nothing when a to-do is bad', () => {
+    seedStudy();
+    const before = exportFile();
+    const file = exportFile();
+    file.todos[2].dueTime = 'noon';
+    expect(() => importData({ mode: 'replace', file })).toThrow('Call home');
+    expect(exportFile()).toEqual(before);
+  });
+
+  it('are gone after deleting everything', () => {
+    seedStudy();
+    deleteEverything();
+    expect(Object.values(tableSizes()).every((n) => n === 0)).toBe(true);
   });
 });
 
