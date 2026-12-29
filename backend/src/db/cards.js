@@ -1,6 +1,6 @@
 const crypto = require('crypto');
 const { getDb, transaction } = require('./index');
-const { addDays } = require('../lib/dates');
+const { addDays, clampDate } = require('../lib/dates');
 const { INITIAL_EASE, schedule } = require('../services/recall');
 
 const CARD_FIELDS = `cards.id, cards.concept_id AS conceptId, cards.kind, cards.front, cards.back,
@@ -70,7 +70,8 @@ function addMissingTopics() {
   if (!missing.length) return;
   const insert = getDb().prepare(INSERT_CARD);
   for (const { id, name, finishedOn } of missing) {
-    insert.run(crypto.randomUUID(), id, 'topic', topicFront(name), '', finishedOn, addDays(finishedOn, 1), INITIAL_EASE);
+    const createdOn = clampDate(finishedOn);
+    insert.run(crypto.randomUUID(), id, 'topic', topicFront(name), '', createdOn, addDays(createdOn, 1), INITIAL_EASE);
   }
 }
 
@@ -112,8 +113,14 @@ function getQueue(today, limit) {
   });
 }
 
-function reviewCard(card, rating, today) {
+function reviewCard(id, rating, today, seen) {
   return transaction(() => {
+    const card = getCard(id);
+    if (!card) return null;
+    // A retry after a lost response must not advance the same schedule twice.
+    if (seen && (seen.reps !== card.reps || seen.lapses !== card.lapses || seen.dueOn !== card.dueOn)) {
+      return card;
+    }
     const next = schedule(card, rating, today);
     const db = getDb();
     db.prepare(

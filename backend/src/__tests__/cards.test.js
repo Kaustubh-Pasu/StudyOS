@@ -3,6 +3,9 @@ const request = require('supertest');
 const cardsRouter = require('../routes/cards');
 const { createCourse, updateModules } = require('../db/courses');
 const { addProgress, reopenConcept, completeConcept } = require('../db/plan');
+const { getCard } = require('../db/cards');
+const { readEverything, replaceEverything } = require('../db/backup');
+const { exportData, importData } = require('../services/ownData');
 const { useTempData } = require('./helpers/tempData');
 
 useTempData();
@@ -32,8 +35,8 @@ function add(conceptId, cards = [QUESTION], today = TODAY) {
   return request(app).post('/cards').send({ conceptId, cards, today });
 }
 
-function review(id, rating, today = TODAY) {
-  return request(app).post(`/cards/${id}/review`).send({ rating, today });
+function review(id, rating, today = TODAY, seen) {
+  return request(app).post(`/cards/${id}/review`).send({ rating, today, seen });
 }
 
 describe('Recall queue', () => {
@@ -46,12 +49,35 @@ describe('Recall queue', () => {
       due: 1, nextDue: null,
       cards: [{
         id: expect.any(String), kind: 'topic', front: 'Explain "Recursion" from memory.', back: '',
-        conceptId, conceptName: 'Recursion', courseId: 'cs', courseName: 'CS', dueOn: TOMORROW,
+        conceptId, conceptName: 'Recursion', courseId: 'cs', courseName: 'CS', dueOn: TOMORROW, reps: 0, lapses: 0,
         intervals: { again: '1 day', hard: '1 day', good: '1 day', easy: '3 days' },
       }],
     });
     expect((await queue(TOMORROW)).body).toEqual(body);
     expect((await request(app).get('/cards').query({ conceptId })).body).toEqual([]);
+  });
+
+  it('uses the last real day of the month before scheduling a legacy completion', async () => {
+    topic('cs', '2026-02-30');
+    const [card] = (await queue('2026-03-01')).body.cards;
+    expect(getCard(card.id)).toMatchObject({ createdOn: '2026-02-28', dueOn: '2026-03-01' });
+  });
+
+  it('exports old card and review dates as real dates that can be imported', async () => {
+    const { body: [card] } = await add(topic());
+    await review(card.id, 'good');
+    const data = readEverything();
+    const [old] = data.courses[0].modules[0].concepts[0].cards;
+    old.createdOn = '2026-02-30';
+    old.dueOn = '2026-04-31';
+    old.reviews[0].reviewedOn = '2026-02-29';
+    replaceEverything(data);
+
+    const file = exportData(new Date());
+    expect(file.courses[0].modules[0].concepts[0].cards[0]).toMatchObject({
+      createdOn: '2026-02-28', dueOn: '2026-04-30', reviews: [{ reviewedOn: '2026-02-28' }],
+    });
+    expect(importData({ mode: 'replace', file })).toMatchObject({ courseCount: 1 });
   });
 
   it('orders overdue days first, alternates courses on a tie and counts beyond the limit', async () => {
@@ -91,10 +117,33 @@ describe('Recall queue', () => {
     expect((await queue('2027-01-04')).body.cards[1].intervals).toEqual(next.body.intervals);
   });
 
+  it('returns the saved rating on retry but counts a fresh repeat even with the same due date', async () => {
+    await add(topic());
+    const [{ id, reps, lapses, dueOn }] = (await queue()).body.cards;
+    const seen = { reps, lapses, dueOn };
+    const first = await review(id, 'again', TODAY, seen).expect(200);
+    expect((await review(id, 'again', TODAY, seen)).body).toEqual(first.body);
+
+    const repeat = { reps: 0, lapses: 1, dueOn: TOMORROW };
+    const second = await review(id, 'again', TODAY, repeat).expect(200);
+    expect(second.body).toMatchObject({ reps: 0, lapses: 2, dueOn: TOMORROW });
+    expect((await review(id, 'again', TODAY, repeat)).body).toEqual(second.body);
+
+    const latest = { ...repeat, lapses: 2 };
+    const good = await review(id, 'good', TODAY, latest).expect(200);
+    expect(good.body).toMatchObject({ reps: 1, lapses: 2, dueOn: TOMORROW });
+    expect((await review(id, 'good', TODAY, latest)).body).toEqual(good.body);
+    const wrongDate = { ...latest, reps: 1, dueOn: TODAY };
+    expect((await review(id, 'good', TODAY, wrongDate)).body).toEqual(good.body);
+    const [stored] = readEverything().courses[0].modules[0].concepts[0].cards;
+    expect(stored.reviews.map((item) => item.rating)).toEqual(['again', 'again', 'good']);
+  });
+
   it('rejects unknown ratings, invalid dates and invalid limits without moving the card', async () => {
     const { body: [card] } = await add(topic());
     await review(card.id, 'great').expect(400);
     await review(card.id, 'good', '2026-02-29').expect(400);
+    await review(card.id, 'good', TODAY, { dueOn: TODAY }).expect(400);
     await queue('yesterday').expect(400);
     for (const limit of ['0', '-1', '2.5', '1x', '']) await queue(TODAY, limit).expect(400);
     expect((await queue()).body.due).toBe(1);

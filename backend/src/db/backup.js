@@ -3,6 +3,7 @@ const { getDb, transaction } = require('./index');
 const { createCourse, listCourses } = require('./courses');
 const { getPreferences, savePreferences } = require('./preferences');
 const { addProgress, getProgress } = require('./plan');
+const { clampDate } = require('../lib/dates');
 
 // Reads and writes whole sets of data, in the shape of the export file (see
 // services/backupFile.js). Each write happens in full or not at all.
@@ -57,7 +58,13 @@ function readStudy() {
       ...progress.get(id),
       notes: notes(id)[0]?.body,
       guide: guides(id).map(({ content }) => JSON.parse(content))[0],
-      cards: cards(id).map(({ id: cardId, ...card }) => ({ ...card, reviews: reviews(cardId) })),
+      // Older topic cards could inherit an impossible date from a completion.
+      cards: cards(id).map(({ id: cardId, ...card }) => ({
+        ...card,
+        createdOn: clampDate(card.createdOn),
+        dueOn: clampDate(card.dueOn),
+        reviews: reviews(cardId).map((review) => ({ ...review, reviewedOn: clampDate(review.reviewedOn) })),
+      })),
     }),
     target: (courseId) => targets(courseId)[0]?.target ?? null,
     grades: selectBy(

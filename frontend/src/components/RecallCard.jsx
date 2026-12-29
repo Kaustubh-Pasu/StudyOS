@@ -52,7 +52,7 @@ function Ratings({ intervals, saving, onRate }) {
 
 // A new instance for each turn, including a second look at the same card.
 // A late answer check therefore cannot appear under a different question.
-export default function RecallCard({ card, ready, settingsError, onOpenTopic, onRated, onFinish }) {
+export default function RecallCard({ card, first, ready, settingsError, onOpenTopic, onRated, onFinish }) {
   const courseStyle = useCourseStyle();
   const panel = useRef(null);
   const question = useRef(null);
@@ -69,13 +69,12 @@ export default function RecallCard({ card, ready, settingsError, onOpenTopic, on
   const offerCheck = canCheck && ready && !feedback;
 
   useEffect(() => {
-    // The sidebar stays mounted. Move off the current navigation button so
-    // the next Space reveals this question instead of opening Recall again.
-    const onNavigation = document.activeElement?.matches('nav [aria-current="page"]');
+    // Navigation stays mounted, and Space would activate the last button again.
+    const onNavigation = first && !revealed && document.activeElement?.closest('.sidebar, .palette-launch');
     if (!onNavigation && !mayMoveFocus(panel.current)) return;
     const target = revealed ? comparison.current : question.current;
     target.focus();
-  }, [revealed]);
+  }, [first, revealed]);
 
   async function checkAnswer() {
     setRevealed(true);
@@ -97,7 +96,9 @@ export default function RecallCard({ card, ready, settingsError, onOpenTopic, on
     setSaveError(null);
     try {
       const path = `/cards/${encodeURIComponent(card.id)}/review`;
-      const saved = await sendJSON(path, 'POST', { rating, today: localToday() }, 'Could not save this rating. Try again.');
+      const { reps, lapses, dueOn } = card;
+      const body = { rating, today: localToday(), seen: { reps, lapses, dueOn } };
+      const saved = await sendJSON(path, 'POST', body, 'Could not save this rating. Try again.');
       onRated(rating, saved);
     } catch (err) {
       setSaveError(err.message);

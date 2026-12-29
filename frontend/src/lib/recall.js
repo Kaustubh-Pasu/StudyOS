@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { requestJSON } from './api';
-import { localToday } from './today';
+import { localToday, useToday } from './today';
+import { PLAN_CHANGED } from './useSchedule';
 
 export const RATINGS = ['again', 'hard', 'good', 'easy'];
 
@@ -14,14 +15,43 @@ export function useRecallQueue(limit) {
     const controller = new AbortController();
     const { signal } = controller;
     setError(null);
-    setQueue(null);
     requestJSON(`/cards/queue?today=${localToday()}&limit=${limit}`, { signal }, 'Could not load recall cards.')
-      .then((data) => { if (!signal.aborted) setQueue(data); })
-      .catch((err) => { if (!signal.aborted) setError(err.message); });
+      .then((data) => { if (!signal.aborted) setQueue({ ...data, key: attempt }); })
+      .catch((err) => {
+        if (signal.aborted) return;
+        setQueue(null);
+        setError(err.message);
+      });
     return () => controller.abort();
   }, [limit, attempt]);
 
   return { queue, error, reload };
+}
+
+// Only idle screens refresh. A summary stays put on a same-day return.
+export function useRecallRefresh(reload, { summary = false } = {}) {
+  const today = useToday();
+  const previousDay = useRef(today);
+
+  useEffect(() => {
+    const newDay = previousDay.current !== today;
+    previousDay.current = today;
+    if (!reload) return;
+    if (newDay) reload();
+
+    function onReturn() {
+      // useToday handles a change of day, including while the tab was asleep.
+      if (!summary && !document.hidden && localToday() === today) reload();
+    }
+    window.addEventListener(PLAN_CHANGED, reload);
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      window.removeEventListener(PLAN_CHANGED, reload);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, [reload, summary, today]);
 }
 
 export function startSession(queue) {
@@ -29,11 +59,11 @@ export function startSession(queue) {
 }
 
 // The server has already moved this card to tomorrow. Keep a local copy for
-// another try, including fresh intervals but still using the live notes.
+// another try with the new schedule and intervals.
 export function afterReview(session, rating, saved) {
   const [card, ...cards] = session.cards;
   if (rating === 'again') {
-    cards.push({ ...card, intervals: saved.intervals ?? card.intervals, repeat: true });
+    cards.push({ ...card, ...saved, repeat: true });
   }
   return {
     cards,

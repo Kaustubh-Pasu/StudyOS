@@ -759,6 +759,7 @@ today with a card scheduled, or `null` when there is none.
     "front": "Explain \"Recursion\" from memory.", "back": "Start with the base case.",
     "conceptId": "a41b…", "conceptName": "Recursion",
     "courseId": "cs101", "courseName": "CS 101", "dueOn": "2026-12-29",
+    "reps": 0, "lapses": 0,
     "intervals": { "again": "1 day", "hard": "1 day", "good": "1 day", "easy": "3 days" }
   }],
   "nextDue": "2026-12-31"
@@ -772,11 +773,16 @@ of card, including their future dates, until it is finished again.
 
 ### `POST /cards/:id/review`
 
-Send `{ "rating": "good", "today": "2026-12-29" }`. Ratings are `again`, `hard`,
-`good` and `easy`. Each saves one review and updates the schedule together.
-Returns the saved card (below) with fresh `intervals` labels. After `again`,
-the card is due tomorrow and the client also puts it last in this session.
-A second rating counts as another review.
+Send `{ "rating": "good", "today": "2026-12-29", "seen": { "reps": 0, "lapses": 0, "dueOn": "2026-12-29" } }`.
+Ratings are `again`, `hard`, `good` and `easy`. A review updates the schedule and
+returns the saved card (below) with fresh `intervals` labels.
+
+The optional `seen` object carries all three values from the queue or last
+review response. If any value has changed, the server returns the current card
+and intervals without recording another review. Retry a lost response with the
+same `seen`. After `again`, the card is due tomorrow and the client puts it last
+in this session, using the returned values for the next rating. Without `seen`,
+every rating counts as another review.
 
 ### `GET /cards?conceptId=…`
 
