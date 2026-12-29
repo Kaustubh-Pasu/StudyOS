@@ -1347,6 +1347,18 @@ textarea {
   background: transparent;
 }
 
+/* On the narrowest phones the buttons go below, so names keep whole words. */
+@media (max-width: 419px) {
+  .task:has(.task__actions) {
+    flex-wrap: wrap;
+  }
+
+  .task__actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .task--done .task__name {
   color: var(--text-3);
   text-decoration: line-through;

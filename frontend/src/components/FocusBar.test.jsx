@@ -87,7 +87,7 @@ describe('the running timer', () => {
     expect(document.title).toBe('1:05 · Arrays');
     await press('Pause');
     expect(document.title).toBe('Paused · Arrays');
-    await press('Save time');
+    await press('Stop and save');
     expect(document.title).toBe('StudyOS');
   });
 
@@ -138,7 +138,7 @@ describe('saving', () => {
     open();
     await press('Study Arrays');
     await wait(150);
-    await press('Save time');
+    await press('Stop and save');
     expect(requests).toEqual([{
       route: 'POST /sessions',
       body: {
@@ -160,7 +160,7 @@ describe('saving', () => {
     open();
     await press('Study Arrays');
     await wait(59);
-    await press('Save time');
+    await press('Stop and save');
     expect(requests).toEqual([]);
     expect(screen.getByRole('status').textContent).toMatch(/Less than a minute on Arrays/);
   });
@@ -203,7 +203,7 @@ describe('saving', () => {
     const page = open();
     await press('Study Arrays');
     await wait(120);
-    await press('Save time');
+    await press('Stop and save');
     await press('Discard');
     expect(screen.queryByRole('alert')).toBeNull();
     page.unmount();
@@ -216,7 +216,7 @@ describe('saving', () => {
     open();
     await press('Study Arrays');
     await wait(120);
-    await press('Save time');
+    await press('Stop and save');
     expect(saves().at(-1)).toMatchObject({ conceptId: null, courseId: 'c1', seconds: 120 });
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -228,7 +228,7 @@ describe('several tabs', () => {
     await press('Study Arrays');
     await wait(120);
     localStorage.setItem('studyos-focus', JSON.stringify({ timer: null, unsaved: [] }));
-    await press('Save time');
+    await press('Stop and save');
     expect(requests).toEqual([]);
     expect(bar()).toBeNull();
   });
@@ -313,7 +313,7 @@ describe('the focus mode', () => {
     await wait(600);
     await press('Start round 2', mode);
     await wait(60);
-    await press('Save time', mode);
+    await press('Stop and save', mode);
     expect(saves()).toMatchObject([{ seconds: 26 * 60 }]);
   });
 
@@ -322,7 +322,7 @@ describe('the focus mode', () => {
     await press('Study Arrays');
     const mode = await enterFocusMode();
     await press('50 minutes of study, 10 minutes of break', mode);
-    await press('Save time', mode);
+    await press('Stop and save', mode);
     await press('Study Trees');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(bar().textContent).toContain('50:00');

@@ -152,8 +152,8 @@ export default function FocusBar({ onOpenTopic, onFinished }) {
             <button
               type="button"
               className="focus-bar__button focus-bar__button--save"
-              aria-label="Save time"
-              title="Save time and stop"
+              aria-label="Stop and save"
+              title="Stop and save"
               onClick={() => finish()}
             >
               <Icon name="stop" />

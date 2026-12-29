@@ -127,6 +127,11 @@ export function weekdayShort(dateStr) {
   return WEEKDAYS_SHORT[new Date(`${dateStr}T12:00:00`).getDay()];
 }
 
+// "Friday"
+export function weekdayLong(dateStr) {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+}
+
 // Short "Jul 8" label.
 export function shortDate(dateStr) {
   const d = new Date(`${dateStr}T12:00:00`);

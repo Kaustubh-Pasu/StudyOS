@@ -23,7 +23,7 @@ export default function Settings({
   return (
     <div className="screen screen--narrow">
       <h1>Settings</h1>
-      <p className="subtitle">Your theme, AI provider and data.</p>
+      <p className="subtitle">Your study time, reminders, calendar, AI provider and data.</p>
 
       <div className="card settings-card">
         <div className="settings-row">

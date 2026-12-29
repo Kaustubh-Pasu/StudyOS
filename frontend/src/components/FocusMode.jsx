@@ -144,11 +144,11 @@ export default function FocusMode({ active, phase, busy, error, onToggle, onFini
             <Icon name="check" />{busy ? 'Finishing…' : 'Finish topic'}
           </button>
           <button type="button" className="btn-secondary" onClick={() => finish()}>
-            <Icon name="stop" />Save time
+            <Icon name="stop" />Stop and save
           </button>
         </div>
         <p className="focus-mode__hint">
-          {elapsedSeconds < MIN_SECONDS ? 'Time is saved from the first full minute.' : 'Save time stops the timer and keeps the topic open.'}
+          {elapsedSeconds < MIN_SECONDS ? 'Time is saved from the first full minute.' : 'Stop and save keeps the topic open.'}
         </p>
       </div>
 

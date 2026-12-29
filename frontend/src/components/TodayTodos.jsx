@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { requestJSON } from '../lib/api';
-import { shiftDate, weekdayShort } from '../lib/dashboard';
+import { shiftDate, weekdayLong } from '../lib/dashboard';
 import { localToday } from '../lib/today';
 import { useTodos } from '../lib/useTodos';
 import EmptyState from './EmptyState';
@@ -133,7 +133,7 @@ export default function TodayTodos() {
       )}
       {upcoming.map(({ date, todos: dayTodos }) => (
         <div className="todo-group" key={date}>
-          <h3>{date === shiftDate(today, 1) ? 'Tomorrow' : weekdayShort(date)}</h3>
+          <h3>{date === shiftDate(today, 1) ? 'Tomorrow' : weekdayLong(date)}</h3>
           <TodoList todos={dayTodos} {...shared} />
         </div>
       ))}
