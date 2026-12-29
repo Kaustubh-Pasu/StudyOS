@@ -3428,7 +3428,6 @@ textarea {
 
 .recall-card__head,
 .recall-actions,
-.card-editor .card__head,
 .card-editor__actions {
   flex-wrap: wrap;
 }
@@ -3544,7 +3543,15 @@ textarea {
 .recall-summary .progress-bar { width: min(100%, 18rem); margin-block: var(--space-2); }
 .recall-summary .progress-bar__fill { background: var(--success); }
 
-.card-editor { overflow-wrap: anywhere; }
+.card-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.card-editor > :not(button) { width: 100%; }
 .card-editor .skeleton { min-height: 5rem; }
 .card-editor .data-panel { margin-bottom: 0; padding: var(--space-3); }
 .card-editor fieldset { border: none; min-width: 0; }
@@ -3567,7 +3574,6 @@ textarea {
   .recall-ratings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recall-actions .btn-secondary { width: 100%; }
   .recall-card { gap: var(--space-4); }
-  .card-editor { padding: var(--space-4); }
 }
 
 @media (hover: none) {

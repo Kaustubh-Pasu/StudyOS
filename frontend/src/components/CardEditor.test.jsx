@@ -32,7 +32,7 @@ it('recovers from load and save errors without losing the question or answer', a
   render(<CardEditor conceptId="arrays" />);
   await screen.findByText('Not loaded');
   click('Try again');
-  await screen.findByText(/Add your own questions/);
+  await screen.findByText(/No cards yet/);
   expect(fetch.mock.calls[0][0]).toMatch(/cards\?conceptId=arrays$/);
   click('Add card');
   expect(document.activeElement).toBe(screen.getByLabelText('Question'));
@@ -101,7 +101,7 @@ it('ignores a late list from the previous topic', async () => {
     .mockResolvedValueOnce(reply([]));
   const { rerender } = render(<CardEditor conceptId="arrays" />);
   rerender(<CardEditor conceptId="trees" />);
-  await screen.findByText(/Add your own questions/);
+  await screen.findByText(/No cards yet/);
   resolve(reply([CARD]));
   await waitFor(() => expect(screen.queryByText(CARD.front)).toBeNull());
 });

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { requestJSON, sendJSON } from '../lib/api';
 import { mayMoveFocus } from '../lib/focus';
 import { localToday } from '../lib/today';
@@ -92,7 +92,6 @@ function useTopicCards(conceptId, refreshKey) {
 }
 
 function TopicCards({ conceptId, refreshKey }) {
-  const title = useId();
   const panel = useRef(null);
   const addButton = useRef(null);
   const opener = useRef(null);
@@ -140,17 +139,7 @@ function TopicCards({ conceptId, refreshKey }) {
   }
 
   return (
-    <section className="card card-editor" aria-labelledby={title} ref={panel}>
-      <div className="card__head">
-        <h2 id={title}>Recall cards</h2>
-        <button
-          type="button" className="btn-secondary btn-secondary--small" ref={addButton}
-          disabled={editing || !cards}
-          onClick={(event) => open(event, { front: '', back: '' }, 'add')}
-        >
-          <Icon name="plus" />Add card
-        </button>
-      </div>
+    <div className="card-editor" ref={panel}>
       {loadError ? (
         <div className="notice">
           <p role="alert" className="error notice__text">{loadError}</p>
@@ -177,7 +166,7 @@ function TopicCards({ conceptId, refreshKey }) {
       )}
       {cards?.length === 0 && !editing && (
         <p className="card-editor__empty">
-          This topic comes back for recall after you finish it. Add your own questions to practice specific details.
+          No cards yet. The topic itself comes back for recall either way.
         </p>
       )}
       {cards?.length > 0 && (
@@ -204,7 +193,14 @@ function TopicCards({ conceptId, refreshKey }) {
           ))}
         </ul>
       )}
-    </section>
+      <button
+        type="button" className="btn-secondary btn-secondary--small" ref={addButton}
+        disabled={editing || !cards}
+        onClick={(event) => open(event, { front: '', back: '' }, 'add')}
+      >
+        <Icon name="plus" />Add card
+      </button>
+    </div>
   );
 }
 
