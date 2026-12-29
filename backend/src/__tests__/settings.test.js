@@ -4,7 +4,7 @@ const path = require('path');
 
 jest.mock('../services/providers/openaiStyle');
 
-const request = require('./helpers/request');
+const request = require('supertest');
 const express = require('express');
 const openaiStyle = require('../services/providers/openaiStyle');
 const { ProviderError } = require('../services/providers/errors');

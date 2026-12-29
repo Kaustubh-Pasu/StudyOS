@@ -1,6 +1,6 @@
 jest.mock('../services/ai');
 
-const request = require('./helpers/request');
+const request = require('supertest');
 const express = require('express');
 const coursesRouter = require('../routes/courses');
 const { createCourse, getCourse, deleteCourse } = require('../db/courses');

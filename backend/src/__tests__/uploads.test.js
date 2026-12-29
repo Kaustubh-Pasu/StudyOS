@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const request = require('./helpers/request');
+const request = require('supertest');
 const { receiveDocument, readDocument } = require('../lib/uploads');
 const { sendError } = require('../lib/errors');
 const { drawNumber } = require('../services/imageCheck');
