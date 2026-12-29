@@ -17,6 +17,7 @@ import { useTheme } from './lib/theme';
 import { API_BASE, requestJSON } from './lib/api';
 import { openPalette } from './lib/commands';
 import { CourseOrderProvider } from './lib/courseColor';
+import { forgetGradeDrafts } from './components/GradeCard';
 import { FocusProvider, forgetFocus } from './lib/focusTimer';
 import { localToday, useToday } from './lib/today';
 import { forgetDrafts } from './lib/topic';
@@ -251,6 +252,7 @@ export default function App() {
   function handleDataDeleted() {
     forgetDrafts();
     forgetFocus();
+    forgetGradeDrafts();
     handleDataChanged();
     setCourseData(null);
     setLeaving(null);
