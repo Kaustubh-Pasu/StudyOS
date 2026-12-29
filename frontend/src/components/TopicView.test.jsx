@@ -346,6 +346,31 @@ describe('notes', () => {
     expect(notes().value).toBe('First visit');
   });
 
+  it('opens with the newest text while an older one was just saved', async () => {
+    topic = { ...TOPIC, notesRevision: 'r1' };
+    let finish;
+    replies['PUT /topics/t1/notes'] = () => new Promise((resolve) => {
+      finish = () => resolve(reply(200, { revision: 'r2' }));
+    });
+    const { unmount } = await open();
+    type('First try');
+    fireEvent.blur(notes());
+    type('Second try');
+    unmount();
+    topic = { ...topic, notes: 'First try', notesRevision: 'r2' };
+    await open();
+    expect(notes().value).toBe('Second try');
+
+    setReply('PUT /topics/t1/notes', 200, { revision: 'r3' });
+    await act(async () => finish());
+    expect(sent('PUT', '/topics/t1/notes')).toEqual([
+      { notes: 'First try', revision: 'r1' },
+      { notes: 'Second try', revision: 'r2' },
+    ]);
+    expect(notes().value).toBe('Second try');
+    expect(storage.has(DRAFT_KEY)).toBe(false);
+  });
+
   it('waits for the save of an earlier visit', async () => {
     let finish;
     replies['PUT /topics/t1/notes'] = () => new Promise((resolve) => { finish = () => resolve(reply(200)); });

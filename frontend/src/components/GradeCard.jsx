@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { requestJSON } from '../lib/api';
 import { useCourseStyle } from '../lib/courseColor';
-import { discardDraft, draftFor, saveDraft } from '../lib/gradeDrafts';
+import { discardDraft, draftFor, hasPendingDraft, saveDraft } from '../lib/gradeDrafts';
 import {
   assessmentSuggestions,
   describeStanding,
@@ -89,7 +89,8 @@ export default function GradeCard({ course, onSaved }) {
   useEffect(() => () => {
     const currentDraft = draftRef.current;
     const currentSaved = savedRef.current;
-    if (!isDraftDirty(currentDraft, currentSaved)) return;
+    // A score changed back while its save is on its way has to be sent as well.
+    if (!isDraftDirty(currentDraft, currentSaved) && !hasPendingDraft(currentSaved.courseId)) return;
     saveDraft(currentSaved.courseId, currentDraft).then(({ updated }) => {
       if (updated) onSavedRef.current?.(updated);
     });

@@ -8,6 +8,11 @@ export function draftFor(course) {
   return pendingDrafts.get(course.courseId)?.draft ?? toDraft(course);
 }
 
+// Also true while a save is on its way.
+export function hasPendingDraft(courseId) {
+  return pendingDrafts.has(courseId);
+}
+
 export function discardDraft(courseId) {
   pendingDrafts.delete(courseId);
 }

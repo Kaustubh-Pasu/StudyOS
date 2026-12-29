@@ -119,12 +119,18 @@ function sentFor(topicId) {
   return sentNotes.get(topicId);
 }
 
+// A draft is newer than any text this page sent itself, so it isn't put below that.
+function openingText(topicId, stored) {
+  const draft = readDraft(topicId);
+  return draft && sentFor(topicId).texts.includes(stored) ? draft.text : mergeDraft(stored, draft);
+}
+
 // Notes that save themselves: after a pause in typing, when the page is hidden and when the
 // topic is left. `stored` and `storedRevision` are what the server has. Returns { text, status, error, change, save },
 // where `status` is 'idle', 'waiting', 'saving', 'saved' or 'failed'. `save()` resolves to
 // whether everything is saved.
 export function useNotes(topicId, stored, storedRevision) {
-  const [text, setText] = useState(() => mergeDraft(stored, readDraft(topicId)));
+  const [text, setText] = useState(() => openingText(topicId, stored));
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState(null);
   const latest = useRef(text);

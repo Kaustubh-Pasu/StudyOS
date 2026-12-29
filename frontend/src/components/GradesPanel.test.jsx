@@ -103,6 +103,21 @@ describe('new courses and editing', () => {
     expect((await screen.findByLabelText('Score for Final')).value).toBe('85');
   });
 
+  it('saves a score changed back during a save when Progress is left', async () => {
+    const mock = stubFetch(async () => ({ body: SAMPLE_COURSES }));
+    const { unmount } = render(<GradesPanel />);
+    const score = await screen.findByLabelText('Score for Midterm');
+    fireEvent.change(score, { target: { value: '30' } });
+    mock.mockImplementationOnce(() => new Promise(() => {})); // still saving
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.change(score, { target: { value: '48' } });
+    unmount();
+    const scores = mock.mock.calls
+      .filter(([, options]) => options?.method === 'PUT')
+      .map(([, options]) => JSON.parse(options.body).items[0].score);
+    expect(scores).toEqual([30, 48]);
+  });
+
   it.each(['on leaving', 'with the button'])('keeps rows added during a save started %s', async (when) => {
     let finish;
     const mock = stubFetch(async () => ({ body: SAMPLE_COURSES }));
