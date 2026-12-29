@@ -1,18 +1,20 @@
 import { useEffect, useState } from 'react';
 import { API_BASE } from '../lib/api';
-import { assessmentsByDate } from '../lib/calendar';
+import { assessmentsByDate, todosByDate } from '../lib/calendar';
 import { shiftDate, weekdayShort } from '../lib/dashboard';
 import { useFocus } from '../lib/focusTimer';
-import { formatMinutes } from '../lib/format';
+import { formatMinutes, pluralize } from '../lib/format';
 import { localToday } from '../lib/today';
 import { useCourseStyle } from '../lib/courseColor';
 import { useSchedule } from '../lib/useSchedule';
+import { useTodos } from '../lib/useTodos';
 import CalendarView from './CalendarView';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
 import ProgressBar from './ProgressBar';
 import RescheduleModal from './RescheduleModal';
 import TaskList from './TaskList';
+import TodoList from './TodoList';
 
 function formatDate(dateStr) {
   const d = new Date(`${dateStr}T12:00:00`);
@@ -27,7 +29,7 @@ function weekOf(dateStr) {
 
 const examName = ({ description, type }) => description || type || 'Assessment';
 
-function WeekStrip({ viewDate, todayStr, schedule, exams, onSelect }) {
+function WeekStrip({ viewDate, todayStr, schedule, exams, todos, onSelect }) {
   const courseStyle = useCourseStyle();
   return (
     <div className="week-strip">
@@ -37,11 +39,13 @@ function WeekStrip({ viewDate, todayStr, schedule, exams, onSelect }) {
       <div className="week-strip__days">
         {weekOf(viewDate).map((date) => {
           const tasks = schedule[date] ?? [];
+          const dayTodos = (todos.get(date) ?? []).filter((todo) => !todo.doneOn);
           const courseIds = [...new Set(tasks.map((t) => t.courseId))];
           const name = [
             formatDate(date),
             date === todayStr && 'today',
             tasks.length > 0 ? `${tasks.length} planned` : 'nothing planned',
+            dayTodos.length > 0 && pluralize(dayTodos.length, 'to-do'),
             ...(exams.get(date) ?? []).map(examName),
           ].filter(Boolean).join(', ');
           return (
@@ -60,6 +64,7 @@ function WeekStrip({ viewDate, todayStr, schedule, exams, onSelect }) {
               <b>{Number(date.slice(8))}</b>
               <span className="day-pill__dots">
                 {courseIds.slice(0, 4).map((id) => <i key={id} style={courseStyle(id)} />)}
+                {dayTodos.length > 0 && <i className="day-pill__todo" />}
               </span>
             </button>
           );
@@ -72,7 +77,10 @@ function WeekStrip({ viewDate, todayStr, schedule, exams, onSelect }) {
   );
 }
 
-function DayView({ viewDate, todayStr, tasks, exams, busyId, onToggle, onOpen, onFocus, onPostpone }) {
+function DayView({
+  viewDate, todayStr, tasks, exams, dayTodos, courses, busyId, todoBusyId,
+  onToggle, onOpen, onFocus, onPostpone, onTodoToggle, onTodoSave, onTodoRemove,
+}) {
   const courseStyle = useCourseStyle();
   const done = tasks.filter((t) => t.completed).length;
   const minutes = tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
@@ -113,6 +121,20 @@ function DayView({ viewDate, todayStr, tasks, exams, busyId, onToggle, onOpen, o
           />
         </>
       )}
+      {dayTodos.length > 0 && (
+        <div className="day-todos">
+          <h3>To-dos</h3>
+          <TodoList
+            todos={dayTodos}
+            today={todayStr}
+            courses={courses}
+            busyId={todoBusyId}
+            onToggle={onTodoToggle}
+            onSave={onTodoSave}
+            onRemove={onTodoRemove}
+          />
+        </div>
+      )}
     </section>
   );
 }
@@ -120,11 +142,14 @@ function DayView({ viewDate, todayStr, tasks, exams, busyId, onToggle, onOpen, o
 export default function ScheduleView({ onAddCourse, onOpenTopic }) {
   const todayStr = localToday();
   const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
+  const { todos, error: todoError, update, toggle, remove } = useTodos();
   const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]); // for their exams
   const [viewDate, setViewDate] = useState(todayStr);
   const [modalOpen, setModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'calendar'
+  const [todoBusyId, setTodoBusyId] = useState(null);
+  const [todoActionError, setTodoActionError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -136,10 +161,26 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
   }, []);
 
   const exams = assessmentsByDate(courses);
+  const datedTodos = todosByDate(todos);
+  const hasTodos = (todos ?? []).some((todo) => todo.dueOn);
 
   function openDay(date) {
     setViewDate(date);
     setViewMode('day');
+  }
+
+  async function runTodo(id, work) {
+    setTodoBusyId(id);
+    setTodoActionError(null);
+    try {
+      await work();
+      return true;
+    } catch (err) {
+      setTodoActionError(err.message);
+      return false;
+    } finally {
+      setTodoBusyId(null);
+    }
   }
 
   function content() {
@@ -153,7 +194,7 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
         </div>
       );
     }
-    if (Object.keys(schedule).length === 0) {
+    if (Object.keys(schedule).length === 0 && !hasTodos) {
       return (
         <EmptyState
           icon="calendar"
@@ -165,7 +206,15 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
       );
     }
     if (viewMode === 'calendar') {
-      return <CalendarView schedule={schedule} exams={exams} onSelectDate={openDay} today={todayStr} />;
+      return (
+        <CalendarView
+          schedule={schedule}
+          exams={exams}
+          todos={datedTodos}
+          onSelectDate={openDay}
+          today={todayStr}
+        />
+      );
     }
     return (
       <>
@@ -174,19 +223,29 @@ export default function ScheduleView({ onAddCourse, onOpenTopic }) {
           todayStr={todayStr}
           schedule={schedule}
           exams={exams}
+          todos={datedTodos}
           onSelect={setViewDate}
         />
         {taskError && <p className="error" role="alert">{taskError}</p>}
+        {(todoError || todoActionError) && (
+          <p className="error" role="alert">{todoActionError || todoError}</p>
+        )}
         <DayView
           viewDate={viewDate}
           todayStr={todayStr}
           tasks={schedule[viewDate] ?? []}
           exams={exams.get(viewDate) ?? []}
+          dayTodos={datedTodos.get(viewDate) ?? []}
+          courses={courses}
           busyId={busyId}
+          todoBusyId={todoBusyId}
           onToggle={(id, completed) => setCompleted(viewDate, id, completed)}
           onOpen={onOpenTopic}
           onFocus={startFocus}
           onPostpone={(id) => move(id, shiftDate(viewDate < todayStr ? todayStr : viewDate, 1))}
+          onTodoToggle={(id, done) => runTodo(id, () => toggle(id, done))}
+          onTodoSave={(id, fields) => runTodo(id, () => update(id, fields))}
+          onTodoRemove={(id) => runTodo(id, () => remove(id))}
         />
       </>
     );

@@ -9,13 +9,21 @@ const task = (id, conceptName) => ({
 });
 const PLAN = { [TODAY]: [task('t1', 'Recursion')], '2026-07-08': [task('t2', 'Trees')] };
 const COURSES = [{ id: 'cs', name: 'CS 101', assessments: [{ type: 'exam', date: '2026-07-10', description: 'Midterm' }] }];
+const TODOS = [{
+  id: 'td1', title: 'Print slides', dueOn: TODAY, dueTime: '16:00',
+  courseId: 'cs', courseName: 'CS 101', doneOn: null, createdAt: '2026-07-01T12:00:00.000Z',
+}];
 
 // `status` answers GET /schedule and `saveOk` a change of a task.
-function stubApi({ status = 200, plan = PLAN, saveOk = true } = {}) {
-  vi.stubGlobal('fetch', vi.fn(async (url) => {
+function stubApi({ status = 200, plan = PLAN, saveOk = true, todos = [] } = {}) {
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
     const path = new URL(url).pathname;
     if (path === '/courses') return { ok: true, status: 200, json: async () => COURSES };
     if (path === '/schedule') return { ok: status === 200, status, json: async () => plan };
+    if (path === '/todos' && (!options.method || options.method === 'GET')) {
+      return { ok: true, status: 200, json: async () => todos };
+    }
+    if (path.startsWith('/todos')) return { ok: saveOk, status: saveOk ? 200 : 500, json: async () => ({}) };
     return { ok: saveOk, status: saveOk ? 200 : 500, json: async () => ({}) };
   }));
 }
@@ -67,6 +75,16 @@ describe('ScheduleView', () => {
     stubApi({ status: 500, plan: {} });
     render(<ScheduleView />);
     expect((await screen.findByRole('alert')).textContent).toBe('Failed to load schedule.');
+  });
+
+  it('shows the to-dos of the day, and marks them on the week and the calendar', async () => {
+    stubApi({ todos: TODOS });
+    render(<ScheduleView />);
+    await screen.findByText('Print slides');
+    screen.getByRole('button', { name: /Monday, July 6, today, 1 planned, 1 to-do/ });
+    click('Calendar');
+    click(/Print slides/);
+    screen.getByText('Print slides');
   });
 
   it('leaves a task unfinished when saving fails', async () => {

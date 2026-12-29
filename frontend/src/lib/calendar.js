@@ -62,6 +62,19 @@ export function formatDisplayDate(dateStr) {
  * The assessments of `GET /courses`, as a Map from date to [{ course, courseId, type,
  * description }]. One without a date, such as "TBD", has no place in a calendar.
  */
+/**
+ * Open and recently finished to-dos, as a Map from due day to the to-dos of that day.
+ * One without a day has no place in a calendar.
+ */
+export function todosByDate(todos) {
+  const byDate = new Map();
+  for (const todo of todos ?? []) {
+    if (!todo.dueOn) continue;
+    byDate.set(todo.dueOn, [...(byDate.get(todo.dueOn) ?? []), todo]);
+  }
+  return byDate;
+}
+
 export function assessmentsByDate(courses) {
   const byDate = new Map();
   for (const { id, name, assessments = [] } of courses) {
