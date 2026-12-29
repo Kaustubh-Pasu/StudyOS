@@ -26,6 +26,16 @@ function stubApi({ todos = [], status = 200, saveOk = true } = {}) {
       list = [...list, created];
       return { ok: true, status: 201, json: async () => created };
     }
+    if (path.startsWith('/todos/') && options.method === 'PUT') {
+      const id = path.split('/').pop();
+      const body = JSON.parse(options.body);
+      const restored = todo({
+        id, title: body.title, dueOn: body.dueOn, dueTime: body.dueTime, courseId: body.courseId,
+        courseName: body.courseId ? 'BIO 110' : null, doneOn: body.doneOn ?? null, createdAt: body.createdAt,
+      });
+      list = [...list.filter((item) => item.id !== id), restored];
+      return { ok: true, status: 200, json: async () => restored };
+    }
     if (options.method === 'PATCH') {
       const id = path.split('/').pop();
       const body = JSON.parse(options.body);
@@ -132,10 +142,39 @@ it('sends only what an edit changed', async () => {
 });
 
 it('brings back a deleted to-do, still done when it was', async () => {
-  stubApi({ todos: [todo({ doneOn: TODAY })] });
+  stubApi({ todos: [todo({ doneOn: '2026-07-04' })] });
   render(<TodayTodos />);
   fireEvent.click(await screen.findByRole('button', { name: 'Delete "Essay"', hidden: true }));
   await screen.findByText('Deleted “Essay”.');
   fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
   await screen.findByRole('button', { name: 'Mark "Essay" not done', hidden: true });
+  const restore = fetch.mock.calls.find(([, sent]) => sent?.method === 'PUT');
+  expect(restore[0]).toMatch(/\/todos\/t1$/);
+  expect(JSON.parse(restore[1].body)).toMatchObject({
+    title: 'Essay', dueOn: TODAY, courseId: 'bio', doneOn: '2026-07-04', createdAt: '2026-07-01T12:00:00.000Z',
+  });
+  expect(fetch.mock.calls.some(([, sent]) => sent?.method === 'POST')).toBe(false);
+  expect(fetch.mock.calls.some(([, sent]) => sent?.method === 'PATCH')).toBe(false);
+});
+
+it('retries undo of a completed to-do without creating a second copy', async () => {
+  stubApi({ todos: [todo({ doneOn: '2026-07-04' })] });
+  const serve = fetch.getMockImplementation();
+  let restores = 0;
+  fetch.mockImplementation(async (url, options = {}) => {
+    if (options.method === 'PUT') {
+      restores += 1;
+      if (restores === 1) return { ok: false, status: 500, json: async () => ({ error: 'Could not save.' }) };
+    }
+    return serve(url, options);
+  });
+  render(<TodayTodos />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete "Essay"', hidden: true }));
+  await screen.findByText('Deleted “Essay”.');
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Could not save.'));
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await screen.findByRole('button', { name: 'Mark "Essay" not done', hidden: true });
+  expect(screen.queryByRole('button', { name: 'Mark "Essay" done' })).toBeNull();
+  expect(restores).toBe(2);
 });

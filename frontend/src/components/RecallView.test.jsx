@@ -161,6 +161,31 @@ describe('Recall', () => {
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('100');
   });
 
+  it('uses the committed rating when a lost Easy is retried as Again', async () => {
+    load([QUESTION]);
+    fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          error: 'This card was already rated.',
+          rating: 'easy',
+          reps: 1,
+          lapses: 0,
+          dueOn: '2027-01-06',
+          intervals: QUESTION.intervals,
+        }),
+      });
+    await screen.findByText(QUESTION.front);
+    press(' ');
+    press('4');
+    await screen.findByText("Can't reach StudyOS. Check that it is running, then try again.");
+    press('1');
+    await screen.findByText('All done for today');
+    expect(screen.queryByText('Another try')).toBeNull();
+    expect(JSON.parse(fetch.mock.calls[2][1].body).rating).toBe('again');
+  });
+
   it('prevents shortcuts in a dialog and keeps a failed review available for retry', async () => {
     load([QUESTION], false, 2);
     fetch.mockResolvedValueOnce(response({ error: 'Please retry' }, false))

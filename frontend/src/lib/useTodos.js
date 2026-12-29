@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestJSON, sendJSON } from './api';
-import { localToday } from './today';
+import { localToday, useToday } from './today';
 
 const TODOS_CHANGED = 'studyos:todos-changed';
 
@@ -16,6 +16,7 @@ export async function addTodo(todo) {
 // Loads the student's to-dos, and adds, edits, finishes or removes one.
 // `todos` is null until the first load. A later load keeps the last list on screen.
 export function useTodos() {
+  const today = useToday();
   const [todos, setTodos] = useState(null);
   const [error, setError] = useState(null);
   const request = useRef(null);
@@ -47,7 +48,7 @@ export function useTodos() {
       window.removeEventListener(TODOS_CHANGED, load);
       request.current?.abort();
     };
-  }, []);
+  }, [today]);
 
   async function add(todo) {
     return addTodo(todo);
@@ -75,5 +76,24 @@ export function useTodos() {
     announceTodosChange();
   }
 
-  return { todos, error, reload: load, add, update, toggle, remove };
+  async function restore(todo) {
+    const saved = await sendJSON(
+      `/todos/${todo.id}`,
+      'PUT',
+      {
+        title: todo.title,
+        dueOn: todo.dueOn,
+        dueTime: todo.dueTime,
+        courseId: todo.courseId,
+        doneOn: todo.doneOn,
+        createdAt: todo.createdAt,
+        today: localToday(),
+      },
+      'Failed to restore this. Try again.'
+    );
+    announceTodosChange();
+    return saved;
+  }
+
+  return { todos, error, reload: load, add, update, toggle, remove, restore };
 }

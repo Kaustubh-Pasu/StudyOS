@@ -198,6 +198,49 @@ describe('PATCH /todos/:id', () => {
   });
 });
 
+describe('PUT /todos/:id', () => {
+  it('restores a deleted completed to-do with its original id and completion date', async () => {
+    addCourse();
+    const created = (await post({
+      title: 'Lab report', dueOn: '2026-07-08', dueTime: '17:00', courseId: 'bio',
+    })).body;
+    await request(app).patch(`/todos/${created.id}`).send({ done: true, today: '2026-07-04' });
+    await request(app).delete(`/todos/${created.id}`).expect(200);
+
+    const restored = await request(app).put(`/todos/${created.id}`).send({
+      title: created.title,
+      dueOn: created.dueOn,
+      dueTime: created.dueTime,
+      courseId: created.courseId,
+      doneOn: '2026-07-04',
+      createdAt: created.createdAt,
+      today: TODAY,
+    });
+
+    expect(restored.status).toBe(200);
+    expect(restored.body).toEqual({ ...created, doneOn: '2026-07-04' });
+    expect((await list()).body).toEqual([restored.body]);
+  });
+
+  it('returns the same to-do when restore is retried', async () => {
+    const created = (await post({ title: 'Essay' })).body;
+    await request(app).patch(`/todos/${created.id}`).send({ done: true, today: '2026-07-04' });
+    await request(app).delete(`/todos/${created.id}`).expect(200);
+    const body = {
+      title: created.title, dueOn: created.dueOn, dueTime: created.dueTime,
+      courseId: created.courseId, doneOn: '2026-07-04', createdAt: created.createdAt, today: TODAY,
+    };
+
+    const first = await request(app).put(`/todos/${created.id}`).send(body);
+    const second = await request(app).put(`/todos/${created.id}`).send(body);
+
+    expect(first.status).toBe(200);
+    expect(second.status).toBe(200);
+    expect(second.body).toEqual(first.body);
+    expect((await list()).body).toHaveLength(1);
+  });
+});
+
 describe('DELETE /todos/:id', () => {
   it('removes the to-do', async () => {
     const created = (await post({ title: 'Draft' })).body;

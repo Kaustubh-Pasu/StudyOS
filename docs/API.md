@@ -37,8 +37,8 @@ for `GET` and `DELETE`.
 It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`, `PATCH /schedule/move`,
 `GET /schedule/warnings`, `POST /chat`, `GET /courses`, `PUT /courses/:id/outline`,
 `DELETE /courses/:id`, `POST /data/import`, `GET /cards/queue`, `POST /cards`,
-`POST /cards/:id/review`, `POST /sessions`, `GET /todos`, `POST /todos`, `PATCH /todos/:id` and
-`GET /insights`.
+`POST /cards/:id/review`, `POST /sessions`, `GET /todos`, `POST /todos`, `PUT /todos/:id`,
+`PATCH /todos/:id` and `GET /insights`.
 
 ---
 
@@ -778,11 +778,14 @@ Ratings are `again`, `hard`, `good` and `easy`. A review updates the schedule an
 returns the saved card (below) with fresh `intervals` labels.
 
 The optional `seen` object carries all three values from the queue or last
-review response. If any value has changed, the server returns the current card
-and intervals without recording another review. Retry a lost response with the
-same `seen`. After `again`, the card is due tomorrow and the client puts it last
-in this session, using the returned values for the next rating. Without `seen`,
-every rating counts as another review.
+review response. The saved card includes the `rating` that was recorded. If any
+`seen` value has changed and the request repeats that committed rating, the
+server returns the current card without recording another review. If the rating
+is different, it returns `409` with `{ "error": "This card was already rated." }`
+and the current card, including the committed `rating`. Retry a lost response
+with the same `seen`. After `again`, the card is due tomorrow and the client puts
+it last in this session, using the returned values for the next rating. Without
+`seen`, every rating counts as another review.
 
 ### `GET /cards?conceptId=…`
 
@@ -913,6 +916,19 @@ day (undated last), then time (untimed last), then age.
 
 **Errors:** `400` for a bad title, day or time, or a time without a day; `404` if
 the course does not exist.
+
+### `PUT /todos/:id`
+Puts a deleted to-do back with the same id. Used to undo a delete.
+
+**Request:** `{ "title", "dueOn", "dueTime", "courseId", "doneOn", "createdAt", "today" }`.
+`doneOn` is the original completion day, or `null` if it was still open. The
+same request can be repeated: if that id is already stored, the saved to-do is
+returned unchanged.
+
+**Response `200`:** the saved to-do.
+
+**Errors:** `400` for a bad title, day, time, completion day or `createdAt`, or a
+time without a day; `404` if the course does not exist.
 
 ### `PATCH /todos/:id`
 Any of `title`, `dueOn`, `dueTime`, `courseId`, or `{ "done": true|false, "today" }`.

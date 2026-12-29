@@ -1,7 +1,7 @@
 const crypto = require('crypto');
 const express = require('express');
 const { getCourse } = require('../db/courses');
-const { listTodos, getTodo, insertTodo, updateTodo, deleteTodo } = require('../db/todos');
+const { listTodos, getTodo, insertTodo, restoreTodo, updateTodo, deleteTodo } = require('../db/todos');
 const { addDays, isValidDate } = require('../lib/dates');
 const { RequestError, sendError } = require('../lib/errors');
 const { isValidCourseId } = require('../lib/paths');
@@ -60,6 +60,21 @@ function requireTodo(id) {
   return todo;
 }
 
+function readDoneOn(value) {
+  if (value === undefined || value === null || value === '') return null;
+  if (!isValidDate(value)) {
+    throw new RequestError('The completion day must be a real date written as YYYY-MM-DD.');
+  }
+  return value;
+}
+
+function readCreatedAt(value) {
+  if (typeof value !== 'string' || Number.isNaN(Date.parse(value))) {
+    throw new RequestError('createdAt must be a time.');
+  }
+  return value;
+}
+
 // GET /todos?today= — open to-dos, and those done in the last 7 days
 router.get('/', (req, res) => {
   try {
@@ -90,6 +105,30 @@ router.post('/', (req, res) => {
     res.status(201).json(todo);
   } catch (err) {
     sendError(res, err, 'POST /todos error', 'Failed to add this to-do.');
+  }
+});
+
+// PUT /todos/:id — restore a deleted to-do with its original id and completion date
+router.put('/:id', (req, res) => {
+  try {
+    resolveToday(req.body?.today);
+    const title = readTitle(req.body?.title);
+    const dueOn = readDueOn(req.body?.dueOn);
+    const dueTime = readDueTime(req.body?.dueTime);
+    const courseId = readCourseId(req.body?.courseId);
+    requireDayForTime(dueOn, dueTime);
+    const todo = restoreTodo({
+      id: req.params.id,
+      title,
+      dueOn,
+      dueTime,
+      courseId,
+      doneOn: readDoneOn(req.body?.doneOn),
+      createdAt: readCreatedAt(req.body?.createdAt),
+    });
+    res.json(todo);
+  } catch (err) {
+    sendError(res, err, 'PUT /todos/:id error', 'Failed to restore this to-do.');
   }
 });
 

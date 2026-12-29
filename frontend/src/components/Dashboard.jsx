@@ -15,7 +15,7 @@ import {
 import { useCourseStyle } from '../lib/courseColor';
 import { SESSION_SAVED, useFocus } from '../lib/focusTimer';
 import { formatMinutes, pluralize } from '../lib/format';
-import { localToday } from '../lib/today';
+import { localToday, useToday } from '../lib/today';
 import { PLAN_CHANGED, useSchedule } from '../lib/useSchedule';
 import ComingUp from './ComingUp';
 import EmptyState from './EmptyState';
@@ -92,7 +92,7 @@ function CourseProgress({ courses }) {
 // The Today home. needsSetup: no study days and hours are saved.
 export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, onOpenTopic, onOpenRecall }) {
   const now = new Date();
-  const todayStr = localToday();
+  const todayStr = useToday();
   const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
   const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]);
@@ -125,7 +125,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
       window.removeEventListener(PLAN_CHANGED, fetchWarnings);
       warningsRequest.current?.abort();
     };
-  }, []);
+  }, [todayStr]);
 
   // Fetched apart from the plan, so a slow or failed request never blocks it.
   useEffect(() => {
@@ -135,7 +135,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [todayStr]);
 
   // The same streak as in Progress. Loaded again when the plan changes, and left out if it fails.
   useEffect(() => {
@@ -150,7 +150,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, on
       controller.abort();
       window.removeEventListener(SESSION_SAVED, load);
     };
-  }, [schedule]);
+  }, [schedule, todayStr]);
 
   async function handleToggle(taskId, completed) {
     if (await setCompleted(todayStr, taskId, completed)) fetchWarnings();
