@@ -86,7 +86,8 @@ const COURSES = [
   },
 ];
 
-export const isSampleCourse = (id) => id.startsWith(ID_PREFIX);
+const SAMPLE_COURSE_IDS = new Set(COURSES.map(({ id }) => `${ID_PREFIX}${id}`));
+export const isSampleCourse = (id) => SAMPLE_COURSE_IDS.has(id);
 const isSampleTodo = ({ id }) => id.startsWith(ID_PREFIX);
 
 // Saturday, or Sunday when the sample is opened on a Saturday: today always has work.
@@ -272,6 +273,7 @@ export function buildSampleExport(today) {
 
 const LOAD_FAILED = 'Failed to load the sample.';
 const REMOVE_FAILED = 'Failed to remove the sample.';
+const PLAN_STILL_NEEDED = 'The sample is loaded, but the study plan still has to be made.';
 
 const storedCourses = (failed) => requestJSON(`/courses?today=${localToday()}`, undefined, failed);
 
@@ -285,17 +287,31 @@ async function storedStudy(failed) {
   return { todos, sessions };
 }
 
+async function generateSamplePlan() {
+  try {
+    await sendJSON('/schedule/generate', 'POST', { today: localToday() }, PLAN_STILL_NEEDED);
+  } catch {
+    throw new Error(PLAN_STILL_NEEDED);
+  }
+}
+
 // Importing it replaces everything, so it is only for a StudyOS without courses. To-dos and
-// study time that are there already are kept.
+// study time that are there already are kept. If the sample is already there and the plan
+// is not, a retry only makes the plan.
 export async function loadSample() {
-  if ((await storedCourses(LOAD_FAILED)).length > 0) {
+  const courses = await storedCourses(LOAD_FAILED);
+  if (courses.length > 0) {
+    if (courses.every(({ id }) => isSampleCourse(id))) {
+      await generateSamplePlan();
+      return;
+    }
     throw new Error('You already have courses, so the sample was not loaded.');
   }
   const own = await storedStudy(LOAD_FAILED);
   const sample = buildSampleExport(localToday());
   const todos = [...own.todos.filter((todo) => !isSampleTodo(todo)), ...sample.todos];
   await replaceEverything({ ...sample, todos, sessions: own.sessions }, LOAD_FAILED);
-  await sendJSON('/schedule/generate', 'POST', { today: localToday() }, LOAD_FAILED);
+  await generateSamplePlan();
 }
 
 // What the student added is kept: courses, to-dos and study time without a course. Without

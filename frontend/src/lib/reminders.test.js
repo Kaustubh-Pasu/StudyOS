@@ -105,6 +105,46 @@ describe('checkReminders and startReminders', () => {
     expect(instances[0].options.body).toBe('Left today: 2 topics and 1 to-do.');
   });
 
+  it('counts unfinished topics from earlier days as well as today', async () => {
+    const { MockNotification, instances } = makeNotificationMock('granted');
+    vi.stubGlobal('Notification', MockNotification);
+
+    saveReminderSettings({
+      dailyEnabled: true,
+      dailyTime: '09:00',
+      eveningEnabled: false,
+      eveningTime: '20:00',
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (url.endsWith('/schedule')) {
+        return {
+          ok: true,
+          json: async () => ({
+            '2026-07-05': [
+              { id: 'late', completed: false },
+              { id: 'done', completed: true },
+            ],
+            '2026-07-06': [{ id: 'today', completed: false }],
+            '2026-07-07': [{ id: 'later', completed: false }],
+          }),
+        };
+      }
+      if (url.includes('/cards/queue')) {
+        return { ok: true, json: async () => ({ due: 0, cards: [] }) };
+      }
+      if (url.includes('/todos')) {
+        return { ok: true, json: async () => [] };
+      }
+      throw new Error('unexpected');
+    }));
+
+    await checkReminders(new Date(2026, 6, 6, 9, 5));
+
+    expect(instances).toHaveLength(1);
+    expect(instances[0].options.body).toBe('Left today: 2 topics.');
+  });
+
   it('sends each reminder at most once per day even across multiple concurrent checks', async () => {
     const { MockNotification, instances } = makeNotificationMock('granted');
     vi.stubGlobal('Notification', MockNotification);
@@ -133,6 +173,37 @@ describe('checkReminders and startReminders', () => {
     // Next day sends again.
     await checkReminders(new Date(2026, 6, 7, 9, 0));
     expect(instances).toHaveLength(2);
+  });
+
+  it('does not mark a reminder as sent when it could not be shown', async () => {
+    const instances = [];
+    function FailingNotification() {
+      throw new Error('blocked');
+    }
+    FailingNotification.permission = 'granted';
+    vi.stubGlobal('Notification', FailingNotification);
+
+    saveReminderSettings({
+      dailyEnabled: true,
+      dailyTime: '09:00',
+      eveningEnabled: false,
+      eveningTime: '20:00',
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      if (url.includes('/cards/queue')) {
+        return { ok: true, json: async () => ({ due: 1, cards: [] }) };
+      }
+      return { ok: false, status: 404 };
+    }));
+
+    await checkReminders(new Date(2026, 6, 6, 9, 10));
+    expect(instances).toHaveLength(0);
+
+    const { MockNotification, instances: shown } = makeNotificationMock('granted');
+    vi.stubGlobal('Notification', MockNotification);
+    await checkReminders(new Date(2026, 6, 6, 9, 11));
+    expect(shown).toHaveLength(1);
   });
 
   it('sends evening reminder only when work is left', async () => {

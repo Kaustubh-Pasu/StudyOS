@@ -142,8 +142,10 @@ export async function fetchWorkLeft(today) {
 
   let topicsLeft = null;
   if (schedule && typeof schedule === 'object' && !Array.isArray(schedule)) {
-    const dayTasks = Array.isArray(schedule[today]) ? schedule[today] : [];
-    topicsLeft = dayTasks.filter((t) => !t.completed).length;
+    topicsLeft = Object.entries(schedule)
+      .filter(([date]) => date <= today)
+      .flatMap(([, tasks]) => (Array.isArray(tasks) ? tasks : []))
+      .filter((task) => !task.completed).length;
   }
 
   let recallDue = null;
@@ -247,8 +249,8 @@ async function runReminderCheck(now) {
       if (wasSentToday(kind, today)) continue;
       const content = buildNotificationContent(kind, work);
       if (!content) continue;
-      safeStorageSet(SENT_KEYS[kind], today);
-      await showBrowserNotification(content.title, content.body, `studyos-${kind}`);
+      const shown = await showBrowserNotification(content.title, content.body, `studyos-${kind}`);
+      if (shown) safeStorageSet(SENT_KEYS[kind], today);
     }
   } finally {
     for (const kind of claimed) releaseClaim(kind);
