@@ -1,25 +1,18 @@
 const express = require('express');
-const fs = require('fs');
-const { prefsFilePath } = require('../lib/paths');
+const { getPreferences } = require('../db/preferences');
+const { sendError } = require('../lib/errors');
 
 const router = express.Router();
 
 router.get('/', (req, res) => {
   try {
-    const prefsPath = prefsFilePath();
-    if (!fs.existsSync(prefsPath)) {
-      return res.status(404).json({ error: 'No preferences found.' });
-    }
-    let prefs;
-    try {
-      prefs = JSON.parse(fs.readFileSync(prefsPath, 'utf8'));
-    } catch {
+    const prefs = getPreferences();
+    if (!prefs) {
       return res.status(404).json({ error: 'No preferences found.' });
     }
     res.json(prefs);
   } catch (err) {
-    console.error('Preferences error:', err);
-    res.status(500).json({ error: 'Failed to read preferences.' });
+    sendError(res, err, 'Preferences error', 'Failed to read preferences.');
   }
 });
 

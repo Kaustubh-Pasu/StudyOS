@@ -1,104 +1,117 @@
 import { useState } from 'react';
-import { buildCalendarCells, getCellState, isCellSelectable, formatDisplayDate } from '../lib/calendar';
+import {
+  buildCalendarCells,
+  formatDisplayDate,
+  getCellState,
+  isCellSelectable,
+} from '../lib/calendar';
+import { useCourseStyle } from '../lib/courseColor';
+import { pluralize } from '../lib/format';
+import Icon from './Icon';
 
 const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
+const SHOWN_TOPICS = 3;
+const SHOWN_TODOS = 2;
 
-export default function CalendarView({ schedule, onSelectDate, today }) {
-  const todayDate = new Date(today + 'T12:00:00');
-  const [year, setYear] = useState(todayDate.getFullYear());
-  const [month, setMonth] = useState(todayDate.getMonth());
+function describeCell(dateStr, { isToday, hasWork, allDone, taskCount }, assessments, todos) {
+  const work = hasWork
+    ? `${pluralize(taskCount, 'task')}${allDone ? ', all complete' : ''}`
+    : 'no tasks scheduled';
+  const names = assessments.map((a) => `${a.course} ${a.description || a.type || 'assessment'}`);
+  const todoNames = todos.map((todo) => todo.title);
+  const todoBit = todos.length > 0 ? pluralize(todos.length, 'to-do') : null;
+  return [formatDisplayDate(dateStr), isToday && 'today', work, todoBit, ...names, ...todoNames]
+    .filter(Boolean)
+    .join(', ');
+}
 
-  function prevMonth() {
-    if (month === 0) { setMonth(11); setYear((y) => y - 1); }
-    else setMonth((m) => m - 1);
+// A month of the plan. `exams` are the quizzes and exams by date, from assessmentsByDate.
+// `todos` are the dated to-dos, from todosByDate.
+export default function CalendarView({ schedule, exams, todos = new Map(), onSelectDate, today }) {
+  const courseStyle = useCourseStyle();
+  const [year, setYear] = useState(Number(today.slice(0, 4)));
+  const [month, setMonth] = useState(Number(today.slice(5, 7)) - 1);
+
+  function shiftMonth(step) {
+    const shifted = new Date(year, month + step, 1);
+    setYear(shifted.getFullYear());
+    setMonth(shifted.getMonth());
   }
 
-  function nextMonth() {
-    if (month === 11) { setMonth(0); setYear((y) => y + 1); }
-    else setMonth((m) => m + 1);
-  }
+  function renderDay({ dateStr, day }) {
+    const state = getCellState(dateStr, schedule, today);
+    const tasks = schedule[dateStr] ?? [];
+    const assessments = exams.get(dateStr) ?? [];
+    const dayTodos = todos.get(dateStr) ?? [];
+    const className = [
+      'calendar-cell',
+      state.isToday && 'calendar-cell--today',
+      state.allDone && 'calendar-cell--done',
+    ].filter(Boolean).join(' ');
 
-  const cells = buildCalendarCells(year, month);
+    return (
+      <button
+        key={dateStr}
+        type="button"
+        className={className}
+        onClick={() => onSelectDate(dateStr)}
+        aria-label={describeCell(dateStr, state, assessments, dayTodos)}
+        disabled={!isCellSelectable(state) && assessments.length === 0 && dayTodos.length === 0}
+      >
+        <span className="calendar-day-num">{day}</span>
+        {assessments.map((a, i) => (
+          <span key={i} className="calendar-exam" style={courseStyle(a.courseId)}>
+            <Icon name="flag" /><span>{a.description || a.type || 'Assessment'}</span>
+          </span>
+        ))}
+        <span className="calendar-topics">
+          {tasks.slice(0, SHOWN_TOPICS).map((t) => (
+            <span key={t.id} className={t.completed ? 'done' : ''} style={courseStyle(t.courseId)}>
+              {t.conceptName}
+            </span>
+          ))}
+          {tasks.length > SHOWN_TOPICS && <small>+{tasks.length - SHOWN_TOPICS} more</small>}
+        </span>
+        {dayTodos.length > 0 && (
+          <span className="calendar-todos">
+            {dayTodos.slice(0, SHOWN_TODOS).map((todo) => (
+              <span
+                key={todo.id}
+                className={todo.doneOn ? 'done' : ''}
+                style={todo.courseId ? courseStyle(todo.courseId) : undefined}
+              >
+                {todo.title}
+              </span>
+            ))}
+            {dayTodos.length > SHOWN_TODOS && <small>+{dayTodos.length - SHOWN_TODOS} more</small>}
+          </span>
+        )}
+      </button>
+    );
+  }
 
   return (
     <div className="calendar">
       <div className="calendar-nav">
-        <button className="date-nav-btn" onClick={prevMonth} aria-label="Previous month">
-          ‹
+        <button type="button" className="icon-button" onClick={() => shiftMonth(-1)} aria-label="Previous month">
+          <Icon name="left" />
         </button>
-        <span className="calendar-month-label">
-          {MONTH_NAMES[month]} {year}
-        </span>
-        <button className="date-nav-btn" onClick={nextMonth} aria-label="Next month">
-          ›
+        <h2>{MONTH_NAMES[month]} {year}</h2>
+        <button type="button" className="icon-button" onClick={() => shiftMonth(1)} aria-label="Next month">
+          <Icon name="right" />
         </button>
       </div>
-
       <div className="calendar-grid">
-        {DAY_LABELS.map((d) => (
-          <div key={d} className="calendar-day-label">
-            {d}
-          </div>
-        ))}
-
-        {cells.map((cell, i) => {
-          if (cell === null) {
-            return (
-              <div
-                key={`empty-${i}`}
-                className="calendar-cell calendar-cell--empty"
-                aria-hidden="true"
-              />
-            );
-          }
-
-          const { dateStr, day } = cell;
-          const { hasWork, allDone, isToday, taskCount } = getCellState(dateStr, schedule, today);
-
-          // Today is always selectable (even with no work) so it can route to the
-          // Day view's empty-day state; other days are only selectable if they have work.
-          const isSelectable = isCellSelectable({ hasWork, isToday });
-
-          const cls = [
-            'calendar-cell',
-            isToday && 'calendar-cell--today',
-            allDone && 'calendar-cell--done',
-            hasWork && !allDone && 'calendar-cell--has-work',
-          ]
-            .filter(Boolean)
-            .join(' ');
-
-          const label = [
-            formatDisplayDate(dateStr),
-            isToday && 'today',
-            hasWork
-              ? `${taskCount} task${taskCount !== 1 ? 's' : ''}${allDone ? ', all complete' : ''}`
-              : 'no tasks scheduled',
-          ]
-            .filter(Boolean)
-            .join(', ');
-
-          return (
-            <button
-              key={dateStr}
-              className={cls}
-              onClick={() => isSelectable && onSelectDate(dateStr)}
-              aria-label={label}
-              disabled={!isSelectable}
-            >
-              <span className="calendar-day-num">{day}</span>
-              {hasWork && (
-                <span className={`calendar-task-count${allDone ? ' calendar-task-count--done' : ''}`}>
-                  {taskCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {DAY_LABELS.map((d) => <div key={d} className="calendar-day-label">{d}</div>)}
+        {buildCalendarCells(year, month).map((cell, i) =>
+          cell === null
+            ? <div key={`empty-${i}`} className="calendar-cell calendar-cell--empty" aria-hidden="true" />
+            : renderDay(cell)
+        )}
       </div>
     </div>
   );

@@ -1,299 +1,302 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { API_BASE } from '../lib/api';
-import RescheduleModal from './RescheduleModal';
+import { assessmentsByDate, todosByDate } from '../lib/calendar';
+import { shiftDate, weekdayShort } from '../lib/dashboard';
+import { useFocus } from '../lib/focusTimer';
+import { formatMinutes, pluralize } from '../lib/format';
+import { useToday } from '../lib/today';
+import { useCourseStyle } from '../lib/courseColor';
+import { useSchedule } from '../lib/useSchedule';
+import { useTodos } from '../lib/useTodos';
 import CalendarView from './CalendarView';
-
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-function toDateStr(d) {
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-function parseDate(dateStr) {
-  return new Date(dateStr + 'T12:00:00');
-}
+import EmptyState from './EmptyState';
+import Icon from './Icon';
+import ProgressBar from './ProgressBar';
+import RescheduleModal from './RescheduleModal';
+import TaskList from './TaskList';
+import TodoList from './TodoList';
 
 function formatDate(dateStr) {
-  const d = parseDate(dateStr);
-  return `${DAY_NAMES[d.getDay()]}, ${MONTH_NAMES[d.getMonth()]} ${d.getDate()}`;
+  const d = new Date(`${dateStr}T12:00:00`);
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
 }
 
-function shiftDate(dateStr, delta) {
-  const d = parseDate(dateStr);
-  d.setDate(d.getDate() + delta);
-  return toDateStr(d);
+// The seven days, Sunday first, around the one that is shown.
+function weekOf(dateStr) {
+  const sunday = shiftDate(dateStr, -new Date(`${dateStr}T12:00:00`).getDay());
+  return Array.from({ length: 7 }, (_, i) => shiftDate(sunday, i));
 }
 
-const DIFFICULTY_LABELS = ['', '●', '●●', '●●●', '●●●●', '●●●●●'];
+const examName = ({ description, type }) => description || type || 'Assessment';
 
-export default function ScheduleView({ onAddCourse }) {
-  const todayStr = toDateStr(new Date());
-  const [schedule, setSchedule] = useState(null);
+function WeekStrip({ viewDate, todayStr, schedule, exams, todos, onSelect }) {
+  const courseStyle = useCourseStyle();
+  return (
+    <div className="week-strip">
+      <button type="button" className="icon-button" aria-label="Previous week" onClick={() => onSelect(shiftDate(viewDate, -7))}>
+        <Icon name="left" />
+      </button>
+      <div className="week-strip__days">
+        {weekOf(viewDate).map((date) => {
+          const tasks = schedule[date] ?? [];
+          const dayTodos = (todos.get(date) ?? []).filter((todo) => !todo.doneOn);
+          const courseIds = [...new Set(tasks.map((t) => t.courseId))];
+          const name = [
+            formatDate(date),
+            date === todayStr && 'today',
+            tasks.length > 0 ? `${tasks.length} planned` : 'nothing planned',
+            dayTodos.length > 0 && pluralize(dayTodos.length, 'to-do'),
+            ...(exams.get(date) ?? []).map(examName),
+          ].filter(Boolean).join(', ');
+          return (
+            <button
+              key={date}
+              type="button"
+              className={`day-pill${date === todayStr ? ' day-pill--today' : ''}`}
+              aria-pressed={date === viewDate}
+              aria-label={name}
+              onClick={() => onSelect(date)}
+            >
+              {exams.has(date) && (
+                <span className="day-pill__exam" style={courseStyle(exams.get(date)[0].courseId)}><Icon name="flag" /></span>
+              )}
+              <span>{weekdayShort(date)}</span>
+              <b>{Number(date.slice(8))}</b>
+              <span className="day-pill__dots">
+                {courseIds.slice(0, 4).map((id) => <i key={id} style={courseStyle(id)} />)}
+                {dayTodos.length > 0 && <i className="day-pill__todo" />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" className="icon-button" aria-label="Next week" onClick={() => onSelect(shiftDate(viewDate, 7))}>
+        <Icon name="right" />
+      </button>
+    </div>
+  );
+}
+
+function DayView({
+  viewDate, todayStr, tasks, exams, dayTodos, courses, busyId, todoBusyId,
+  onToggle, onOpen, onFocus, onPostpone, onTodoToggle, onTodoSave, onTodoRemove,
+}) {
+  const courseStyle = useCourseStyle();
+  const done = tasks.filter((t) => t.completed).length;
+  const minutes = tasks.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
+  return (
+    <section aria-labelledby="day-title">
+      <div className="day-head">
+        <h2 id="day-title">
+          {viewDate === todayStr && <span className="today-badge">Today</span>}
+          {formatDate(viewDate)}
+        </h2>
+        {tasks.length > 0 && (
+          <p>
+            {done} / {tasks.length} complete{minutes > 0 && ` · ${formatMinutes(minutes)}`}
+          </p>
+        )}
+      </div>
+      {exams.length > 0 && (
+        <ul className="day-exams">
+          {exams.map((exam, i) => (
+            <li key={i} style={courseStyle(exam.courseId)}>
+              <Icon name="flag" /><b>{examName(exam)}</b> {exam.course}
+            </li>
+          ))}
+        </ul>
+      )}
+      {tasks.length === 0 ? (
+        <EmptyState inline icon="sun" title="Nothing scheduled" body="No study tasks for this day." />
+      ) : (
+        <>
+          <ProgressBar value={Math.round((done / tasks.length) * 100)} label="Day's progress" />
+          <TaskList
+            tasks={tasks}
+            busyId={busyId}
+            onToggle={onToggle}
+            onOpen={onOpen}
+            onFocus={onFocus}
+            onPostpone={onPostpone}
+          />
+        </>
+      )}
+      {dayTodos.length > 0 && (
+        <div className="day-todos">
+          <h3>To-dos</h3>
+          <TodoList
+            todos={dayTodos}
+            today={todayStr}
+            courses={courses}
+            busyId={todoBusyId}
+            onToggle={onTodoToggle}
+            onSave={onTodoSave}
+            onRemove={onTodoRemove}
+          />
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function ScheduleView({ onAddCourse, onOpenTopic }) {
+  const todayStr = useToday();
+  const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
+  const { todos, error: todoError, reload: reloadTodos, update, toggle, remove } = useTodos();
+  const { start: startFocus } = useFocus();
+  const [courses, setCourses] = useState([]); // for their exams
   const [viewDate, setViewDate] = useState(todayStr);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [completing, setCompleting] = useState(null);
+  const [shownToday, setShownToday] = useState(todayStr);
   const [modalOpen, setModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('day'); // 'day' | 'calendar'
+  const [todoBusyId, setTodoBusyId] = useState(null);
+  const [todoActionError, setTodoActionError] = useState(null);
 
-  function fetchSchedule() {
-    setLoading(true);
-    setError(null);
-    fetch(`${API_BASE}/schedule`)
-      .then((r) => {
-        if (!r.ok) throw new Error('Failed to load schedule.');
-        return r.json();
-      })
-      .then((data) => setSchedule(data))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+  // At midnight today's page moves to the new day. Any other day that is open stays.
+  if (shownToday !== todayStr) {
+    setShownToday(todayStr);
+    if (viewDate === shownToday) setViewDate(todayStr);
   }
 
   useEffect(() => {
-    fetchSchedule();
-  }, []);
+    const controller = new AbortController();
+    fetch(`${API_BASE}/courses?today=${todayStr}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setCourses(Array.isArray(data) ? data : []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [todayStr]);
 
-  async function markComplete(taskId) {
-    setCompleting(taskId);
-    try {
-      const res = await fetch(`${API_BASE}/schedule/complete`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ date: viewDate, taskId }),
-      });
-      if (!res.ok) throw new Error('Failed to mark complete.');
-      setSchedule((prev) => ({
-        ...prev,
-        [viewDate]: prev[viewDate].map((t) =>
-          t.id === taskId ? { ...t, completed: true } : t,
-        ),
-      }));
-    } catch {
-      // non-fatal — task stays uncompleted
-    } finally {
-      setCompleting(null);
-    }
-  }
+  const exams = assessmentsByDate(courses);
+  const datedTodos = todosByDate(todos);
+  const hasTodos = (todos ?? []).some((todo) => todo.dueOn);
 
-  function handleRescheduled() {
-    fetchSchedule();
-  }
-
-  if (loading) {
-    return (
-      <div className="screen">
-        <div className="schedule-header">
-          <h1>My Schedule</h1>
-        </div>
-        <div className="skeleton-stack" aria-hidden="true">
-          <div className="skeleton" style={{ height: '2.25rem', width: '260px' }} />
-          <div className="skeleton" style={{ height: '3.5rem' }} />
-          <div className="skeleton" style={{ height: '3.5rem' }} />
-          <div className="skeleton" style={{ height: '3.5rem' }} />
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="screen">
-        <h1>My Schedule</h1>
-        <p className="error">{error}</p>
-      </div>
-    );
-  }
-
-  const tasks = schedule?.[viewDate] ?? [];
-  const isToday = viewDate === todayStr;
-  const completedCount = tasks.filter((t) => t.completed).length;
-  const allDone = tasks.length > 0 && completedCount === tasks.length;
-  const pct = tasks.length ? Math.round((completedCount / tasks.length) * 100) : 0;
-
-  const scheduledDates = Object.keys(schedule || {}).sort();
-  const hasPrev = scheduledDates.some((d) => d < viewDate);
-  const hasNext = scheduledDates.some((d) => d > viewDate);
-
-  function goToPrev() {
-    const prev = [...scheduledDates].reverse().find((d) => d < viewDate);
-    setViewDate(prev ?? shiftDate(viewDate, -1));
-  }
-
-  function goToNext() {
-    const next = scheduledDates.find((d) => d > viewDate);
-    setViewDate(next ?? shiftDate(viewDate, 1));
-  }
-
-  function handleCalendarSelect(dateStr) {
-    setViewDate(dateStr);
+  function openDay(date) {
+    setViewDate(date);
     setViewMode('day');
   }
 
-  return (
-    <>
-      <div className="screen">
-        <div className="schedule-header">
-          <h1>My Schedule</h1>
-          <div className="schedule-header-actions">
-            <div className="toggle" role="group" aria-label="Schedule view">
-              <button
-                className={viewMode === 'day' ? 'active' : ''}
-                aria-pressed={viewMode === 'day'}
-                onClick={() => setViewMode('day')}
-              >
-                Day
-              </button>
-              <button
-                className={viewMode === 'calendar' ? 'active' : ''}
-                aria-pressed={viewMode === 'calendar'}
-                onClick={() => setViewMode('calendar')}
-              >
-                Calendar
-              </button>
-            </div>
-            <button
-              className="btn-secondary"
-              onClick={() => setModalOpen(true)}
-              aria-label="Open reschedule assistant"
-            >
-              Reschedule
-            </button>
-          </div>
+  async function runTodo(id, work) {
+    setTodoBusyId(id);
+    setTodoActionError(null);
+    try {
+      await work();
+      return true;
+    } catch (err) {
+      setTodoActionError(err.message);
+      return false;
+    } finally {
+      setTodoBusyId(null);
+    }
+  }
+
+  function content() {
+    if (error) return <p className="error" role="alert">{error}</p>;
+    if (schedule === null) {
+      return (
+        <div className="skeleton-stack" aria-hidden="true">
+          <div className="skeleton" style={{ height: '5rem' }} />
+          <div className="skeleton" style={{ height: '4rem' }} />
+          <div className="skeleton" style={{ height: '4rem' }} />
         </div>
+      );
+    }
+    if (Object.keys(schedule).length === 0 && !hasTodos) {
+      return (
+        <EmptyState
+          icon="calendar"
+          title="No study plan yet"
+          body="Add a course and generate a schedule to see your daily plan here."
+        >
+          <button className="btn-primary" onClick={onAddCourse}>Add a course</button>
+        </EmptyState>
+      );
+    }
+    if (viewMode === 'calendar') {
+      return (
+        <CalendarView
+          schedule={schedule}
+          exams={exams}
+          todos={datedTodos}
+          onSelectDate={openDay}
+          today={todayStr}
+        />
+      );
+    }
+    return (
+      <>
+        <WeekStrip
+          viewDate={viewDate}
+          todayStr={todayStr}
+          schedule={schedule}
+          exams={exams}
+          todos={datedTodos}
+          onSelect={setViewDate}
+        />
+        {taskError && <p className="error" role="alert">{taskError}</p>}
+        {todoActionError && <p className="error" role="alert">{todoActionError}</p>}
+        <DayView
+          viewDate={viewDate}
+          todayStr={todayStr}
+          tasks={schedule[viewDate] ?? []}
+          exams={exams.get(viewDate) ?? []}
+          dayTodos={datedTodos.get(viewDate) ?? []}
+          courses={courses}
+          busyId={busyId}
+          todoBusyId={todoBusyId}
+          onToggle={(id, completed) => setCompleted(viewDate, id, completed)}
+          onOpen={onOpenTopic}
+          onFocus={startFocus}
+          onPostpone={(id) => move(id, shiftDate(viewDate < todayStr ? todayStr : viewDate, 1))}
+          onTodoToggle={(id, done) => runTodo(id, () => toggle(id, done))}
+          onTodoSave={(id, fields) => runTodo(id, () => update(id, fields))}
+          onTodoRemove={(id) => runTodo(id, () => remove(id))}
+        />
+      </>
+    );
+  }
 
-        {viewMode === 'calendar' && (
-          <CalendarView
-            schedule={schedule}
-            onSelectDate={handleCalendarSelect}
-            today={todayStr}
-          />
-        )}
-
-        {viewMode === 'day' && (
-          <>
-            <div className="date-nav">
+  return (
+    <div className="screen">
+      <div className="screen-head">
+        <h1>My Schedule</h1>
+        <div className="screen-head__actions">
+          <div className="toggle" role="group" aria-label="Schedule view">
+            {['day', 'calendar'].map((mode) => (
               <button
-                className="date-nav-btn"
-                onClick={goToPrev}
-                aria-label="Previous day"
-                disabled={!hasPrev && viewDate <= todayStr}
+                key={mode}
+                type="button"
+                className={viewMode === mode ? 'active' : ''}
+                aria-pressed={viewMode === mode}
+                onClick={() => setViewMode(mode)}
               >
-                ‹
+                {mode === 'day' ? 'Day' : 'Calendar'}
               </button>
-              <span className="date-nav-label">
-                {isToday && <span className="today-badge">Today · </span>}
-                {formatDate(viewDate)}
-              </span>
-              <button
-                className="date-nav-btn"
-                onClick={goToNext}
-                aria-label="Next day"
-                disabled={
-                  !hasNext &&
-                  viewDate >= (scheduledDates[scheduledDates.length - 1] ?? viewDate)
-                }
-              >
-                ›
-              </button>
-            </div>
-
-            {tasks.length === 0 ? (
-              scheduledDates.length === 0 ? (
-                <div className="empty-state">
-                  <div className="empty-state__icon" aria-hidden="true">📚</div>
-                  <p className="empty-state__title">No study plan yet</p>
-                  <p className="empty-state__body">
-                    Add a course and generate a schedule to see your daily plan here.
-                  </p>
-                  <button className="btn-primary" onClick={onAddCourse}>
-                    Add a course
-                  </button>
-                </div>
-              ) : (
-                <div className="empty-state empty-state--inline">
-                  <div className="empty-state__icon" aria-hidden="true">🗓️</div>
-                  <p className="empty-state__title">Nothing scheduled</p>
-                  <p className="empty-state__body">No study tasks for this day.</p>
-                </div>
-              )
-            ) : (
-              <>
-                <div className="progress-row">
-                  <span className="progress-text">
-                    {completedCount} / {tasks.length} complete
-                  </span>
-                  {allDone && <span className="all-done-badge">All done!</span>}
-                </div>
-
-                <div
-                  className="progress-bar"
-                  role="progressbar"
-                  aria-valuenow={pct}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label="Day's progress"
-                  style={{ marginBottom: '1rem' }}
-                >
-                  <div
-                    className={`progress-bar__fill${allDone ? ' progress-bar__fill--done' : ''}`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-
-                <div className="task-list">
-                  {tasks.map((task) => (
-                    <div
-                      key={task.id}
-                      className={`task-card${task.completed ? ' task-card--done' : ''}`}
-                    >
-                      <div className="task-info">
-                        <span className="task-name">{task.conceptName}</span>
-                        <span className="task-meta">
-                          {task.courseName}
-                          <span
-                            className="difficulty-dots"
-                            title={`Difficulty ${task.difficulty}/5`}
-                            aria-label={`Difficulty ${task.difficulty} out of 5`}
-                          >
-                            {DIFFICULTY_LABELS[task.difficulty] ?? task.difficulty}
-                          </span>
-                        </span>
-                      </div>
-                      {task.completed ? (
-                        <span className="done-check" aria-label="Completed">
-                          ✓
-                        </span>
-                      ) : (
-                        <button
-                          className="btn-complete"
-                          onClick={() => markComplete(task.id)}
-                          disabled={completing === task.id}
-                          aria-label={`Mark "${task.conceptName}" complete`}
-                        >
-                          {completing === task.id ? '…' : 'Done'}
-                        </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </>
-        )}
+            ))}
+          </div>
+          {viewDate !== todayStr && viewMode === 'day' && (
+            <button type="button" className="btn-secondary" onClick={() => setViewDate(todayStr)}>
+              Back to today
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => setModalOpen(true)}
+            aria-label="Open reschedule assistant"
+          >
+            Reschedule
+          </button>
+        </div>
       </div>
-
-      <RescheduleModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onRescheduled={handleRescheduled}
-      />
-    </>
+      {todoError && (
+        <div className="notice">
+          <p className="notice__text error" role="alert">{todoError}</p>
+          <button type="button" className="btn-secondary" onClick={reloadTodos}>Try again</button>
+        </div>
+      )}
+      {content()}
+      <RescheduleModal open={modalOpen} onClose={() => setModalOpen(false)} onRescheduled={reload} />
+    </div>
   );
 }

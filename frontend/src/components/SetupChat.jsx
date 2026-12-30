@@ -1,14 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { API_BASE } from '../lib/api';
+import { localToday } from '../lib/today';
+import ChatThread from './ChatThread';
+import Suggestions from './Suggestions';
+import WizardSteps from './WizardSteps';
 
-export default function SetupChat({ courseData, revisiting, onComplete }) {
+const SUGGESTIONS = ['Weekdays, 2 hours a day', 'Every day, 1 hour', 'Monday, Wednesday and Friday, 3 hours'];
+const MODES = { 'on-pace': 'On pace', ahead: 'Ahead' };
+
+// `courses` name the courses whose pace is set. `courseData` is the one just added, if any.
+export default function SetupChat({ courseData, courses = [], revisiting, onComplete }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState(null);
   const [preferences, setPreferences] = useState(null);
-  const bottomRef = useRef(null);
   const didSeedRef = useRef(false);
   const msgIdRef = useRef(0);
 
@@ -34,10 +41,6 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     });
   }, []);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
-
   async function sendMessages(msgs) {
     setLoading(true);
     setError(null);
@@ -48,6 +51,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
         body: JSON.stringify({
           messages: msgs.map(({ role, content }) => ({ role, content })),
           course: courseData ? { id: courseData.courseId, name: courseData.name } : null,
+          today: localToday(),
         }),
       });
       const data = await res.json();
@@ -61,11 +65,10 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     }
   }
 
-  async function handleSend(e) {
-    e.preventDefault();
-    if (!input.trim() || loading) return;
+  async function send(text) {
+    if (!text.trim() || loading) return;
 
-    const userMsg = { role: 'user', content: input.trim(), id: msgIdRef.current++ };
+    const userMsg = { role: 'user', content: text.trim(), id: msgIdRef.current++ };
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
     setInput('');
@@ -84,7 +87,11 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
     setGenerating(true);
     setError(null);
     try {
-      const res = await fetch(`${API_BASE}/schedule/generate`, { method: 'POST' });
+      const res = await fetch(`${API_BASE}/schedule/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ today: localToday() }),
+      });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error || 'Schedule generation failed.');
@@ -99,6 +106,7 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
 
   return (
     <div className="screen screen--narrow">
+      {courseData && !revisiting && <WizardSteps current={3} />}
       <h1>Study Setup</h1>
       {courseData && (
         <p className="subtitle">
@@ -106,28 +114,10 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
         </p>
       )}
 
-      <div className="chat-thread" role="log" aria-live="polite">
-        {messages.map((m) => (
-          <div
-            key={m.id}
-            className={`chat-bubble ${m.role === 'user' ? 'chat-bubble--user' : 'chat-bubble--bot'}`}
-          >
-            {m.content}
-          </div>
-        ))}
-        {loading && (
-          <div
-            className="chat-bubble chat-bubble--bot chat-bubble--loading"
-            aria-label="Assistant is typing"
-          >
-            …
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </div>
+      <ChatThread messages={messages} loading={loading} />
 
       {error && (
-        <p className="error" role="alert" style={{ marginTop: '0.75rem' }}>
+        <p className="error" role="alert">
           {error}
         </p>
       )}
@@ -143,17 +133,16 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
               <strong>Daily hours:</strong> {preferences.dailyHours}
             </li>
             {Object.entries(preferences.courseModes).map(([id, mode]) => {
-              const label = courseData?.courseId === id ? courseData.name : id;
+              const name = courses.find((course) => course.id === id)?.name ?? courseData?.name;
               return (
                 <li key={id}>
-                  <strong>{label}:</strong> {mode}
+                  <strong>{name}:</strong> {MODES[mode] ?? mode}
                 </li>
               );
             })}
           </ul>
           <button
             className="btn-primary"
-            style={{ marginTop: '1rem' }}
             onClick={handleGenerate}
             disabled={generating}
           >
@@ -162,8 +151,17 @@ export default function SetupChat({ courseData, revisiting, onComplete }) {
         </div>
       )}
 
+      {!preferences && messages.length === 2 && !loading && (
+        <Suggestions texts={SUGGESTIONS} onPick={send} />
+      )}
       {!preferences && (
-        <form onSubmit={handleSend} className="chat-form">
+        <form
+          className="chat-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(input);
+          }}
+        >
           <input
             type="text"
             value={input}

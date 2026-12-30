@@ -1,3 +1,5 @@
+import { isRealDate } from './dashboard';
+
 /**
  * Build the 7-column grid for a given month.
  * Returns an array of { day, dateStr } objects (or null for padding cells).
@@ -54,4 +56,32 @@ const SHORT_MONTHS = [
 export function formatDisplayDate(dateStr) {
   const d = new Date(dateStr + 'T12:00:00');
   return `${SHORT_WEEKDAYS[d.getDay()]}, ${SHORT_MONTHS[d.getMonth()]} ${d.getDate()}`;
+}
+
+/**
+ * Open and recently finished to-dos, as a Map from due day to the to-dos of that day.
+ * One without a day has no place in a calendar.
+ */
+export function todosByDate(todos) {
+  const byDate = new Map();
+  for (const todo of todos ?? []) {
+    if (!todo.dueOn) continue;
+    byDate.set(todo.dueOn, [...(byDate.get(todo.dueOn) ?? []), todo]);
+  }
+  return byDate;
+}
+
+/**
+ * The assessments of `GET /courses`, as a Map from date to [{ course, courseId, type,
+ * description }]. One without a date, such as "TBD", has no place in a calendar.
+ */
+export function assessmentsByDate(courses) {
+  const byDate = new Map();
+  for (const { id, name, assessments = [] } of courses) {
+    for (const { date, type, description } of assessments) {
+      if (!isRealDate(date)) continue;
+      byDate.set(date, [...(byDate.get(date) ?? []), { course: name, courseId: id, type, description }]);
+    }
+  }
+  return byDate;
 }
