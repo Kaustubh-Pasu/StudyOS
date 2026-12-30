@@ -4,12 +4,13 @@ import DeleteDataPanel from './DeleteDataPanel';
 import { requestJSON, sendJSON } from '../lib/api';
 import { downloadExport } from '../lib/exportData';
 import { formatBytes, pluralize } from '../lib/format';
+import { forgetGradeDrafts } from '../lib/gradeDrafts';
 import { localToday } from '../lib/today';
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // the server's limit
 
 const FILE_CONTENTS = {
-  'studyos.db': 'courses, plan, progress, hours',
+  'studyos.db': 'courses, plan, notes, recall, to-dos, grades',
   'settings.json': 'AI provider and API keys',
 };
 const OLD_FILE = 'left by an older version';
@@ -199,6 +200,7 @@ export default function DataSettings({
     run('import', async () => {
       const body = { ...choices, file: panel.file, today: localToday() };
       const result = await sendJSON('/data/import', 'POST', body, 'Failed to import this file.');
+      if (choices.mode === 'replace') forgetGradeDrafts();
       setStatus(importMessage(choices.mode, result.courseCount));
       setNeedsSetup(!result.planned);
       closePanel(importButtonRef);
@@ -244,14 +246,14 @@ export default function DataSettings({
 
           <ActionRow
             title="Export"
-            description="Save a copy of your courses, plan, progress and study hours. File names are included, but not the files. API keys are not included."
+            description="Save a copy of everything: courses, plan, study time, notes, guides, recall cards, to-dos and grades. The names of your course files are included, but not the files. API keys are not included."
           >
             <button type="button" className="btn-secondary" disabled={isBusy} onClick={handleExport}>
               {busy === 'export' ? 'Exporting…' : 'Export'}
             </button>
           </ActionRow>
 
-          <ActionRow title="Import" description="Restore a copy, or add courses from one.">
+          <ActionRow title="Import" description="Restore a copy, or add courses from one. A course brings its notes, guides, recall cards, to-dos and grades.">
             <input
               ref={fileInputRef}
               type="file"

@@ -21,6 +21,16 @@ const PATHS = {
   send: <path d="M5 12h13M12.5 6l6 6-6 6" />,
   flag: <><path d="M6 21V4" /><path d="M6 4.5c4-2 7 2 12 0v8c-5 2-8-2-12 0" /></>,
   alert: <><path d="M12 4L2.8 19.5h18.4z" /><path d="M12 10v4.5M12 17.2v.1" /></>,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
+  pause: <path d="M8.5 5.5v13M15.5 5.5v13" />,
+  stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
+  recall: <><rect x="3.5" y="8" width="13" height="11.5" rx="2.5" /><path d="M7.5 4.5h10a3 3 0 0 1 3 3v8" /></>,
+  progress: <path d="M4.5 20v-6M10 20V9M15.5 20v-8M20.5 20V4.5" />,
+  search: <><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5l5 5" /></>,
+  bell: <><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z" /><path d="M10 21h4" /></>,
+  link: <><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>,
+  later: <path d="M4 12h11M10.5 6.5L16 12l-5.5 5.5M20 5.5v13" />,
+  trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />,
   spark: <path d="M12 3l2 6.5 6.5 2.5-6.5 2.5L12 21l-2-6.5L3.5 12 10 9.5z" />,
 };
 

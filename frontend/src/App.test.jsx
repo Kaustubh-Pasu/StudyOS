@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import App from './App';
 import { API_BASE } from './lib/api';
@@ -113,6 +113,65 @@ describe('changing your data in Settings', () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.activeElement).toBe(screen.getByRole('main'));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'BIO 110' })).toBeNull());
+  });
+});
+
+describe('a change of day', () => {
+  const TODAY = '2026-07-06';
+
+  function stubDashboard() {
+    stubSettings(true);
+    const ok = (body) => ({ ok: true, status: 200, json: async () => body });
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const path = url.slice(API_BASE.length).split('?')[0];
+      if (path === '/preferences') return ok({});
+      if (path === '/settings') return ok({ ready: true });
+      if (path === '/schedule') return ok({ [TODAY]: [{ id: 't1', conceptName: 'Recursion', courseName: 'CS 101', courseId: 'cs', difficulty: 3, minutes: 90, completed: false }] });
+      if (path === '/schedule/warnings') return ok({ assessments: [], fix: null });
+      if (path === '/courses') return ok([{ id: 'cs', name: 'CS 101' }]);
+      if (path === '/todos') return ok([]);
+      if (path === '/insights') return ok({ streak: { current: 0 } });
+      if (path === '/cards/queue') return ok({ due: 0, cards: [], nextDue: null });
+      return { ok: false, status: 404, json: async () => ({}) };
+    }));
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${TODAY}T12:00:00`));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps an unfinished quick-add when the date changes', async () => {
+    stubDashboard();
+    render(<App />);
+    const field = await screen.findByLabelText('Add a to-do');
+    fireEvent.change(field, { target: { value: 'essay friday' } });
+    expect(field.value).toBe('essay friday');
+
+    vi.setSystemTime(new Date('2026-07-07T00:05:00'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(screen.getByLabelText('Add a to-do').value).toBe('essay friday');
+    await screen.findByText(/Tuesday, July 7/);
+  });
+
+  it('moves the open schedule from the old today to the new one', async () => {
+    stubDashboard();
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule' }));
+    await screen.findByRole('heading', { name: /Monday, July 6/ });
+
+    vi.setSystemTime(new Date('2026-07-07T00:05:00'));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await screen.findByRole('heading', { name: /Tuesday, July 7/ });
   });
 });
 

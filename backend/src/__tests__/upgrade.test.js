@@ -66,7 +66,7 @@ describe('upgrading a version 1 database', () => {
     getDb();
     closeDb();
 
-    expect(readVersion()).toBe(2);
+    expect(readVersion()).toBe(3);
     expect(readVersion1Tables()).toEqual(before);
     expect(before.every(([, rows]) => rows.length > 0)).toBe(true);
   });

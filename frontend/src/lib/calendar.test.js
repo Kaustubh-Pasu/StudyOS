@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { assessmentsByDate, buildCalendarCells, getCellState, isCellSelectable, formatDisplayDate } from './calendar.js';
+import { assessmentsByDate, buildCalendarCells, getCellState, isCellSelectable, formatDisplayDate, todosByDate } from './calendar.js';
 
 describe('buildCalendarCells', () => {
   it('always returns a length that is a multiple of 7', () => {
@@ -114,5 +114,17 @@ describe('assessmentsByDate', () => {
     ]);
     expect([...byDate.keys()]).toEqual(['2026-06-15']);
     expect(byDate.get('2026-06-15').map((a) => a.courseId)).toEqual(['cs', 'bio']);
+  });
+});
+
+describe('todosByDate', () => {
+  it('groups dated to-dos and leaves undated ones out', () => {
+    const byDate = todosByDate([
+      { id: '1', title: 'Essay', dueOn: '2026-06-15' },
+      { id: '2', title: 'Lab', dueOn: '2026-06-15' },
+      { id: '3', title: 'Pens', dueOn: null },
+    ]);
+    expect([...byDate.keys()]).toEqual(['2026-06-15']);
+    expect(byDate.get('2026-06-15').map((todo) => todo.id)).toEqual(['1', '2']);
   });
 });

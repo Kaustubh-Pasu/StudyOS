@@ -9,7 +9,7 @@ const {
   clearEverything,
 } = require('../db/backup');
 const { rebuildIfPossible } = require('./planner');
-const { buildBackup, parseBackup, summarizeBackup } = require('./backupFile');
+const { buildBackup, parseBackup, prepareToAdd, summarizeBackup } = require('./backupFile');
 const { listDataFiles, removeJsonFiles } = require('../lib/dataFiles');
 const { RequestError } = require('../lib/errors');
 const { dataDir } = require('../lib/paths');
@@ -56,7 +56,11 @@ function hasFullPlan({ preferences, courses }) {
 function addChosen(backup, courseIds, { includeFinished, today }) {
   return transaction(() => {
     const courses = chooseCourses(backup, courseIds);
-    addCourses(courses, { includeFinished });
+    const chosen = new Set(courseIds);
+    addCourses(
+      courses.map((course) => prepareToAdd(course, { includeFinished, today })),
+      backup.todos?.filter((todo) => chosen.has(todo.courseId))
+    );
     return { courseCount: courses.length, planned: rebuildIfPossible(today) };
   });
 }

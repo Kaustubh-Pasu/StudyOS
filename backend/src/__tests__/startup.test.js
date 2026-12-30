@@ -29,12 +29,12 @@ function freePort() {
 
 // Starts the server and collects its output until `done(output)` is true or the
 // process exits.
-function startServer(port, done) {
+function startServer(port, done, env = {}) {
   return new Promise((resolve) => {
     const output = { stdout: '', stderr: '', code: null };
     child = spawn(process.execPath, ['src/index.js'], {
       cwd: BACKEND_ROOT,
-      env: { ...process.env, DATA_DIR: dataDir(), PORT: String(port), HOST: '127.0.0.1' },
+      env: { ...process.env, DATA_DIR: dataDir(), PORT: String(port), HOST: '127.0.0.1', ...env },
     });
     const check = () => done(output) && resolve(output);
     child.stdout.on('data', (chunk) => { output.stdout += chunk; check(); });
@@ -159,6 +159,87 @@ describe('server startup', () => {
       const res = await send(method, requestPath, { Host: `evil.example:${port}` });
       expect(res.status).toBe(403);
       expect(JSON.parse(res.body)).toEqual({ error: expect.any(String) });
+    });
+
+    describe('asked by a page in the browser', () => {
+      const OTHER_SITES = ['http://evil.example', 'null'];
+
+      it.each([
+        ['POST', '/upload'],
+        ['POST', '/courses/big/files/preview'],
+        ['PUT', '/courses/big/outline'],
+        ['DELETE', '/courses/big'],
+        ['POST', '/chat'],
+        ['POST', '/schedule/generate'],
+        ['PATCH', '/schedule/complete'],
+        ['PUT', '/settings'],
+        ['POST', '/settings/models'],
+        ['POST', '/data/import/preview'],
+        ['POST', '/data/import'],
+        ['DELETE', '/data'],
+        ['OPTIONS', '/data'],
+      ])('refuses %s %s from another website', async (method, requestPath) => {
+        for (const Origin of OTHER_SITES) {
+          const res = await send(method, requestPath, { Origin });
+          expect(res.status).toBe(403);
+          expect(JSON.parse(res.body)).toEqual({ error: expect.stringContaining('FRONTEND_URL') });
+        }
+      });
+
+      it.each([
+        '/courses',
+        '/courses/big',
+        '/preferences',
+        '/schedule',
+        '/schedule/warnings',
+        '/settings',
+        '/data',
+        '/data/export',
+      ])('does not let another website read GET %s', async (requestPath) => {
+        for (const Origin of OTHER_SITES) {
+          const res = await send('GET', requestPath, { Origin });
+          expect(res.headers).not.toHaveProperty('access-control-allow-origin');
+        }
+      });
+
+      it('refuses another website before its file arrives', async () => {
+        const req = http.request({
+          host: '127.0.0.1',
+          port,
+          method: 'POST',
+          path: '/upload',
+          headers: {
+            Origin: 'http://evil.example',
+            'Content-Type': 'multipart/form-data; boundary=x',
+            'Content-Length': 20 * 1024 * 1024,
+          },
+        });
+        req.on('error', () => {}); // the request is dropped unfinished below
+        req.flushHeaders(); // and nothing of the body is sent
+        const status = await new Promise((resolve) => {
+          req.on('response', (res) => resolve(res.statusCode));
+          setTimeout(() => resolve('still waiting for the file'), 1000).unref();
+        });
+        req.destroy();
+        expect(status).toBe(403);
+      });
+
+      it.each(['http://localhost:5173', 'http://localhost:3000'])('answers StudyOS at %s', async (Origin) => {
+        const preflight = await send('OPTIONS', '/courses/big/outline', {
+          Origin,
+          'Access-Control-Request-Method': 'PUT',
+        });
+        expect(preflight.status).toBe(204);
+
+        const res = await send('POST', '/upload', { Origin });
+        expect(res.status).toBe(400); // reached the route; there is just no file
+        expect(res.headers['access-control-allow-origin']).toBe(Origin);
+      });
+
+      it('answers a page it serves itself', async () => {
+        const res = await send('POST', '/upload', { Origin: `http://127.0.0.1:${port}` });
+        expect(res.status).toBe(400);
+      });
     });
 
     it.each(['localhost', '[::1]'])('answers requests sent to %s', async (name) => {

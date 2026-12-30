@@ -37,6 +37,14 @@ function setPrefs(overrides = {}) {
   savePreferences({ availableDays: ALL_DAYS, dailyHours: 2, courseModes: {}, ...overrides });
 }
 
+async function plannedTask() {
+  addCourse();
+  setPrefs();
+  await generate();
+  const [task] = Object.values(getSchedule()).flat();
+  return task;
+}
+
 function generate(today = TODAY) {
   return request(app).post('/schedule/generate').send({ today });
 }
@@ -240,14 +248,6 @@ describe('GET /schedule/warnings', () => {
 });
 
 describe('PATCH /schedule/complete', () => {
-  async function plannedTask() {
-    addCourse();
-    setPrefs();
-    await generate();
-    const [task] = Object.values(getSchedule()).flat();
-    return task;
-  }
-
   it('returns 400 when date or taskId is missing', async () => {
     const res = await request(app).patch('/schedule/complete').send({ date: TODAY });
     expect(res.status).toBe(400);
@@ -311,5 +311,34 @@ describe('PATCH /schedule/complete', () => {
 
     expect(res.status).toBe(400);
     expect(getFinished()).toEqual([]);
+  });
+});
+
+describe('PATCH /schedule/move', () => {
+  const move = (body) => request(app).patch('/schedule/move').send({ today: TODAY, ...body });
+  const dayOf = (id) => getPlan().find((entry) => entry.conceptId === id)?.date;
+
+  it('puts the task last on the chosen day', async () => {
+    const task = await plannedTask();
+    const res = await move({ taskId: task.id, date: '2026-07-09' });
+    expect(res.status).toBe(200);
+    expect(dayOf(task.id)).toBe('2026-07-09');
+    expect(getSchedule()['2026-07-09'].at(-1).id).toBe(task.id);
+  });
+
+  it('refuses a day that has passed or does not exist, and changes nothing', async () => {
+    const task = await plannedTask();
+    const before = getPlan();
+    for (const date of ['2026-07-05', '2026-02-30', undefined]) {
+      expect((await move({ taskId: task.id, date })).status).toBe(400);
+    }
+    expect(getPlan()).toEqual(before);
+  });
+
+  it('answers 404 for finished or unknown work', async () => {
+    const task = await plannedTask();
+    await request(app).patch('/schedule/complete').send({ date: TODAY, taskId: task.id, today: TODAY });
+    expect((await move({ taskId: task.id, date: '2026-07-09' })).status).toBe(404);
+    expect((await move({ taskId: 'nope', date: '2026-07-09' })).status).toBe(404);
   });
 });

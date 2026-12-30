@@ -1,9 +1,10 @@
 const express = require('express');
-const { getSchedule, completeConcept, reopenConcept } = require('../db/plan');
+const { getSchedule, completeConcept, reopenConcept, moveConcept } = require('../db/plan');
 const { rebuildPlan, getWarnings } = require('../services/planner');
 const { conceptMinutes } = require('../services/scheduler');
 const { resolveToday } = require('../lib/today');
 const { sendError } = require('../lib/errors');
+const { isValidDate } = require('../lib/dates');
 
 const router = express.Router();
 
@@ -67,6 +68,21 @@ router.patch('/complete', (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     sendError(res, err, 'PATCH /schedule/complete error', 'Failed to update task.');
+  }
+});
+
+// PATCH /schedule/move — do an unfinished task on another day, today at the earliest
+router.patch('/move', (req, res) => {
+  try {
+    const { taskId, date } = req.body;
+    const today = resolveToday(req.body.today);
+    if (!taskId || !isValidDate(date) || date < today) {
+      return res.status(400).json({ error: 'Choose a task, and a day that has not passed.' });
+    }
+    if (!moveConcept(taskId, date)) return res.status(404).json({ error: 'Task not found.' });
+    res.json({ ok: true });
+  } catch (err) {
+    sendError(res, err, 'PATCH /schedule/move error', 'Failed to move task.');
   }
 });
 

@@ -93,7 +93,17 @@ error.
 backend allows `http://localhost:5173` (Vite dev) and `http://localhost:3000`
 (Docker/nginx).
 **Fix:** If you serve the frontend from a different origin, set `FRONTEND_URL` in
-the backend environment. See `ALLOWED_ORIGINS` in `backend/src/index.js`.
+the backend environment. See `allowedOrigins` in `backend/src/lib/ownPagesOnly.js`.
+
+### `This request came from a page that is not part of StudyOS. …`
+**Symptom:** StudyOS opens, but saving, uploading or chatting fails with that message
+(a `403`). If the frontend and backend have different addresses, screens show
+`Can't reach StudyOS. …` instead, because the browser hides the message.
+**Cause:** The page's address isn't one StudyOS knows, so the request is treated as
+coming from another website (see `docs/DECISIONS.md`). This also happens behind a
+proxy that replaces the `Host` header.
+**Fix:** Set `FRONTEND_URL` to the address in the browser's address bar, without a path
+or a slash at the end.
 
 ### `Open StudyOS at localhost or 127.0.0.1. …`
 **Symptom:** The backend answers `403` with that message. In the app, screens show
@@ -233,5 +243,58 @@ the file. This also deletes your progress in that course.
 **Cause:** The key is set in `.env` or the environment, not saved by StudyOS.
 **Fix:** Remove it there and restart the backend. In Docker, run
 `docker compose up -d` again so the container gets the new values.
+
+### A reminder didn't arrive
+**Symptom:** No notification at the chosen time.
+**Cause:** StudyOS was closed: reminders only arrive while it is open in a tab, or installed and
+running. Or notifications are blocked for the site or in the system's settings. A reminder is sent
+at most once a day, and the evening one only when work is left.
+**Fix:** Keep StudyOS open and use **Send test notification** in Settings. A reminder missed while
+StudyOS was closed is sent when it is opened later the same day.
+
+### A calendar can't subscribe to the feed
+**Symptom:** Google Calendar, or a calendar on a phone, says that the address can't be reached.
+**Cause:** The address is on `localhost`, which only this computer can reach.
+**Fix:** Use **Download .ics** in Settings and import the file there. It is a copy, so download it
+again after the plan changes. A calendar app on this computer can subscribe while StudyOS runs.
+
+### A topic that was moved is back on another day
+**Symptom:** A topic moved to the next day is somewhere else.
+**Cause:** The plan was built again, by a replan, a course edit, new study hours, or a course that
+was added or deleted. A rebuild places every unfinished topic and doesn't remember moves.
+**Fix:** Move it again. See `docs/DECISIONS.md`.
+
+### `… not saved yet.` above the focus timer
+**Symptom:** A timer was stopped, but its time isn't in Progress.
+**Cause:** The backend couldn't be reached. The time is kept in the browser.
+**Fix:** Start the backend and choose **Try again**. StudyOS also tries again when it is reloaded.
+Time under a minute is never saved.
+
+### `This topic is no longer in your plan. You can still save the time.`
+**Symptom:** **Finish topic** fails in the focus timer.
+**Cause:** The topic was deleted, or has never been planned.
+**Fix:** Choose **Stop and save**. The time counts for the course if the topic is gone.
+
+### Notes say "Not saved"
+**Cause:** The backend couldn't be reached, or the notes are over 50,000 characters. The text is
+also kept in this browser until it is saved.
+**Fix:** Choose **Save again**, or shorten them. If the notes were changed elsewhere meanwhile, both
+texts are kept, one below the other.
+
+### `Your latest notes could not be saved, so nothing was sent. Try again.`
+**Symptom:** A guide or suggested cards fail on the topic page.
+**Cause:** The AI reads the stored notes, and the latest ones aren't stored. Sending the old ones
+could include something the student has just removed.
+**Fix:** Save the notes first (see above).
+
+### A recall card isn't in Recall
+**Symptom:** A new question doesn't come up.
+**Cause:** Cards are only asked once their topic is finished. The topic's own card is first due the
+day after that.
+**Fix:** Finish the topic. Reopening it hides its cards again and keeps their schedule.
+
+### The installed app opens, but shows `Can't reach StudyOS. …`
+**Cause:** The browser keeps the page, but the data comes from the backend, which isn't running.
+**Fix:** Start StudyOS (`docker compose up -d`).
 
 <!-- Add new entries below this line as you build -->

@@ -4,7 +4,7 @@ Load this file when writing or consuming any backend route.
 
 All routes are mounted at the root by `backend/src/index.js` — there is no
 `/api` prefix. There is no authentication; every route is open (this is a
-personal, local, single-user tool). All responses are JSON. All error
+personal, local, single-user tool). All responses are JSON, except the calendar feed. All error
 responses have the shape `{ "error": "message" }`.
 
 Every request must be addressed to `localhost`, `127.0.0.1`, `[::1]` or a name in
@@ -12,6 +12,15 @@ Every request must be addressed to `localhost`, `127.0.0.1`, `[::1]` or a name i
 starts with `Open StudyOS at localhost or 127.0.0.1.`
 (`backend/src/lib/localOnly.js`). This check runs before CORS, so a browser page on
 another origin can't read the message.
+
+Except for `GET` and `HEAD`, a request with an `Origin` header must come from StudyOS's own page: an address in
+`FRONTEND_URL` (by default `http://localhost:5173` and `http://localhost:3000`), or
+the host the request is sent to. Any other origin, including `null`, gets `403` and a
+message that starts with `This request came from a page that is not part of StudyOS.`
+before the body is read (`backend/src/lib/ownPagesOnly.js`). Requests without the
+header, such as from `curl`, are accepted. CORS hides the answers to `GET` and `HEAD` from
+other websites, and these requests only read. The one exception is `GET /cards/queue`, which
+adds missing topic cards; repeating it changes nothing.
 
 ### Today's date
 
@@ -25,9 +34,11 @@ for `GET` and `DELETE`.
 - If it isn't a real calendar date (`2026-02-30`, `07/06/2026`), the route returns
   `400` with `today must be a real date written as YYYY-MM-DD.`
 
-It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`,
+It is accepted by `POST /schedule/generate`, `PATCH /schedule/complete`, `PATCH /schedule/move`,
 `GET /schedule/warnings`, `POST /chat`, `GET /courses`, `PUT /courses/:id/outline`,
-`DELETE /courses/:id` and `POST /data/import`.
+`DELETE /courses/:id`, `POST /data/import`, `GET /cards/queue`, `POST /cards`,
+`POST /cards/:id/review`, `POST /sessions`, `GET /todos`, `POST /todos`, `PUT /todos/:id`,
+`PATCH /todos/:id` and `GET /insights`.
 
 ---
 
@@ -209,7 +220,7 @@ Dates ascend and tasks follow their order in the day. `id` is the concept's
 permanent ID, so it is the same after every rebuild. `minutes` is the time the scheduler plans
 for it. A finished task
 (`completed: true`) stays on the date it was planned for, which keeps the
-calendar, course progress and streak calculation intact after a reschedule.
+calendar and course progress intact after a reschedule.
 
 **Errors:** `404` — `{ "error": "No schedule found. Generate one first." }` when
 nothing is planned or finished.
@@ -285,6 +296,11 @@ planned for. Doing that to an unfinished task succeeds and changes nothing.
 **Errors:** `400` if `date`/`taskId` missing or `today` is invalid. `404` —
 `{ "error": "Task not found." }` — if the concept is neither planned nor finished.
 
+### `PATCH /schedule/move`
+Moves one unfinished task to the end of another day, today at the earliest. The next
+rebuild plans it again. Body: `{ "taskId", "date", "today" }`. Answers `{ "ok": true }`,
+`400` for a day that has passed or doesn't exist, and `404` when the task isn't planned.
+
 ---
 
 ## Courses — `backend/src/routes/courses.js`
@@ -340,13 +356,9 @@ The full saved course, with what the course editor needs to save it again.
     { "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }
   ],
   "finishedIds": ["a41b…-uuid"],
-  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }],
-  "fromImages": false,
-  "unreadableImages": []
+  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }]
 }
 ```
-`fromImages` says that photos were read, and `unreadableImages` names those the model couldn't
-read. Their names are left out of `files`.
 - `confirmedAt` is only present once the course has been reviewed and saved. `mode` is
   `"on-pace"`, `"ahead"` or `null`.
 - `version` is a hash of the name, modules, topics, difficulty and dates. Finishing a
@@ -540,10 +552,8 @@ connection test. Saves nothing.
 See what is stored, export it, import a file and delete everything. The export
 file's layout is in `docs/DATABASE.md`.
 
-These routes have their own JSON parser with a 10 MB limit; the other routes keep
-Express's 100 KB default. `POST` bodies must be `application/json`. Together with
-the CORS setting, that stops other websites from calling these routes through the
-student's browser. Responses carry `Cache-Control: no-store`, so the browser
+These routes have their own JSON parser with a 10 MB limit; the other routes accept up to
+1 MB. `POST` bodies must be `application/json`. Responses carry `Cache-Control: no-store`, so the browser
 doesn't keep a copy of an export.
 
 ### `GET /data`
@@ -566,7 +576,18 @@ What is stored and where.
   which deleting can't remove. The keys themselves are never returned.
 
 ### `GET /data/export`
-**Response `200`:** the export file.
+**Response `200`:** the export file. Its layout is in `docs/DATABASE.md`. Exports also have
+these fields, each left out when there is nothing in it (older exports have none of them):
+
+| On | Field |
+|---|---|
+| a topic | `notes`: text |
+| a topic | `guide`: `{ summary, keyIdeas, example, mistakes, questions: [{ question, answer }] }` |
+| a topic | `cards`: `[{ kind, front, back, createdOn, dueOn, intervalDays, ease, reps, lapses, reviews: [{ reviewedOn, rating }] }]` |
+| a course | `grades`: `{ target, items: [{ name, weight, score, maxScore }] }` |
+| a course | `sessions`: `[{ startedAt, studiedOn, seconds, topic }]`, where `topic` is `[module index, topic index]` or `null` |
+| the file | `todos`: `[{ id, title, dueOn, dueTime, courseId, doneOn, createdAt }]` |
+| the file | `sessions`: study time without a course, `[{ startedAt, studiedOn, seconds }]` |
 
 ### `POST /data/import/preview`
 Checks a file and summarises it. Writes nothing.
@@ -599,13 +620,16 @@ Checks the file again, then imports it in one transaction.
   "today": "2026-12-12"
 }
 ```
-- `mode: "add"` adds the courses in `courseIds`. Existing courses, finished work
-  and study hours are unchanged. The file's hours and planned dates are ignored,
-  and its finished work too unless `includeFinished` is `true`. All unfinished
-  work is replanned from `today`.
-- `mode: "replace"` replaces all courses, hours, plan and finished work with the
-  file's. The plan is restored as exported, not rebuilt. `courseIds` and
-  `includeFinished` are ignored, and AI settings are kept.
+- `mode: "add"` adds the courses in `courseIds`, each with its notes, guides, recall
+  cards, grades and to-dos. Everything already stored is unchanged, except that a to-do
+  that lost its course gets it back. The file's hours and planned dates are ignored. So
+  is its learning history unless `includeFinished` is `true`: finished work, study
+  sessions, and the schedule and reviews of recall cards, which start as new on
+  `today`. All unfinished work is replanned from `today`. To-dos and sessions without a
+  course are not added.
+- `mode: "replace"` replaces everything stored except the AI settings with the
+  file's data. The plan is restored as exported, not rebuilt. `courseIds` and
+  `includeFinished` are ignored.
 
 **Response `200`:** `{ "courseCount": 1, "planned": true }`. `planned` is `false`
 when setup still has to be finished: there are no study days, or, after a replace,
@@ -619,7 +643,7 @@ empty or has a course that isn't in the file or is already stored. Nothing is
 changed after an error.
 
 ### `DELETE /data`
-Deletes every course, the plan, finished work, study hours, `settings.json` (with
+Deletes every course with all that belongs to it, to-dos, study time, study hours, `settings.json` (with
 its saved API keys) and the JSON files older versions left. Safe to repeat.
 
 **Response `200`:** `{ "ok": true }`
@@ -629,10 +653,413 @@ database and the other files have still been cleared.
 
 ---
 
+## Topics — `backend/src/routes/topics.js`
+
+One topic of a course, with the student's notes and the help the AI gives with it. A topic is
+called a concept in other routes, and its ID is the same there. Every route with an `:id`
+answers `404` when there is no such topic.
+
+### `GET /topics`
+Every topic, for search, by course and then in course order.
+
+**Response `200`:** `[{ "id": "uuid", "name": "Sorting", "courseId": "cs-101-abc123", "courseName": "CS 101", "status": "planned" }]`
+
+### `GET /topics/:id`
+**Response `200`:**
+```json
+{
+  "id": "3f1c…-uuid",
+  "name": "Sorting",
+  "difficulty": 3,
+  "minutes": 90,
+  "courseId": "cs-101-abc123",
+  "courseName": "CS 101",
+  "moduleName": "Arrays",
+  "status": "finished",
+  "plannedOn": "2026-07-06",
+  "finishedOn": "2026-07-08",
+  "notes": "Merge sort is stable.",
+  "notesRevision": "2026-07-06T14:02:11.120Z",
+  "guide": null,
+  "secondsStudied": 2700,
+  "neighbors": { "previous": { "id": "a41b…-uuid", "name": "Dynamic arrays" }, "next": null }
+}
+```
+- `status` is `planned`, `finished` or `unplanned`. `plannedOn` is `null` only when unplanned, and
+  a finished topic keeps the day it was planned for.
+- `minutes` is the time the plan allows. `secondsStudied` adds up the topic's focus sessions.
+- `notes` is `""` when there are none. `guide` is what `POST /topics/:id/guide` returned last.
+- `neighbors` are the topics before and after it in the course, also across modules.
+
+### `PUT /topics/:id/notes`
+Replaces the notes. Blank notes are removed.
+
+**Request body:** `{ "notes": "Merge sort is stable.", "revision": "2026-07-06T14:02:11.120Z" }`.
+`notes` has at most 50,000 characters. `revision` is optional: the `notesRevision` the caller
+last saw, `null` when there were no notes.
+
+**Response `200`:** `{ "ok": true, "revision": "2026-07-06T14:05:40.003Z" }`. `400` if `notes`
+isn't text or is too long. `409` if the notes changed since `revision`, with what is stored now:
+`{ "error": "…", "notes": "…", "revision": "…" }`.
+
+### `POST /topics/:id/guide`
+Asks the AI for a study guide and stores it in place of the old one, which stays if this fails.
+Takes no body. Of several requests for one topic, only the last is kept; the others get `409`.
+
+**Response `200`:**
+```json
+{
+  "summary": "string",
+  "keyIdeas": ["string"],
+  "example": "string",
+  "mistakes": ["string"],
+  "questions": [{ "question": "string", "answer": "string" }]
+}
+```
+`mistakes` can be empty; the other lists can't. The strings are plain text.
+
+### `POST /topics/:id/cards/suggest`
+Asks the AI for recall cards that differ from the ones the topic has. Takes no body and stores
+nothing: the ones the student picks go to `POST /cards`, whose limits they already meet.
+
+**Response `200`:** `{ "cards": [{ "front": "string", "back": "string" }] }`
+
+### `POST /topics/:id/check`
+Asks the AI how good an explanation from memory is. Stores nothing.
+
+**Request body:** `{ "answer": "It puts things in order." }`, 1 to 10,000 characters.
+
+**Response `200`:**
+```json
+{ "verdict": "partial", "right": ["string"], "missing": ["string"], "tip": "string" }
+```
+`verdict` is `solid`, `partial` or `off`. Both lists can be empty.
+
+**Errors (guide, cards and check):** [AI provider errors](#ai-provider-errors), and `400` for a
+blank or too long `answer`.
+
+<!-- end: Topics -->
+
+---
+
+## Recall — `backend/src/routes/cards.js`
+
+### `GET /cards/queue?today=2026-12-29&limit=20`
+
+Returns cards due through the student's local `today`, oldest day first. Courses
+take turns within a day. `limit` is a positive whole number and defaults to 20.
+`due` counts all due cards before the limit. `nextDue` is the first date after
+today with a card scheduled, or `null` when there is none.
+
+```json
+{
+  "due": 1,
+  "cards": [{
+    "id": "9c21…", "kind": "topic",
+    "front": "Explain \"Recursion\" from memory.", "back": "Start with the base case.",
+    "conceptId": "a41b…", "conceptName": "Recursion",
+    "courseId": "cs101", "courseName": "CS 101", "dueOn": "2026-12-29",
+    "reps": 0, "lapses": 0,
+    "intervals": { "again": "1 day", "hard": "1 day", "good": "1 day", "easy": "3 days" }
+  }],
+  "nextDue": "2026-12-31"
+}
+```
+
+Reading the queue creates one `topic` card per finished topic that lacks one.
+It is first due the day after completion. Its question uses the current name and
+its answer uses the latest notes, or `""`. Reopening the topic hides both kinds
+of card, including their future dates, until it is finished again.
+
+### `POST /cards/:id/review`
+
+Send `{ "rating": "good", "today": "2026-12-29", "seen": { "reps": 0, "lapses": 0, "dueOn": "2026-12-29" } }`.
+Ratings are `again`, `hard`, `good` and `easy`. A review updates the schedule and
+returns the saved card (below) with fresh `intervals` labels.
+
+The optional `seen` object carries all three values from the queue or last
+review response. The saved card includes the `rating` that was recorded. If any
+`seen` value has changed and the request repeats that committed rating, the
+server returns the current card without recording another review. If the rating
+is different, it returns `409` with `{ "error": "This card was already rated." }`
+and the current card, including the committed `rating`. Retry a lost response
+with the same `seen`. After `again`, the card is due tomorrow and the client puts
+it last in this session, using the returned values for the next rating. Without
+`seen`, every rating counts as another review.
+
+### `GET /cards?conceptId=…`
+
+Returns a list of the topic's own question and answer cards in insertion order.
+Each saved card has this shape.
+
+```json
+{
+  "id": "4eb1…", "conceptId": "a41b…", "kind": "card",
+  "front": "What stops a recursive call?", "back": "The base case.",
+  "createdOn": "2026-12-29", "dueOn": "2026-12-29",
+  "intervalDays": 0, "ease": 2.5, "reps": 0, "lapses": 0
+}
+```
+
+### `POST /cards`
+
+Send `{ "conceptId": "a41b…", "cards": [{ "front": "Question", "back": "Answer" }], "today": "2026-12-29" }`.
+Adds 1 to 50 cards together and returns the saved list with `201`. Each side
+must be a nonblank string of 1 to 2,000 characters. New questions are due
+today and appear in recall once the topic is finished.
+
+### `PATCH /cards/:id` and `DELETE /cards/:id`
+
+Send `{ "front": "Question", "back": "Answer" }` to replace both sides and
+receive the saved card. Editing preserves the schedule and history. Deletion
+removes the card and its reviews and returns `{ "ok": true }`.
+
+All routes return `404` for an unknown topic or card and `400` for invalid
+input, including an attempt to edit or delete an automatic topic card.
+
+<!-- end: Recall -->
+
+---
+
+## Focus sessions — `backend/src/routes/sessions.js`
+
+Time spent studying. A session belongs to a topic, to a course, or to neither. It stays when
+its topic is removed, and goes when its course is deleted.
+
+### `POST /sessions`
+**Request body:**
+```json
+{
+  "conceptId": "uuid",
+  "courseId": null,
+  "startedAt": "2026-07-06T15:30:00.000Z",
+  "seconds": 1500,
+  "today": "2026-07-06"
+}
+```
+- `conceptId` and `courseId` can each be `null`. With a `conceptId`, the course is that
+  topic's, and `courseId` is ignored.
+- `seconds` is a whole number from 1 to 43200 (12 hours).
+- `today` (see [Today's date](#todays-date)) is the day the time counts for. The focus timer
+  sends the day it was started, so studying past midnight counts for one day.
+- A session with the same start, topic and course as a stored one is the same session. It isn't
+  stored again, and the answer is the stored one, so a request can be repeated safely.
+
+**Response `201`:**
+```json
+{
+  "id": "uuid",
+  "courseId": "cs-101-abc123",
+  "conceptId": "uuid",
+  "startedAt": "2026-07-06T15:30:00.000Z",
+  "studiedOn": "2026-07-06",
+  "seconds": 1500
+}
+```
+
+**Errors:** `400` for an unusable value. `404` if the topic or course doesn't exist.
+
+### `GET /sessions?from=2026-07-01&to=2026-07-31`
+The sessions of these days, both included, in the order they started and shaped as above.
+Either day can be left out.
+
+**Errors:** `400` if a day isn't a real date.
+
+### `DELETE /sessions/:id`
+**Response `200`:** `{ "ok": true }`
+
+**Errors:** `404` if there is no such session.
+
+<!-- end: Focus sessions -->
+
+---
+
+## To-dos — `backend/src/routes/todos.js`
+
+Homework and other dated work that sits beside the study plan. A to-do may belong
+to a course; deleting the course keeps the to-do and clears the course.
+
+A time is `HH:MM` in 24-hour form. A time needs a day. Titles are 1 to 300
+characters after trimming. `today` is the student's local date (see "Today's date").
+
+Each to-do is:
+
+```json
+{
+  "id": "3c1e…-uuid",
+  "title": "Lab report",
+  "dueOn": "2026-07-08",
+  "dueTime": "17:00",
+  "courseId": "bio",
+  "courseName": "BIO 110",
+  "doneOn": null,
+  "createdAt": "2026-07-06T12:00:00.000Z"
+}
+```
+
+`dueOn`, `dueTime`, `courseId`, `courseName` and `doneOn` are `null` when they do
+not apply.
+
+### `GET /todos?today=`
+Open to-dos, and those finished today or in the seven days before it. Ordered by
+day (undated last), then time (untimed last), then age.
+
+**Response `200`:** a list of to-dos.
+
+**Errors:** `400` if `today` is not a real date.
+
+### `POST /todos`
+**Request:** `{ "title", "dueOn", "dueTime", "courseId", "today" }`. `dueOn`,
+`dueTime` and `courseId` may be omitted or `null`.
+
+**Response `201`:** the saved to-do.
+
+**Errors:** `400` for a bad title, day or time, or a time without a day; `404` if
+the course does not exist.
+
+### `PUT /todos/:id`
+Puts a deleted to-do back with the same id. Used to undo a delete.
+
+**Request:** `{ "title", "dueOn", "dueTime", "courseId", "doneOn", "createdAt", "today" }`.
+`doneOn` is the original completion day, or `null` if it was still open. The
+same request can be repeated: if that id is already stored, the saved to-do is
+returned unchanged.
+
+**Response `200`:** the saved to-do.
+
+**Errors:** `400` for a bad id, title, day, time, completion day or `createdAt`, or a
+time without a day; `404` if the course does not exist.
+
+### `PATCH /todos/:id`
+Any of `title`, `dueOn`, `dueTime`, `courseId`, or `{ "done": true|false, "today" }`.
+`done: true` sets `doneOn` to `today`; `done: false` clears it. Clearing the day
+also clears the time.
+
+**Response `200`:** the updated to-do.
+
+**Errors:** `400` for bad input; `404` if the to-do or the course does not exist.
+
+### `DELETE /todos/:id`
+**Response `200`:** `{ "ok": true }`.
+
+**Errors:** `404` if the to-do does not exist.
+
+<!-- end: To-dos -->
+
+---
+
+## Grades — `backend/src/routes/grades.js`
+
+### `GET /grades`
+Returns the saved target, grade items and standing for every course.
+
+**Response `200`:**
+```json
+[
+  {
+    "courseId": "cs-101-abc123",
+    "courseName": "CS 101",
+    "target": 90,
+    "items": [
+      { "id": "8a1c…-uuid", "name": "Midterm", "weight": 50, "score": 48, "maxScore": 50 },
+      { "id": "9b2d…-uuid", "name": "Final", "weight": 50, "score": null, "maxScore": 100 }
+    ],
+    "standing": {
+      "current": 96,
+      "gradedWeight": 50,
+      "totalWeight": 100,
+      "lowest": 48,
+      "highest": 98,
+      "needed": 84
+    }
+  }
+]
+```
+- `current` is the weighted percentage over graded items (`score` not `null`), or `null` when
+  nothing with positive weight is graded.
+- `lowest` and `highest` are the final percentages if all remaining weighted items score 0% or
+  100% (scaled over `totalWeight`).
+- `needed` is the average percentage required on the remaining weighted items to reach `target`,
+  clamped at `0` when the target is already guaranteed, or `null` when there is no target or
+  nothing weighted is left.
+
+### `PUT /grades/:courseId`
+Replaces a course's target and grade items in one transaction, keeping existing item IDs.
+
+**Request body:**
+```json
+{
+  "target": 90,
+  "items": [
+    { "id": "8a1c…-uuid", "name": "Midterm", "weight": 50, "score": 48, "maxScore": 50 },
+    { "name": "Final", "weight": 50, "score": null, "maxScore": 100 }
+  ]
+}
+```
+- `target` is `null` or a number from `0` to `100`.
+- Each item needs a non-empty `name`, `weight` from `0` to `100`, `maxScore` above `0`, and
+  `score` either `null` or `>= 0` (extra credit may exceed `maxScore`).
+- Existing `id`s that belong to this course are preserved; new or duplicated ones receive a new UUID.
+
+**Response `200`:** the updated course entry, in the same shape as `GET /grades`.
+
+**Errors:** `400` if `courseId` or any field is invalid; `404` if the course does not exist.
+
+<!-- end: Grades -->
+
+---
+
+## Insights — `backend/src/routes/insights.js`
+
+### `GET /insights?today=`
+Study time, finished topics and recall through the student's local `today`.
+This read works before setup and does not create cards or change the plan.
+
+**Response `200`**
+
+| Field | Shape | What counts |
+|---|---|---|
+| `week` | `{ seconds, previousSeconds, topics, reviews }` | Sunday through today, as in Schedule. `previousSeconds` covers the full preceding Sunday through Saturday. |
+| `days` | `[{ date, seconds, topics, reviews }]` | All 182 days ending today, oldest first, including days with zero activity. Time uses the day studied, topics the day finished and reviews the day rated. |
+| `courses` | `[{ courseId, courseName, seconds, topicsDone, topicsTotal }]` | All courses, most time first. Time without a course still counts in `days` and `week`. |
+| `recall` | `{ reviews, remembered, due7: [{ date, count }] }` | All reviews. `remembered` is the fraction rated hard, good or easy (0 to 1), or `null` without reviews. |
+| `pace` | `{ ratio, topics }` | Total seconds recorded divided by total planned seconds for finished topics with at least five minutes recorded each. `topics` counts qualifying topics. `ratio` is `null` below three. |
+| `weakest` | `[{ conceptId, conceptName, courseId, courseName, lapses }]` | Up to five topics with misses, most first, summing lapses across each topic's cards. |
+| `streak` | `{ current, best }` | Consecutive active study days across the full history. A session, finish or review counts the day once. Empty days off and an empty today do not break the streak. Without saved study days, every weekday and weekend day counts. |
+
+`due7` starts today and includes the next six days, even those with no cards.
+Overdue cards count today. Reopened topics stay out of the forecast. A finished
+topic without its automatic card counts from the day after it was finished,
+just as it will when the student opens Recall.
+
+**Errors** — `400` for an invalid `today` (see [Today's date](#todays-date)).
+
+<!-- end: Insights -->
+
+---
+
+## Calendar feed — `backend/src/routes/calendar.js`
+
+### `GET /calendar/studyos.ics?include=plan,exams,todos`
+Returns an RFC 5545 iCalendar feed (`text/calendar; charset=utf-8`) for subscribing from
+local calendar apps or importing as a `.ics` file.
+
+- `include` — optional comma-separated list of `plan`, `exams`, and `todos`. Defaults to all
+  three; an empty string returns an empty calendar. Unknown names return `400`.
+- `download` — pass `download=1` to receive `Content-Disposition: attachment; filename="studyos.ics"`.
+- Plan days and assessments with real dates are all-day events; an assessment covering several
+  modules appears once. Open dated to-dos are all-day events, or floating local-time events
+  when a `dueTime` is set.
+
+<!-- end: Calendar feed -->
+
+---
+
 ## AI provider errors
 
-`/upload`, `/courses/:id/files/preview`, `/chat` and `/settings/models` return these with
-a message that is safe to show:
+`/upload`, `/courses/:id/files/preview`, `/chat`, `/settings/models`, `/topics/:id/guide`,
+`/topics/:id/cards/suggest` and `/topics/:id/check` return these with a message that is safe
+to show:
 
 | Status | Meaning |
 |---|---|

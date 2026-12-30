@@ -59,11 +59,11 @@ function conceptNames(course) {
 
 describe('getDb', () => {
   test('creates the schema at version 2 and keeps data across reopening', () => {
-    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(2);
+    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(3);
     makeCourse();
     closeDb();
 
-    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(2);
+    expect(getDb().prepare('PRAGMA user_version').get().user_version).toBe(3);
     expect(getCourse('bio-1').name).toBe('Biology');
   });
 

@@ -1,31 +1,34 @@
 import { useState, useEffect, useRef } from 'react';
-import { API_BASE } from '../lib/api';
+import { API_BASE, requestJSON } from '../lib/api';
 import {
-  computeStreak,
   countOverdue,
   dailyLoad,
   dayLabel,
   nextStudyDay,
   perCourseProgress,
   semesterSpan,
+  shiftDate,
   shortDate,
   upcomingAssessments,
   weekdayShort,
 } from '../lib/dashboard';
 import { useCourseStyle } from '../lib/courseColor';
+import { SESSION_SAVED, useFocus } from '../lib/focusTimer';
 import { formatMinutes, pluralize } from '../lib/format';
-import { localToday } from '../lib/today';
-import { useSchedule } from '../lib/useSchedule';
+import { localToday, useToday } from '../lib/today';
+import { PLAN_CHANGED, useSchedule } from '../lib/useSchedule';
 import ComingUp from './ComingUp';
 import EmptyState from './EmptyState';
 import Icon from './Icon';
 import PlanWarning from './PlanWarning';
 import ProgressBar from './ProgressBar';
 import ProgressRing from './ProgressRing';
+import RecallPrompt from './RecallPrompt';
 import ReplanButton from './ReplanButton';
 import RescheduleModal from './RescheduleModal';
 import SemesterPath from './SemesterPath';
 import TaskList from './TaskList';
+import TodayTodos from './TodayTodos';
 import WeekLoad from './WeekLoad';
 
 function greeting(hour) {
@@ -87,13 +90,15 @@ function CourseProgress({ courses }) {
 }
 
 // The Today home. needsSetup: no study days and hours are saved.
-export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) {
+export default function Dashboard({ onAddCourse, needsSetup = false, onSetup, onOpenTopic, onOpenRecall }) {
   const now = new Date();
-  const todayStr = localToday();
-  const { schedule, error, taskError, busyId, reload, setCompleted } = useSchedule();
+  const todayStr = useToday();
+  const { schedule, error, taskError, busyId, reload, setCompleted, move } = useSchedule();
+  const { start: startFocus } = useFocus();
   const [courses, setCourses] = useState([]);
   const [warnings, setWarnings] = useState(null);
   const warningsRequest = useRef(null);
+  const [streak, setStreak] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
 
   // Only the latest warnings request may update the banner: starting one aborts
@@ -115,8 +120,12 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
 
   useEffect(() => {
     fetchWarnings();
-    return () => warningsRequest.current?.abort();
-  }, []);
+    window.addEventListener(PLAN_CHANGED, fetchWarnings);
+    return () => {
+      window.removeEventListener(PLAN_CHANGED, fetchWarnings);
+      warningsRequest.current?.abort();
+    };
+  }, [todayStr]);
 
   // Fetched apart from the plan, so a slow or failed request never blocks it.
   useEffect(() => {
@@ -126,10 +135,29 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
       .then((data) => setCourses(Array.isArray(data) ? data : []))
       .catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [todayStr]);
+
+  // The same streak as in Progress. Loaded again when the plan changes, and left out if it fails.
+  useEffect(() => {
+    if (schedule === null) return undefined;
+    const controller = new AbortController();
+    const load = () => requestJSON(`/insights?today=${localToday()}`, { signal: controller.signal }, 'Failed to load your streak.')
+      .then((data) => setStreak(data.streak?.current ?? 0))
+      .catch(() => {});
+    load();
+    window.addEventListener(SESSION_SAVED, load);
+    return () => {
+      controller.abort();
+      window.removeEventListener(SESSION_SAVED, load);
+    };
+  }, [schedule, todayStr]);
 
   async function handleToggle(taskId, completed) {
     if (await setCompleted(todayStr, taskId, completed)) fetchWarnings();
+  }
+
+  async function handlePostpone(taskId) {
+    if (await move(taskId, shiftDate(localToday(), 1))) fetchWarnings();
   }
 
   function handleRescheduled() {
@@ -143,7 +171,6 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
   const allDone = tasks.length > 0 && done === tasks.length;
   const hasPlan = Object.keys(plan).length > 0;
   const assessments = upcomingAssessments(courses, todayStr);
-  const streak = computeStreak(plan, todayStr) + (allDone ? 1 : 0);
   const span = hasPlan ? semesterSpan(plan, courses, todayStr) : null;
 
   // Not twice: the warning has the same button when planning again solves it.
@@ -184,7 +211,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
             )}
           </div>
           {tasks.length > 0 && (
-            <ProgressRing value={(done / tasks.length) * 100} size={112} stroke={11}>
+            <ProgressRing value={(done / tasks.length) * 100} size={76} stroke={7}>
               {allDone ? <Icon name="check" /> : <span><b>{done}</b>/{tasks.length}</span>}
             </ProgressRing>
           )}
@@ -218,6 +245,7 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
           </EmptyState>
         )
       )}
+      {schedule !== null && !hasPlan && <TodayTodos />}
       {hasPlan && (
         <>
           {setupPrompt}
@@ -232,7 +260,14 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
               </div>
               {taskError && <p className="error" role="alert">{taskError}</p>}
               {tasks.length > 0 ? (
-                <TaskList tasks={tasks} busyId={busyId} onToggle={handleToggle} />
+                <TaskList
+                  tasks={tasks}
+                  busyId={busyId}
+                  onToggle={handleToggle}
+                  onOpen={onOpenTopic}
+                  onFocus={startFocus}
+                  onPostpone={handlePostpone}
+                />
               ) : (
                 <EmptyState
                   inline
@@ -241,8 +276,10 @@ export default function Dashboard({ onAddCourse, needsSetup = false, onSetup }) 
                   body={describeNext(nextStudyDay(plan, todayStr))}
                 />
               )}
+              <TodayTodos />
             </section>
             <div className="dash-side">
+              <RecallPrompt onOpen={onOpenRecall} />
               <ComingUp assessments={assessments} />
               <WeekLoad days={dailyLoad(plan, todayStr)} />
             </div>

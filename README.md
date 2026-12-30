@@ -1,14 +1,16 @@
 # StudyOS
 
-**Turns your syllabus into a day-by-day study plan, so you know what to study today and
-not only what's due.**
+**Turns your syllabus into a day-by-day study plan, and helps you work through it every day.**
 
-![Opening the sample semester, finishing today's topics and looking at the month](docs/images/demo.gif)
+![Opening the sample semester, timing a topic, recalling two others from memory, looking at the progress and adding a to-do](docs/images/demo.gif)
 
 Give it a syllabus as a PDF, as photos or as text. The AI model you choose, hosted or on your
 own computer, finds the topics and exam dates. StudyOS then spreads the topics over the days
-you can study, with the ones for the next exam first. It runs on your computer, without
-an account, and keeps its data there.
+you can study, with the ones for the next exam first.
+
+Then open it each day. It shows what to study, times it, keeps your notes and homework, and
+asks you about finished topics again later. It runs on your computer, without an account, and
+keeps its data there.
 
 ## Quickstart
 
@@ -38,6 +40,25 @@ Your courses and progress stay when you stop, update or rebuild. See [Your data]
 
 ![The Today screen: the semester as a path with every exam on it, today's topics, what is coming up and the hours of the next days](docs/images/today.png)
 
+**Every day**
+
+- **Shows today's work.** Today lists the topics planned for the day, your to-dos and what is due
+  for recall. Finish a topic, or move it to the next day.
+- **Times your studying.** Count up, or work in rounds of 25 or 50 minutes with breaks. The time
+  counts for the topic.
+- **Gives each topic a page.** Take notes that save themselves and write recall cards. With an AI
+  provider, get a study guide and suggested cards too.
+- **Brings topics back.** A finished topic returns the next day for you to explain from memory, and
+  then after longer gaps as you remember it. The AI can check a typed answer.
+- **Keeps your homework.** Type `essay fri 5pm #bio`, and StudyOS reads the day, time and course.
+- **Shows how it is going.** Study time, streaks, how much you remember, and the grade you need on
+  what is left to reach your target.
+- **Reminds you.** Browser reminders and a calendar feed, with [some limits](#reminders-calendar-and-app).
+
+![The Progress screen: this week's study time, the streak, a map of study days, time by course and the recall forecast](docs/images/progress.png)
+
+**The plan**
+
 - **Reads your syllabus.** PDF, pasted text, or up to 8 photos and screenshots, including
   iPhone photos (HEIC), which are converted in your browser.
 - **Lets you fix what the AI got wrong.** Correct names, difficulty and dates, and add,
@@ -54,9 +75,37 @@ Your courses and progress stay when you stop, update or rebuild. See [Your data]
 
 ![The month, with the topics of each day and every quiz and exam in its course's color](docs/images/calendar.png)
 
+AI is only needed to read a syllabus or an added file, for the setup and reschedule chats, and for
+guides, suggested cards and answer checks. Everything else works without it.
+
 It has a light and a dark theme, and adapts to a phone's screen.
 
-![StudyOS at phone size: today's plan, the month in the dark theme, and a syllabus added as photos](docs/images/phone.png)
+![StudyOS at phone size: today's plan, a recall card in the dark theme, and the week's study time with a map of study days](docs/images/phone.png)
+
+### Keyboard shortcuts
+
+| Keys | What they do |
+|---|---|
+| `⌘K` or `Ctrl+K`, or `/` | Search for a screen, topic or action, or add a to-do |
+| `g` then `t`, `s`, `r`, `c` or `p` | Go to Today, Schedule, Recall, Courses or Progress |
+| `Space`, then `1` to `4` | In Recall: show the answer, then rate how well you remembered |
+| `?` | List the shortcuts |
+| `Escape` | Close search, the shortcut list or the focus mode |
+
+Single keys do nothing while you are typing in a field.
+
+### Reminders, calendar and app
+
+Reminders and the calendar are in **Settings**.
+
+- **Reminders** only arrive while StudyOS is open in a tab, or installed and running. Nothing is
+  sent when it is closed. There is one at a time you choose, and one in the evening if work is left.
+- **The calendar feed** has your plan, exams and to-dos. A calendar app on the same computer can
+  subscribe to its address. A calendar on another device, or a web calendar such as Google Calendar,
+  can't reach an address on `localhost`: download the `.ics` file and import it there. That copy
+  doesn't update itself, so download it again after the plan changes.
+- **As an app:** browsers that support it can install StudyOS, so it opens in its own window. It
+  still needs StudyOS running on your computer.
 
 ---
 
@@ -79,8 +128,11 @@ connection works. In `.env`, set `AI_PROVIDER` and `AI_MODEL`.
 
 - **Privacy:** hosted providers receive the text of your files, your photos and your chat messages.
   Adding a file to a course also sends the course's topic names and dates, so new topics can
-  be matched to yours. Ollama and LM Studio keep all of this on your own computer. StudyOS
-  keeps only the names of your files.
+  be matched to yours. A guide, suggested cards or an answer check sends the names of the topic, its
+  module, its course and the topics before and after it, the difficulty, and **your notes on the
+  topic**. Suggesting cards also sends the questions you already have, and a check sends the answer
+  you typed. This happens only when you press the button. Ollama and LM Studio keep all of this on
+  your own computer. StudyOS keeps only the names of your files.
 - **Photos** need a model that reads images. StudyOS checks this before it sends them, or
   passes on the provider's refusal, so a text-only model can't invent a course.
 - **Stopping a read:** StudyOS stops waiting, but the provider may still finish the request
@@ -137,7 +189,7 @@ over the AI ones.
 | `HOST` | Interface the backend listens on. Defaults to `127.0.0.1`, so only this computer can connect; the Docker image sets `0.0.0.0`. Opening it up is not enough on its own: see [Using your own server](#using-your-own-server). |
 | `ALLOWED_HOSTS` | Extra host names or addresses StudyOS may be opened with, separated by commas, without `http://` or a port. Empty by default: only `localhost`, `127.0.0.1` and `[::1]` are answered. `*` doesn't work. |
 | `STUDYOS_IN_DOCKER` | Set by the Docker image so Settings can explain that the data is in a Docker volume. You don't need to set it. |
-| `FRONTEND_URL` | Overrides the CORS-allowed origin (defaults to `http://localhost:5173` and `http://localhost:3000`). |
+| `FRONTEND_URL` | The address the frontend is opened at, without a slash at the end (defaults to `http://localhost:5173` and `http://localhost:3000`). Pages at other addresses can't change anything. |
 | `VITE_API_BASE` | Frontend build-time override for the backend URL (defaults to `http://localhost:3001`). |
 
 ### Using your own server
@@ -168,7 +220,9 @@ Steps 1 to 3 were tested with a second host name on one computer. Opening StudyO
 from another computer, by tunnel or by name, has not been tested.
 
 **Updating from an older version?** If you already open StudyOS from another
-computer by its name or address, set `ALLOWED_HOSTS` or it will stop loading.
+computer by its name or address, set `ALLOWED_HOSTS` or it will stop loading. If you
+open it through a proxy and saving is refused, set `FRONTEND_URL` to the address you
+open.
 
 ---
 
@@ -176,31 +230,36 @@ computer by its name or address, set `ALLOWED_HOSTS` or it will stop loading.
 
 **Settings → Your data** shows what is stored and where, and lets you:
 
-- **Export** everything to `studyos-YYYY-MM-DD.json`: courses, study days and
-  hours, the plan, finished work and the names of your files. The files themselves, API keys
-  and AI settings are not included.
-  The file does show your progress and hours, so check before sharing it.
+- **Export** everything to `studyos-YYYY-MM-DD.json`: courses, study days and hours, the plan,
+  finished work, notes, guides, recall cards with their reviews, study time, to-dos, grades and the
+  names of your files. The files themselves, API keys and AI settings are not included.
+  The file does show your notes, grades and progress, so check before sharing it.
 - **Import** a file in one of two ways:
-  - **Add courses** — pick courses to add to yours. Your hours and finished work
-    stay the same, and unfinished work is replanned from today. Finished work in
-    the file is left out unless you ask for it.
+  - **Add courses** — pick courses to add to yours, with their notes, guides, recall cards,
+    grades and to-dos. Your hours and finished work stay the same, and unfinished work is
+    replanned from today. Finished work, study time and recall history in the file are left out
+    unless you ask for them.
   - **Replace everything** — restore a backup exactly as it was exported. Your
     AI settings are kept.
-- **Delete everything** — courses, plan, progress, hours and saved AI settings,
-  including API keys. There is no undo, so export first. Keys set in `.env` and
+- **Delete everything** — courses, plan, progress, hours, notes, recall cards, study time,
+  to-dos, grades and saved AI settings, including API keys. There is no undo, so export first. Keys set in `.env` and
   files you already exported are not deleted.
 
 ### Where it is
 
-Everything is in two files, and never leaves your computer except for what your AI
+Your data is in two files, and never leaves your computer except for what your AI
 provider has to read:
 
 | File | Holds |
 |---|---|
-| `studyos.db` | Courses, study hours, the plan and finished work ([SQLite](docs/DATABASE.md)) |
+| `studyos.db` | Courses, study hours, the plan, finished work, notes, guides, recall cards, study time, to-dos and grades ([SQLite](docs/DATABASE.md)) |
 | `settings.json` | AI provider, model and API keys, as plain text |
 
 PDFs and photos are read once and not kept; only their names are.
+
+Your browser keeps the theme, the reminder times, a running focus timer, and study time or notes
+that couldn't be saved yet. Export leaves these out. **Delete everything** removes them from the
+browser you use it in, except the reminder times: turn reminders off in Settings.
 
 With Docker, both files are in a Docker volume, `studyos_backend_data` (named after the
 folder you cloned into). It stays when you stop,
@@ -230,22 +289,29 @@ the old files untouched. See [`docs/DATABASE.md`](docs/DATABASE.md).
 studyos/
 ├── backend/src/
 │   ├── index.js         # Express app
-│   ├── routes/          # upload, chat, preferences, schedule, courses, settings, data
+│   ├── routes/          # one file per part of the API, such as schedule, topics or cards
 │   ├── services/
-│   │   ├── ai.js            # prompts and checks for every AI feature
+│   │   ├── ai.js            # every AI feature: asks, checks the answer, asks once more
+│   │   ├── studyHelp.js     # pure: prompts and checks for guides, cards and answers
 │   │   ├── providers/       # one adapter per kind of AI provider
 │   │   ├── scheduler.js     # pure: places work and finds what won't fit
 │   │   ├── planner.js       # loads data, runs the scheduler, saves the plan
 │   │   ├── suggestions.js   # pure: what an added file would change
+│   │   ├── recall.js        # pure: when a recall card comes back
+│   │   ├── insights.js      # pure: study time, streaks and recall in numbers
+│   │   ├── gradeMath.js     # pure: the grade so far and what is needed
+│   │   ├── icsFile.js       # the calendar file
 │   │   └── …                # the course editor, export and import
 │   ├── db/              # SQLite storage, schema versions, one-time import of older data
 │   ├── lib/             # paths, dates, uploads, images, errors, AI settings
 │   └── __tests__/
-├── frontend/src/
-│   ├── App.jsx          # which screen is shown
-│   ├── components/      # one file per screen or part of one
-│   ├── lib/             # API calls and pure helpers, each with its tests
-│   └── index.css        # the whole design, from tokens to screens
+├── frontend/
+│   ├── public/          # icons, the app manifest and the service worker
+│   └── src/
+│       ├── App.jsx      # which screen is shown
+│       ├── components/  # one file per screen or part of one
+│       ├── lib/         # API calls, hooks such as the focus timer, and pure helpers
+│       └── index.css    # the whole design, from tokens to screens
 ├── docs/                # the documents below, and the pictures in this file
 └── docker-compose.yml
 ```

@@ -12,8 +12,7 @@ const { RequestError, sendError } = require('../lib/errors');
 const router = express.Router();
 
 // Exports are larger than the app-wide JSON limit, so this router has its own
-// parser and is mounted before the app-wide one. It only reads
-// application/json, which a browser won't send from another site without asking.
+// parser and is mounted before the app-wide one.
 router.use(express.json({ limit: '10mb' }));
 
 // Without this the browser could keep a copy of an export after a delete.

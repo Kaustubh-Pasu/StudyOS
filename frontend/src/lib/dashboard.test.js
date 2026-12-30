@@ -4,7 +4,6 @@ import {
   isRealDate,
   daysUntil,
   upcomingAssessments,
-  computeStreak,
   perCourseProgress,
   dayLabel,
   shortDate,
@@ -64,42 +63,6 @@ describe('upcomingAssessments', () => {
       { course: 'Sooner', courseId: 'Sooner', type: 'exam', date: '2026-07-10', description: '', days: 4 },
       { course: 'Later', courseId: 'Later', type: 'exam', date: '2026-07-20', description: '', days: 14 },
     ]);
-  });
-});
-
-describe('computeStreak', () => {
-  const done = (id) => ({ id, courseId: 'c', conceptName: id, completed: true });
-  const undone = (id) => ({ id, courseId: 'c', conceptName: id, completed: false });
-
-  it('counts consecutive fully-completed days before today (today itself ignored)', () => {
-    const schedule = {
-      '2026-07-03': [done('a')],
-      '2026-07-04': [done('b')],
-      '2026-07-05': [done('c')],
-      '2026-07-06': [undone('d')],
-    };
-    expect(computeStreak(schedule, '2026-07-06')).toBe(3);
-  });
-
-  it('stops at the first prior day with an incomplete task', () => {
-    const schedule = {
-      '2026-07-04': [done('a')],
-      '2026-07-05': [done('b'), undone('c')],
-    };
-    expect(computeStreak(schedule, '2026-07-06')).toBe(0);
-  });
-
-  it('skips no-task days (gaps) without breaking the streak', () => {
-    const schedule = {
-      '2026-07-01': [done('a')],
-      '2026-07-04': [done('b')],
-    };
-    // back from 07-04: done(+1); 07-03/07-02 have no tasks (skip); 07-01 done(+1) => 2
-    expect(computeStreak(schedule, '2026-07-05')).toBe(2);
-  });
-
-  it('returns 0 for an empty schedule', () => {
-    expect(computeStreak({}, '2026-07-06')).toBe(0);
   });
 });
 

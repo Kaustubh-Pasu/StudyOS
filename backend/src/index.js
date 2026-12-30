@@ -8,28 +8,41 @@ const scheduleRouter = require('./routes/schedule');
 const coursesRouter = require('./routes/courses');
 const settingsRouter = require('./routes/settings');
 const dataRouter = require('./routes/data');
+const topicsRouter = require('./routes/topics');
+const cardsRouter = require('./routes/cards');
+const sessionsRouter = require('./routes/sessions');
+const todosRouter = require('./routes/todos');
+const gradesRouter = require('./routes/grades');
+const insightsRouter = require('./routes/insights');
+const calendarRouter = require('./routes/calendar');
 const { localOnly } = require('./lib/localOnly');
+const { allowedOrigins, ownPagesOnly } = require('./lib/ownPagesOnly');
 const { getDb } = require('./db');
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-const ALLOWED_ORIGINS = process.env.FRONTEND_URL
-  ? [process.env.FRONTEND_URL]
-  : ['http://localhost:5173', 'http://localhost:3000'];
 app.use(localOnly);
-app.use(cors({ origin: ALLOWED_ORIGINS }));
+app.use(ownPagesOnly);
+app.use(cors({ origin: allowedOrigins() }));
 app.use((req, _res, next) => { console.log(`${req.method} ${req.path}`); next(); });
 // Before express.json(): these accept larger bodies.
 app.use('/data', dataRouter);
 app.use('/courses', coursesRouter);
-app.use(express.json());
+app.use(express.json({ limit: '1mb' })); // room for a topic's longest notes, or 50 long cards
 app.get('/health', (_req, res) => res.json({ ok: true }));
 app.use('/upload', uploadRouter);
 app.use('/chat', chatRouter);
 app.use('/preferences', preferencesRouter);
 app.use('/schedule', scheduleRouter);
 app.use('/settings', settingsRouter);
+app.use('/topics', topicsRouter);
+app.use('/cards', cardsRouter);
+app.use('/sessions', sessionsRouter);
+app.use('/todos', todosRouter);
+app.use('/grades', gradesRouter);
+app.use('/insights', insightsRouter);
+app.use('/calendar', calendarRouter);
 
 // There is no login, so only this computer can connect by default. The Docker
 // image sets HOST=0.0.0.0 because the port has to be reachable from outside the

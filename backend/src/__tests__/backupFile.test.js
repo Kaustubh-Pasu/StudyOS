@@ -37,6 +37,49 @@ function sampleData() {
   };
 }
 
+// The same data, with everything a student can add to it.
+function fullData() {
+  const data = sampleData();
+  const [course] = data.courses;
+  Object.assign(course.modules[0].concepts[0], {
+    notes: 'Stop at 0.',
+    guide: {
+      summary: 'When to stop.',
+      keyIdeas: ['Smallest input'],
+      example: 'n === 0',
+      mistakes: [],
+      questions: [{ question: 'Why?', answer: 'To stop.' }],
+    },
+    cards: [
+      {
+        kind: 'topic',
+        front: 'Explain "Base cases" from memory.',
+        back: '',
+        createdOn: '2026-12-11',
+        dueOn: '2026-12-15',
+        intervalDays: 3,
+        ease: 2.3,
+        reps: 2,
+        lapses: 1,
+        reviews: [{ reviewedOn: '2026-12-12', rating: 'again' }],
+      },
+    ],
+  });
+  course.grades = { target: 90, items: [{ name: 'Quiz', weight: 10, score: 11, maxScore: 10 }] };
+  course.sessions = [
+    { startedAt: '2026-12-11T15:00:00.000Z', studiedOn: '2026-12-11', seconds: 1500, topic: [0, 0] },
+    { startedAt: '2026-12-12T15:00:00.000Z', studiedOn: '2026-12-12', seconds: 600, topic: null },
+  ];
+  data.todos = [
+    {
+      id: 'todo-1', title: 'Lab report', dueOn: '2026-12-15', dueTime: '17:00', courseId: 'cs-101-abc',
+      doneOn: null, createdAt: '2026-12-10T00:00:00.000Z',
+    },
+  ];
+  data.sessions = [{ startedAt: '2026-12-13T15:00:00.000Z', studiedOn: '2026-12-13', seconds: 60 }];
+  return data;
+}
+
 function sampleFile() {
   return JSON.parse(JSON.stringify(buildBackup(sampleData(), EXPORTED_AT)));
 }
@@ -50,9 +93,10 @@ function errorFrom(file) {
   return null;
 }
 
+const fullFile = () => JSON.parse(JSON.stringify(buildBackup(fullData(), EXPORTED_AT)));
+
 // The error after changing one thing in a good file.
-function errorAfter(change) {
-  const file = sampleFile();
+function errorAfter(change, file = sampleFile()) {
   change(file);
   const err = errorFrom(file);
   expect(err).toBeInstanceOf(RequestError);
@@ -93,6 +137,104 @@ describe('buildBackup and parseBackup', () => {
     file.courses[0].color = 'red';
     firstConcepts(file)[2].note = 'hi';
     expect(parseBackup(file)).toEqual({ exportedAt: EXPORTED_AT, ...sampleData() });
+  });
+});
+
+describe('what a student adds to their courses', () => {
+  it('is read back exactly as it was written', () => {
+    expect(fullFile().formatVersion).toBe(1);
+    expect(parseBackup(fullFile())).toStrictEqual({ exportedAt: EXPORTED_AT, ...fullData() });
+  });
+
+  it('is left out of the file when there is nothing', () => {
+    const data = sampleData();
+    Object.assign(data.courses[0].modules[0].concepts[0], { notes: undefined, guide: undefined, cards: [] });
+    Object.assign(data.courses[0], { grades: { target: null, items: [] }, sessions: [] });
+    expect(buildBackup({ ...data, todos: [], sessions: [] }, EXPORTED_AT)).toStrictEqual(
+      buildBackup(sampleData(), EXPORTED_AT)
+    );
+  });
+
+  it('keeps a target without any grades', () => {
+    const file = fullFile();
+    file.courses[0].grades = { target: 85 };
+    expect(parseBackup(file).courses[0].grades).toEqual({ target: 85, items: [] });
+  });
+
+  it('accepts a target of 0 or 100 and a grade name of 200 characters', () => {
+    const file = fullFile();
+    file.courses[0].grades = {
+      target: 0,
+      items: [{ name: 'x'.repeat(200), weight: 100, score: null, maxScore: 100 }],
+    };
+    expect(parseBackup(file).courses[0].grades.target).toBe(0);
+    file.courses[0].grades.target = 100;
+    expect(parseBackup(file).courses[0].grades).toEqual(file.courses[0].grades);
+  });
+
+  it('counts an emoji as one character', () => {
+    const file = fullFile();
+    file.todos[0].title = '\u{1F4DA}'.repeat(300);
+    expect(parseBackup(file).todos[0].title).toBe(file.todos[0].title);
+  });
+
+  const topic = (file) => firstConcepts(file)[0];
+  const card = (file) => topic(file).cards[0];
+
+  it.each([
+    ['numeric notes', (f) => { topic(f).notes = 7; }],
+    ['notes that are too long', (f) => { topic(f).notes = 'x'.repeat(50001); }],
+    ['a guide that is text', (f) => { topic(f).guide = 'read this'; }],
+    ['a guide without key ideas', (f) => { delete topic(f).guide.keyIdeas; }],
+    ['a guide question without its answer', (f) => { delete topic(f).guide.questions[0].answer; }],
+    ['cards that are not a list', (f) => { topic(f).cards = {}; }],
+    ['a card that is null', (f) => { topic(f).cards = [null]; }],
+    ['an unknown kind of card', (f) => { card(f).kind = 'photo'; }],
+    ['a question without an answer', (f) => { card(f).kind = 'card'; }],
+    ['a card that is too long', (f) => { Object.assign(card(f), { kind: 'card', back: 'x'.repeat(2001) }); }],
+    ['two cards for the whole topic', (f) => { topic(f).cards.push(card(f)); }],
+    ['an impossible due date', (f) => { card(f).dueOn = '2026-02-30'; }],
+    ['an interval of half a day', (f) => { card(f).intervalDays = 0.5; }],
+    ['an interval over a year', (f) => { card(f).intervalDays = 366; }],
+    ['an ease below the lowest', (f) => { card(f).ease = 1; }],
+    ['negative lapses', (f) => { card(f).lapses = -1; }],
+    ['an unknown rating', (f) => { card(f).reviews[0].rating = 'perfect'; }],
+    ['a review without a date', (f) => { delete card(f).reviews[0].reviewedOn; }],
+    ['grades that are a list', (f) => { f.courses[0].grades = []; }],
+    ['a text target', (f) => { f.courses[0].grades.target = '90'; }],
+    ['a target over 100', (f) => { f.courses[0].grades.target = 101; }],
+    ['a grade without a name', (f) => { delete f.courses[0].grades.items[0].name; }],
+    ['a grade name over 200 characters', (f) => { f.courses[0].grades.items[0].name = 'x'.repeat(201); }],
+    ['a weight over 100', (f) => { f.courses[0].grades.items[0].weight = 101; }],
+    ['a negative score', (f) => { f.courses[0].grades.items[0].score = -1; }],
+    ['a highest score of 0', (f) => { f.courses[0].grades.items[0].maxScore = 0; }],
+    ['sessions that are not a list', (f) => { f.courses[0].sessions = 'none'; }],
+    ['a session of 0 seconds', (f) => { f.courses[0].sessions[0].seconds = 0; }],
+    ['a session over 12 hours', (f) => { f.courses[0].sessions[0].seconds = 43201; }],
+    ['a session without its start', (f) => { delete f.courses[0].sessions[0].startedAt; }],
+    ['a session for a topic that is not there', (f) => { f.courses[0].sessions[0].topic = [0, 3]; }],
+    ['a session for a module that is not there', (f) => { f.courses[0].sessions[0].topic = [1, 0]; }],
+    ['a session for half a place', (f) => { f.courses[0].sessions[0].topic = [0]; }],
+  ])('refuses %s and names the course', (_label, change) => {
+    expect(errorAfter(change, fullFile())).toContain('CS 101');
+  });
+
+  it.each([
+    ['a course that is not in the file', (f) => { f.todos[0].courseId = 'art'; }],
+    ['an unsafe id', (f) => { f.todos[0].id = '../x'; }],
+    ['a repeated id', (f) => { f.todos.push(f.todos[0]); }],
+    ['an impossible day', (f) => { f.todos[0].dueOn = '2026-02-30'; }],
+    ['an impossible time', (f) => { f.todos[0].dueTime = '24:00'; }],
+    ['a time without a day', (f) => { f.todos[0].dueOn = null; }],
+    ['no date it was added', (f) => { delete f.todos[0].createdAt; }],
+  ])('refuses a to-do with %s and names it', (_label, change) => {
+    expect(errorAfter(change, fullFile())).toContain('"Lab report"');
+  });
+
+  it('refuses to-dos and study time it cannot read', () => {
+    expect(errorAfter((f) => { f.todos = {}; })).toContain("to-dos are not a list");
+    expect(errorAfter((f) => { f.todos = [{ title: '' }]; })).toContain('To-do 1');
+    expect(errorAfter((f) => { f.sessions = [{}]; })).toContain('study time');
   });
 });
 

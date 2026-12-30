@@ -29,6 +29,31 @@ list. AI provider settings stay in `settings.json` (written atomically with a
 `.tmp` file and a rename). Paths go through `backend/src/lib/paths.js`; don't
 build `data/` paths by hand. See `docs/DATABASE.md`.
 
+**Every finished topic comes back for recall, on an SM-2 style schedule.**
+`services/recall.js` is pure and small. The first Good brings a card back after 1 day, the second
+after 3, and later ones after the interval times the card's ease. Again starts over and counts a
+lapse. No interval is longer than a year. Each finished topic gets one card, "Explain … from
+memory", without the student making it; its answer is their own notes. Recall is shown beside the
+plan and takes no plan time.
+
+**There is one streak, and the backend computes it.**
+`services/insights.js` counts a day with study time, a finished topic or a review. Study days that
+were missed break the streak; days off in the student's week don't, and neither does a today that
+isn't over. Today and Progress both read it from `GET /insights`.
+
+**Moving a topic lasts until the next rebuild.**
+`PATCH /schedule/move` changes one row of the plan. Replanning, a course edit that affects the plan,
+a preference change, or adding or deleting a course builds the whole plan again, and moved topics
+are placed like the others.
+
+**Reminders come from the open page, not from a push service.**
+`lib/reminders.js` checks the time in the browser and uses the Notification API. They arrive only
+while StudyOS is open in a tab or running as an installed app, and the screens and the README say so.
+
+**To-dos and recall don't take plan time.**
+They are shown beside the plan. The daily hours are only for topics, so the scheduler stays
+predictable. Grades don't change the plan either.
+
 **No auth.**
 StudyOS runs on your own machine for your own use. There are no accounts,
 sessions, or tokens. Don't add Supabase/Auth.js/JWT.
@@ -144,6 +169,17 @@ Docker already runs StudyOS locally on every system, so it was removed instead o
   `ALLOWED_HOSTS`. There is no wildcard, because it would bring the problem back.
   The trade-off is that anyone already opening it from another computer must set
   this after updating.
+- **Requests from other websites are refused, not only hidden from them** — CORS stops a
+  site from reading an answer, but a form on any page can still send a file, and that
+  created courses and spent AI credit. `lib/ownPagesOnly.js` checks the `Origin` header
+  of everything except `GET` and `HEAD`, so a new route is covered without anyone
+  remembering it. `null` is refused, because any site can hide its origin that way. A
+  missing header is accepted, because `curl` sends none. `GET` is left out because any
+  site can send one without `Origin` anyway and can't see the answer, and because
+  browsers send `Origin` for the app's own scripts, which must load behind a proxy that
+  replaces `Host`. So a `GET` route must never call the AI or change anything the student would
+  notice. `GET /cards/queue` is the one that writes: it adds the topic cards that are missing.
+  Another site could trigger that, but the cards are the same ones Recall would make.
 - **SQLite over JSON files** — the JSON files kept finished work only inside the
   schedule, so rebuilding the schedule could erase it, and one failed write could
   leave courses, preferences and schedule out of step. In SQLite the plan and
@@ -191,5 +227,36 @@ Docker already runs StudyOS locally on every system, so it was removed instead o
   engine gives consistent, explainable plans, costs nothing to re-run on every
   edit, and can be covered by fast unit tests. LLM-authored schedules would be
   non-reproducible and slow.
+- **Streaks and recall cards, although `docs/MARKET.md` advises against both** — it says to leave
+  flashcards to Anki and Quizlet, not to add streaks, because they "don't track understanding",
+  and to follow comprehension instead. The advice about competing still holds: StudyOS isn't a
+  flashcard app, has no shared decks and imports none. Recall is here because the plan already knows
+  what was finished and when, so it needs no upkeep, and because it is a sign of comprehension: how
+  much was remembered and which topics were missed. The streak is the weaker case. It shows that
+  something was done, not that it was understood. It is kept small: no points, levels, leaderboards
+  or warnings about losing it, and days off don't break it. If it starts to matter more than the
+  work, it should go.
+- **SM-2 style recall over a newer model** — it is a few lines that can be read, tested and
+  explained, and each button can say when the card returns. The trade-off is that it isn't fitted to
+  how a student forgets. Every rating is stored in `reviews`, so another method could start from them.
+- **The streak in the backend, not in each screen** — Today used to compute its own from the plan
+  and could show another number than Progress. The backend has the whole history and the study days.
+- **A move isn't remembered** — keeping it through a rebuild would mean pinned topics, which the
+  scheduler would have to fit around and explain when an exam is close. The trade-off is that a move
+  can be undone by a later edit without a message.
+- **In-page reminders over Web Push** — push messages go through a service of the browser's maker,
+  and need a server that is running at that moment. StudyOS runs on the student's own computer and
+  contacts nothing but the chosen AI provider. The trade-off is that a closed StudyOS stays silent; the calendar feed
+  covers part of that.
+- **A calendar file over connecting to a calendar service** — it needs no account, key or approval,
+  and works with any calendar app. The trade-off is that web calendars and other devices can't
+  reach a feed on `localhost` and need the downloaded file.
+- **No new dependencies for the daily features** — the timer, recall schedule, quick-add line,
+  charts, calendar file, chime and service worker are written here with what the browser and Node
+  have. Each is small and tested, and there is less to update. The trade-off is that we maintain
+  them, and that the quick-add line only knows the English forms in `lib/quickAdd.js`.
+- **Study time in timestamps, not counted ticks** — browsers slow down or stop hidden tabs. The
+  backend treats a session with the same start, topic and course as the same one, so a repeated
+  request or a second tab doesn't count it twice.
 - **No TypeScript** — keeps the portfolio approachable and the toolchain minimal;
   the codebase is small enough that plain JSX stays readable.

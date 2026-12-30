@@ -5,8 +5,12 @@ import Logo from './Logo';
 const NAV = [
   { key: 'dashboard', label: 'Today', icon: 'today' },
   { key: 'schedule', label: 'Schedule', icon: 'calendar' },
+  { key: 'recall', label: 'Recall', icon: 'recall' },
   { key: 'courses', label: 'Courses', icon: 'courses' },
+  { key: 'progress', label: 'Progress', icon: 'progress' },
 ];
+
+const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
 const THEMES = {
   system: { label: 'System', icon: 'auto' },
@@ -33,7 +37,7 @@ function NavItem({ icon, label, active = false, onClick, className = '', title =
 // The main navigation. On a phone, index.css turns it into a bar at the bottom of the
 // screen, without the course list, the setup link and the theme, which are all in Settings
 // or Courses too.
-export default function Sidebar({ view, courses, setupDone, onNavigate, onAddCourse, onSetup, theme, onCycleTheme }) {
+export default function Sidebar({ view, courses, setupDone, onSearch, onNavigate, onAddCourse, onSetup, theme, onCycleTheme }) {
   const courseStyle = useCourseStyle();
   // setupDone is null until it is known, so the link doesn't change as the app opens.
   const needsSetup = setupDone === false && courses.length > 0;
@@ -46,6 +50,12 @@ export default function Sidebar({ view, courses, setupDone, onNavigate, onAddCou
         <Logo />
         <span className="sidebar__wordmark">StudyOS</span>
       </div>
+
+      <button type="button" className="sidebar__search" aria-label="Search" title="Search (⌘K or Ctrl+K)" onClick={onSearch}>
+        <Icon name="search" />
+        <span className="nav-item__label">Search or add</span>
+        <kbd>{SHORTCUT}</kbd>
+      </button>
 
       <nav className="sidebar__nav" aria-label="Primary">
         {NAV.map(({ key, label, icon }) => (

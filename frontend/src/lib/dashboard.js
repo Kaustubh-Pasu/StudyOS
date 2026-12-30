@@ -97,27 +97,6 @@ export function countOverdue(schedule, todayStr) {
     .filter((task) => !task.completed).length;
 }
 
-// Consecutive fully-completed study days ending before today. Days with no
-// tasks are skipped (a weekend gap doesn't break the streak); the walk stops at
-// the first day whose tasks aren't all complete, bounded by the earliest day.
-export function computeStreak(schedule, todayStr) {
-  const dates = Object.keys(schedule);
-  if (!dates.length) return 0;
-  const earliest = dates.slice().sort()[0];
-  let streak = 0;
-  const d = new Date(`${todayStr}T12:00:00`);
-  d.setDate(d.getDate() - 1);
-  while (toDateStr(d) >= earliest) {
-    const tasks = schedule[toDateStr(d)];
-    if (tasks && tasks.length) {
-      if (tasks.every((t) => t.completed)) streak += 1;
-      else break;
-    }
-    d.setDate(d.getDate() - 1);
-  }
-  return streak;
-}
-
 // Per-course completion: distinct completed concepts for a course (across the whole
 // schedule) over its total conceptCount. Counted by id, because two concepts can have
 // the same name. Division guarded so a zero-concept course yields 0%, never NaN.
@@ -146,6 +125,11 @@ const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 // "Mon"
 export function weekdayShort(dateStr) {
   return WEEKDAYS_SHORT[new Date(`${dateStr}T12:00:00`).getDay()];
+}
+
+// "Friday"
+export function weekdayLong(dateStr) {
+  return new Date(`${dateStr}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
 }
 
 // Short "Jul 8" label.

@@ -1,5 +1,7 @@
 import AiProviderSettings from './AiProviderSettings';
+import CalendarSettings from './CalendarSettings';
 import DataSettings from './DataSettings';
+import ReminderSettings from './ReminderSettings';
 
 const THEME_OPTIONS = [
   { key: 'system', label: 'System' },
@@ -21,7 +23,7 @@ export default function Settings({
   return (
     <div className="screen screen--narrow">
       <h1>Settings</h1>
-      <p className="subtitle">Your theme, AI provider and data.</p>
+      <p className="subtitle">Your study time, reminders, calendar, AI provider and data.</p>
 
       <div className="card settings-card">
         <div className="settings-row">
@@ -57,6 +59,8 @@ export default function Settings({
         </div>
       )}
 
+      <ReminderSettings />
+      <CalendarSettings />
       <AiProviderSettings onSaved={onSaved} />
       <DataSettings onChanged={onDataChanged} onDeleted={onDataDeleted} onSetup={onSetup} />
       <p className="settings-foot">
