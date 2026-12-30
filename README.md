@@ -202,7 +202,6 @@ studyos/
 ## Documentation
 
 - [`brd.md`](brd.md) — product requirements
-- [`dev-flow.md`](dev-flow.md) — feature-by-feature build order
 - [`docs/API.md`](docs/API.md) — backend routes
 - [`docs/DATABASE.md`](docs/DATABASE.md) — the local JSON data model
 - [`docs/AI_PROMPTS.md`](docs/AI_PROMPTS.md) — the Gemini prompts

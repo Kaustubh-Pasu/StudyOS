@@ -40,7 +40,6 @@ studyos/
 ├── CLAUDE.md
 ├── README.md
 ├── brd.md
-├── dev-flow.md
 ├── docker-compose.yml
 ├── docs/
 │   ├── API.md
@@ -48,8 +47,7 @@ studyos/
 │   ├── AI_PROMPTS.md
 │   ├── FRONTEND.md
 │   ├── DECISIONS.md
-│   ├── ERRORS.md
-│   └── PLAN.md            # historical — superseded, see banner at top
+│   └── ERRORS.md
 ├── frontend/
 │   ├── Dockerfile
 │   └── src/
@@ -125,6 +123,4 @@ cd frontend && npm test   # Vitest
 | `docs/DECISIONS.md` | Unsure about an architectural choice, or asked to change the stack |
 | `docs/ERRORS.md` | Debugging a failure or unexpected behavior |
 
-`docs/PLAN.md` is historical (a pre-implementation plan for a stack that was
-never built) — see the banner at the top of that file. `brd.md` is the
-current product spec.
+`brd.md` is the current product spec.

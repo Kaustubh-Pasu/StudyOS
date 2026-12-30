@@ -1,8 +1,7 @@
 # FRONTEND.md — StudyOS
 
 Load this file when writing React components, pages, or anything inside
-`frontend/`. The full design system + layout rationale lives in
-`docs/superpowers/specs/2026-07-06-frontend-redesign-design.md`.
+`frontend/`.
 
 ---
 
