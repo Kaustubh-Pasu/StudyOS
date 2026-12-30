@@ -1,10 +1,21 @@
 const express = require('express');
-const { getSchedule, completeConcept } = require('../db/plan');
+const { getSchedule, completeConcept, reopenConcept } = require('../db/plan');
 const { rebuildPlan, getWarnings } = require('../services/planner');
+const { conceptMinutes } = require('../services/scheduler');
 const { resolveToday } = require('../lib/today');
 const { sendError } = require('../lib/errors');
 
 const router = express.Router();
+
+// Adds how long the plan allows for each task.
+function withMinutes(schedule) {
+  return Object.fromEntries(
+    Object.entries(schedule).map(([date, tasks]) => [
+      date,
+      tasks.map((task) => ({ ...task, minutes: conceptMinutes(task.difficulty) })),
+    ])
+  );
+}
 
 // GET /schedule — planned and finished tasks by date
 router.get('/', (req, res) => {
@@ -13,7 +24,7 @@ router.get('/', (req, res) => {
     if (!schedule) {
       return res.status(404).json({ error: 'No schedule found. Generate one first.' });
     }
-    res.json(schedule);
+    res.json(withMinutes(schedule));
   } catch (err) {
     sendError(res, err, 'GET /schedule error', 'Failed to read schedule.');
   }
@@ -38,7 +49,8 @@ router.post('/generate', (req, res) => {
   }
 });
 
-// PATCH /schedule/complete — mark a task finished. `date` is the day the
+// PATCH /schedule/complete — mark a task finished, or not finished with
+// `completed: false`. `date` is the day the
 // browser showed it on; the task itself is found by id, since a rebuild may
 // have moved it since.
 router.patch('/complete', (req, res) => {
@@ -48,7 +60,8 @@ router.patch('/complete', (req, res) => {
       return res.status(400).json({ error: 'date and taskId are required.' });
     }
     const today = resolveToday(req.body.today);
-    if (!completeConcept(taskId, today)) {
+    const found = req.body.completed === false ? reopenConcept(taskId) : completeConcept(taskId, today);
+    if (!found) {
       return res.status(404).json({ error: 'Task not found.' });
     }
     res.json({ ok: true });

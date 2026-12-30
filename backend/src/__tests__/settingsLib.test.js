@@ -36,8 +36,20 @@ function writeFile(content) {
 }
 
 describe('activeProviderId', () => {
-  it('defaults to gemini', () => {
+  it('is empty until a provider is chosen', () => {
+    expect(activeProviderId(readSettings())).toBeNull();
+  });
+
+  it('is Gemini for an install that only sets its key in the environment', () => {
+    process.env.GEMINI_API_KEY = 'k';
     expect(activeProviderId(readSettings())).toBe('gemini');
+    process.env.AI_PROVIDER = 'mistral';
+    expect(activeProviderId(readSettings())).toBe('mistral');
+  });
+
+  it("doesn't choose another provider because its key is in the environment", () => {
+    process.env.OPENAI_API_KEY = 'k';
+    expect(activeProviderId(readSettings())).toBeNull();
   });
 
   it('prefers the saved provider over AI_PROVIDER', () => {
@@ -52,9 +64,9 @@ describe('activeProviderId', () => {
     ['an unknown provider', { provider: 'nope' }],
     ['a non-object', 'null'],
     ['a malformed providers map', { providers: 'x' }],
-  ])('falls back to the default for %s', (_label, content) => {
+  ])('is empty for %s', (_label, content) => {
     writeFile(content);
-    expect(activeProviderId(readSettings())).toBe('gemini');
+    expect(activeProviderId(readSettings())).toBeNull();
     expect(resolveConfig('gemini').apiKey).toBe('');
   });
 });

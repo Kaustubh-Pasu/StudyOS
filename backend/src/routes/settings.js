@@ -14,7 +14,7 @@ const router = express.Router();
 
 const FIELDS = ['apiKey', 'baseUrl', 'model'];
 
-// What the Settings screen needs to know. Reports whether a key exists, never
+// What the Settings screen needs to know. `provider` is null until one is chosen. Reports whether a key exists, never
 // the key itself.
 function describeSettings() {
   const settings = readSettings();
@@ -22,7 +22,7 @@ function describeSettings() {
   const configs = PROVIDERS.map(({ id }) => resolveConfig(id, {}, settings));
   return {
     provider: activeId,
-    ready: missingField(configs.find((c) => c.id === activeId)) === null,
+    ready: activeId !== null && missingField(configs.find((c) => c.id === activeId)) === null,
     providers: configs.map(({ id, label, apiKey, baseUrl, model }) => {
       const { keyMode, urlEditable } = getProvider(id);
       return { id, label, keyMode, hasKey: Boolean(apiKey), urlEditable, baseUrl, model };

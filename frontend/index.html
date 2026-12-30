@@ -2,9 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" id="theme-color" content="#f7f7f5" />
+    <meta name="theme-color" id="theme-color" content="#eef1f8" />
+    <meta name="description" content="Turns a course syllabus into a day-by-day study plan." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>StudyOS</title>
     <script>
       // Pre-paint theme bootstrap: read the persisted choice (if any), set
@@ -26,7 +28,7 @@
         var dark = theme === 'dark'
           || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         var meta = document.getElementById('theme-color');
-        if (meta) meta.setAttribute('content', dark ? '#191918' : '#f7f7f5');
+        if (meta) meta.setAttribute('content', dark ? '#090e22' : '#eef1f8');
       })();
     </script>
   </head>

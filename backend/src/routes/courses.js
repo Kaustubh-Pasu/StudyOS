@@ -27,12 +27,14 @@ function nextAssessment(course, today) {
 }
 
 function summarize(course, today) {
+  const assessments = groupDates(course).map(({ type, date, description }) => ({ type, date, description }));
   return {
     id: course.id,
     name: course.name,
     moduleCount: course.modules.length,
     conceptCount: course.modules.reduce((sum, mod) => sum + mod.concepts.length, 0),
-    assessmentCount: groupDates(course).length,
+    assessmentCount: assessments.length,
+    assessments,
     nextAssessment: nextAssessment(course, today),
     createdAt: course.createdAt,
     confirmedAt: course.confirmedAt,
@@ -94,9 +96,17 @@ router.post('/:id/files/preview', receiveDocument, async (req, res) => {
       return res.status(404).json({ error: 'Course not found.' });
     }
     const outline = parsePreviewOutline(req.body.outline);
-    const { text, fileName } = await readDocument(req);
-    const answer = await parseAdditionalFile(describeOutline(outline), text);
-    res.json({ fileNames: [fileName], ...buildSuggestions(outline, answer) });
+    const document = await readDocument(req);
+    const { unreadableImages = [], ...answer } = await parseAdditionalFile(
+      describeOutline(outline),
+      document
+    );
+    res.json({
+      fileNames: document.fileNames.filter((name) => !unreadableImages.includes(name)),
+      fromImages: Boolean(document.images),
+      unreadableImages,
+      ...buildSuggestions(outline, answer),
+    });
   } catch (err) {
     sendError(res, err, 'POST /courses/:id/files/preview error', 'Failed to read this file. Nothing was changed.');
   }

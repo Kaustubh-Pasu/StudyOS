@@ -21,7 +21,9 @@ import ConfirmPanel from './ConfirmPanel';
 import EditorDates from './EditorDates';
 import EditorModule from './EditorModule';
 import FileSuggestions, { SUGGESTIONS_TITLE_ID } from './FileSuggestions';
+import PhotoNotice from './PhotoNotice';
 import PlanWarning from './PlanWarning';
+import WizardSteps from './WizardSteps';
 
 const CONFLICT = 409;
 const MESSAGE_ID = 'editor-message';
@@ -217,6 +219,7 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
 
   return (
     <div className="screen course-editor">
+      {firstReview && <WizardSteps current={2} />}
       <div className="editor-head">
         <h1>{firstReview ? 'Review your course' : 'Edit course'}</h1>
         <button
@@ -268,6 +271,9 @@ export default function CourseEditor({ course: openedCourse, onSaved, onClose, o
           />
         </label>
         <FileList files={course.files} newFiles={draft.newFiles} today={today} />
+        {firstReview && (
+          <PhotoNotice fromImages={openedCourse.fromImages} unreadable={openedCourse.unreadableImages} />
+        )}
         {firstReview && <EmptyModulesNotice modules={draft.modules} />}
 
         <EditorDates

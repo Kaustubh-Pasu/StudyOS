@@ -72,7 +72,8 @@ function providerHttpError(config, status, detail) {
     return new ProviderError(`${label}'s rate limit or quota was reached${advice}`, 429);
   }
   const code = status ? ` (${status})` : '';
-  return new ProviderError(`${label} returned an error${code}${reason ? `: ${reason}` : '.'}`);
+  const message = `${label} returned an error${code}${reason ? `: ${reason}` : '.'}`;
+  return new ProviderError(message, undefined, status);
 }
 
 // Most providers send { error: { message } }, but Ollama sends { error }, and

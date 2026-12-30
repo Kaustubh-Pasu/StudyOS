@@ -6,6 +6,11 @@
 //   keyMode      'required' | 'optional' | 'none'
 //   urlEditable  whether the user can change the server URL
 //   jsonMode     openaiStyle only: server accepts response_format json_object
+//   images       how StudyOS finds out whether the model reads images:
+//                'ask'    ask the provider first (the adapter's readsImages)
+//                'send'   send them; the provider refuses what a model can't read
+//                'check'  send them with a number to read back (services/imageCheck.js),
+//                         because any server can be behind the URL
 //   env          environment variables that provide fallback values
 const PROVIDERS = [
   {
@@ -16,6 +21,7 @@ const PROVIDERS = [
     urlEditable: false,
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
     defaultModel: 'gemini-2.5-flash',
+    images: 'send',
     env: { apiKey: 'GEMINI_API_KEY', model: 'GEMINI_MODEL' },
   },
   {
@@ -27,6 +33,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.openai.com/v1',
     defaultModel: '',
     jsonMode: true,
+    images: 'send',
     env: { apiKey: 'OPENAI_API_KEY' },
   },
   {
@@ -37,6 +44,7 @@ const PROVIDERS = [
     urlEditable: false,
     baseUrl: 'https://api.anthropic.com',
     defaultModel: '',
+    images: 'ask',
     env: { apiKey: 'ANTHROPIC_API_KEY' },
   },
   {
@@ -48,6 +56,7 @@ const PROVIDERS = [
     baseUrl: 'https://api.mistral.ai/v1',
     defaultModel: '',
     jsonMode: true,
+    images: 'ask',
     env: { apiKey: 'MISTRAL_API_KEY' },
   },
   {
@@ -58,6 +67,7 @@ const PROVIDERS = [
     urlEditable: true,
     baseUrl: 'http://localhost:11434',
     defaultModel: '',
+    images: 'ask',
     env: { baseUrl: 'OLLAMA_BASE_URL' },
   },
   {
@@ -69,6 +79,7 @@ const PROVIDERS = [
     baseUrl: 'http://localhost:1234/v1',
     defaultModel: '',
     jsonMode: false,
+    images: 'ask',
     env: { baseUrl: 'LMSTUDIO_BASE_URL' },
   },
   {
@@ -80,14 +91,17 @@ const PROVIDERS = [
     baseUrl: '',
     defaultModel: '',
     jsonMode: false,
+    images: 'check',
     env: { apiKey: 'OPENAI_COMPATIBLE_API_KEY', baseUrl: 'OPENAI_COMPATIBLE_BASE_URL' },
   },
 ];
 
-const DEFAULT_PROVIDER = 'gemini';
+// The only provider before there was a choice. An install that sets nothing but its key in
+// the environment keeps using it; any other install has to choose a provider.
+const LEGACY_PROVIDER = 'gemini';
 
 function getProvider(id) {
   return PROVIDERS.find((p) => p.id === id) || null;
 }
 
-module.exports = { PROVIDERS, DEFAULT_PROVIDER, getProvider };
+module.exports = { PROVIDERS, LEGACY_PROVIDER, getProvider };

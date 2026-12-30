@@ -2,7 +2,7 @@
 jest.mock('undici', () => ({ ...jest.requireActual('undici') }));
 const undici = require('undici');
 
-const { generate, listModels, contextSize } = require('../services/providers/ollama');
+const { generate, listModels, readsImages, contextSize } = require('../services/providers/ollama');
 
 const config = {
   id: 'ollama',
@@ -47,6 +47,20 @@ describe('contextSize', () => {
     expect(contextSize('語'.repeat(9000))).toBeGreaterThan(contextSize('a'.repeat(9000)));
   });
 
+  it('leaves room for images, with a minimum for a small one', () => {
+    const photo = { width: 2000, height: 1500 }; // 72 x 54 = 3,888 tokens
+    expect(contextSize('a', undefined, [photo])).toBe(12288); // 3,888 + 8,192 for the answer
+    expect(contextSize('a', undefined, [photo, photo, photo])).toBe(20480);
+    const small = { width: 28, height: 28 };
+    expect(contextSize('a'.repeat(12000), undefined, [small])).toBe(16384); // 4,000 + 1,024
+    expect(contextSize('a'.repeat(12000))).toBe(12288);
+  });
+
+  it('refuses photos that do not fit', () => {
+    const photo = { width: 2000, height: 1500 };
+    expect(() => contextSize('a', undefined, Array(8).fill(photo))).toThrow(/photos don't fit/);
+  });
+
   it('refuses text that would be cut off', () => {
     expect(() => contextSize('a'.repeat(100000))).toThrow(/too long/);
     expect(() => contextSize('a'.repeat(9000), 4096)).toThrow(/too long/);
@@ -75,6 +89,18 @@ describe('generate', () => {
         { role: 'user', content: 'Bye' },
       ],
     });
+  });
+
+  it('sends images beside the text of their message, in order', async () => {
+    const png = (data) => ({ mimeType: 'image/png', width: 10, height: 10, data });
+    await run({
+      system: 'Be brief',
+      messages: [{ role: 'user', content: 'Read', images: [png('AAA'), png('BBB')] }],
+    });
+    expect(chatBody().messages).toEqual([
+      { role: 'system', content: 'Be brief' },
+      { role: 'user', content: 'Read', images: ['AAA', 'BBB'] },
+    ]);
   });
 
   it("respects the model's own context limit", async () => {
@@ -127,6 +153,17 @@ describe('generate', () => {
       status: 400,
       message: expect.stringContaining('couldn\'t find the model "local-model"'),
     });
+  });
+});
+
+describe('readsImages', () => {
+  it.each([
+    [{ capabilities: ['completion', 'vision'] }, true],
+    [{ capabilities: ['completion'] }, false],
+    [{}, undefined],
+  ])('reads %j as %s', async (answer, expected) => {
+    showResponse = answer;
+    expect(await readsImages({ config })).toBe(expected);
   });
 });
 

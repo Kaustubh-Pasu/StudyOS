@@ -30,3 +30,15 @@ export function isSameName(a, b) {
   const plain = (name) => name.trim().replace(/\s+/g, ' ').toLowerCase();
   return plain(a) === plain(b);
 }
+
+// 45 → "45 min", 60 → "1 h", 150 → "2 h 30 min"
+export function formatMinutes(minutes) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} h`, (rest > 0 || hours === 0) && `${rest} min`].filter(Boolean).join(' ');
+}
+
+// The files of one document: their names, or a count when a list would be too long to read.
+export function describeFiles(names) {
+  return names.length > 2 ? `${names.length} photos` : joinNames(names);
+}

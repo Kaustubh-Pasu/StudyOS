@@ -2,42 +2,65 @@
 // size, so a long syllabus would be cut off without any warning.
 const { ProviderError } = require('./errors');
 const { request, readLines, parseChatEvent, requestModelList, cutOff } = require('./http');
-const { toChatMessages } = require('./messages');
+const { toAssistantRoles } = require('./messages');
 
 const MAX_CONTEXT = 32768; // larger contexts need more memory than most laptops have
 const CONTEXT_STEP = 4096; // rounding avoids reloading the model for every small change
 const ANSWER_TOKENS = 8192;
 const MIN_ANSWER_TOKENS = 2048;
 const BYTES_PER_TOKEN = 3; // deliberately low: overestimating tokens is the safe side
+const PIXELS_PER_TOKEN = 28; // along each side of an image
+const MIN_IMAGE_TOKENS = 1024; // Ollama gives some models at least this many
 
-function contextSize(text, modelLimit) {
-  const promptTokens = Math.ceil(Buffer.byteLength(text) / BYTES_PER_TOKEN);
+const TOO_LONG = 'This text is too long for the local model. Try a shorter text or another provider.';
+const TOO_MANY_IMAGES =
+  "These photos don't fit in the local model at once. Add fewer at a time, or use another provider.";
+
+function imageTokens({ width, height }) {
+  const tokens = Math.ceil(width / PIXELS_PER_TOKEN) * Math.ceil(height / PIXELS_PER_TOKEN);
+  return Math.max(tokens, MIN_IMAGE_TOKENS);
+}
+
+function contextSize(text, modelLimit, images = []) {
+  const textTokens = Math.ceil(Buffer.byteLength(text) / BYTES_PER_TOKEN);
+  const promptTokens = images.reduce((sum, image) => sum + imageTokens(image), textTokens);
   const limit = Math.min(MAX_CONTEXT, modelLimit || MAX_CONTEXT);
   if (promptTokens + MIN_ANSWER_TOKENS > limit) {
-    throw new ProviderError(
-      'This text is too long for the local model. Try a shorter text or another provider.',
-      400
-    );
+    throw new ProviderError(images.length > 0 ? TOO_MANY_IMAGES : TOO_LONG, 400);
   }
   const needed = Math.ceil((promptTokens + ANSWER_TOKENS) / CONTEXT_STEP) * CONTEXT_STEP;
   return Math.min(needed, limit);
 }
 
-// The field name starts with the model family, e.g. "llama.context_length".
-async function modelContextLimit(config) {
+async function describeModel(config) {
   const response = await request(config, '/api/show', {
     method: 'POST',
     body: { model: config.model },
   });
-  const { model_info: info = {} } = await response.json().catch(() => ({}));
+  return response.json().catch(() => ({}));
+}
+
+// The field name starts with the model family, e.g. "llama.context_length".
+async function modelContextLimit(config) {
+  const { model_info: info = {} } = await describeModel(config);
   const field = Object.keys(info).find((name) => name.endsWith('.context_length'));
   return info[field];
 }
 
+// Ollama takes a message's images in a list beside its text.
+function toOllamaMessages(system, messages) {
+  const chat = toAssistantRoles(messages, (text) => text).map((message, i) => {
+    const { images } = messages[i];
+    return images?.length ? { ...message, images: images.map(({ data }) => data) } : message;
+  });
+  return system ? [{ role: 'system', content: system }, ...chat] : chat;
+}
+
 async function generate({ config, system, messages, json }) {
-  const chat = toChatMessages(system, messages);
+  const chat = toOllamaMessages(system, messages);
   const promptText = chat.map((m) => m.content).join('\n');
-  const numCtx = contextSize(promptText, await modelContextLimit(config));
+  const images = messages.flatMap((m) => m.images ?? []);
+  const numCtx = contextSize(promptText, await modelContextLimit(config), images);
 
   const response = await request(config, '/api/chat', {
     method: 'POST',
@@ -64,4 +87,9 @@ async function listModels({ config }) {
   return requestModelList(config, '/api/tags', {}, (body) => body.models.map((m) => m.name).sort());
 }
 
-module.exports = { generate, listModels, contextSize };
+// Whether the model reads images. Undefined from an old Ollama, which doesn't say.
+async function readsImages({ config }) {
+  return (await describeModel(config)).capabilities?.includes('vision');
+}
+
+module.exports = { generate, listModels, readsImages, contextSize };

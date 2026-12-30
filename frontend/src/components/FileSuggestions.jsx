@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { dateWithYear, isRealDate } from '../lib/dashboard';
-import { isSameName, pluralize } from '../lib/format';
+import { describeFiles, isSameName, pluralize } from '../lib/format';
 import { coveredModules, dateName } from '../lib/outline';
 import {
   choiceProblems,
@@ -12,6 +12,7 @@ import {
   moduleOptions,
 } from '../lib/suggestions';
 import { ModuleChoices } from './EditorDates';
+import PhotoNotice from './PhotoNotice';
 
 export const SUGGESTIONS_TITLE_ID = 'file-suggestions-title';
 
@@ -284,7 +285,7 @@ function DateChoice({ index, suggestions, draft, choices, today, onChange }) {
 export default function FileSuggestions({ suggestions, draft, today, onAdd, onDiscard }) {
   const [choices, setChoices] = useState(() => initialChoices(suggestions));
   const { fileNames, matched, matchedDates, modules, concepts, dates } = suggestions;
-  const fileName = fileNames.join(', ');
+  const fileName = describeFiles(fileNames);
   const labelOf = (key) => moduleLabel(draft, suggestions, key);
   const nothingNew = modules.length + concepts.length + dates.length === 0;
   const problems = choiceProblems(draft, suggestions, choices);
@@ -301,6 +302,7 @@ export default function FileSuggestions({ suggestions, draft, today, onAdd, onDi
       <h2 id={SUGGESTIONS_TITLE_ID} className="data-panel__title" tabIndex={-1}>
         From {fileName}
       </h2>
+      <PhotoNotice fromImages={suggestions.fromImages} unreadable={suggestions.unreadableImages} />
       {nothingNew && <p>Nothing new was found in {fileName}.</p>}
       <MatchedTopics matched={matched} draft={draft} />
       <MatchedDates matchedDates={matchedDates} draft={draft} today={today} />

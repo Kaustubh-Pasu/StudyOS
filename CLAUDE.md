@@ -8,7 +8,7 @@ from `docs/` only when relevant to the current task.
 ## What this project is
 
 StudyOS is a personal, local-only study planner. You upload a course
-syllabus (PDF or pasted text), an AI model extracts modules and concepts, and the
+syllabus (PDF, photos or pasted text), an AI model extracts modules and concepts, and the
 app generates a day-by-day study schedule for the semester — weighted by
 concept difficulty and proximity to quizzes/exams. You track daily progress,
 view the plan as a list or calendar, and reschedule through a chatbot when
@@ -23,9 +23,9 @@ well-structured — it will be read by others on GitHub.**
 
 | Layer | Technology |
 |---|---|
-| Frontend | Vite 5 + React 18 (plain JS/JSX), single-file CSS (`frontend/src/index.css`) |
+| Frontend | Vite 8 + React 18 (plain JS/JSX), single-file CSS (`frontend/src/index.css`) |
 | Backend | Node.js 24 + Express 4 |
-| AI | User's choice: Gemini (default), OpenAI, Anthropic, Mistral, Ollama, LM Studio, OpenAI-compatible |
+| AI | User's choice, none preselected: Gemini, OpenAI, Anthropic, Mistral, Ollama, LM Studio, OpenAI-compatible |
 | Storage | SQLite (`node:sqlite`, built into Node 24) in `backend/data/studyos.db`; AI settings stay in `settings.json` |
 | Auth | None — personal, local, single-user tool |
 | Tests | Jest + Supertest (backend), Vitest (frontend) |
@@ -55,9 +55,7 @@ studyos/
 │   └── src/
 │       ├── App.jsx
 │       ├── components/
-│       └── lib/
-│           ├── api.js      # exports API_BASE
-│           └── calendar.js
+│   XX
 └── backend/
     ├── Dockerfile
     └── src/
@@ -70,7 +68,8 @@ studyos/
         │   ├── providers/   # catalog.js (provider data) + one adapter per API style
         │   ├── scheduler.js # pure: places work, finds what misses, suggests a fix
         │   └── planner.js   # loads data, runs the scheduler, saves the plan
-        ├── lib/             # paths.js, settings.js, dates.js, today.js, errors.js
+        ├── lib/             # paths.js, settings.js, dates.js, today.js, errors.js,
+        │                    # uploads.js and images.js (what may be uploaded)
         └── __tests__/
 ```
 
@@ -117,8 +116,7 @@ cd backend && npm install && npm run dev   # needs Node 24+
 cd frontend && npm install && npm run dev
 ```
 
-Or via Docker: `cp .env.example .env`, then
-`docker compose up --build`, then choose an AI provider in Settings (see `README.md`).
+Or via Docker: `docker compose up -d --build`, then open http://localhost:3000 (see `README.md`).
 
 ---
 
@@ -141,10 +139,6 @@ cd frontend && npm test   # Vitest
 | `docs/FRONTEND.md` | Writing React components or anything in `frontend/` |
 | `docs/DECISIONS.md` | Unsure about an architectural choice, or asked to change the stack |
 | `docs/ERRORS.md` | Debugging a failure or unexpected behavior |
-
-The desktop app (`desktop/`) bundles Electron 31, which lacks `node:sqlite`, so
-desktop builds won't work until Electron is upgraded. Use Docker or the local
-dev servers.
 
 `docs/PLAN.md` is historical (a pre-implementation plan for a stack that was
 never built) — see the banner at the top of that file. `brd.md` is the

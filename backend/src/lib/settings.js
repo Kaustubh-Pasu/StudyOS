@@ -1,7 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { settingsFilePath } = require('./paths');
-const { DEFAULT_PROVIDER, PROVIDERS, getProvider } = require('../services/providers/catalog');
+const { LEGACY_PROVIDER, PROVIDERS, getProvider } = require('../services/providers/catalog');
 const { ProviderError } = require('../services/providers/errors');
 
 function isObject(value) {
@@ -47,9 +47,11 @@ function writeSettings(settings) {
   fs.renameSync(tmpPath, filePath);
 }
 
+// Null until a provider is chosen.
 function activeProviderId(settings) {
   const candidates = [settings.provider, env('AI_PROVIDER')];
-  return candidates.find((id) => getProvider(id)) || DEFAULT_PROVIDER;
+  if (env(getProvider(LEGACY_PROVIDER).env.apiKey)) candidates.push(LEGACY_PROVIDER);
+  return candidates.find((id) => getProvider(id)) ?? null;
 }
 
 function stripTrailingSlashes(url) {

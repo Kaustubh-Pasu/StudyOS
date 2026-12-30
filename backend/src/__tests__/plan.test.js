@@ -9,6 +9,7 @@ const {
   replacePlan,
   getFinished,
   completeConcept,
+  reopenConcept,
   getSchedule,
 } = require('../db/plan');
 
@@ -93,6 +94,35 @@ describe('replacePlan and getPlan', () => {
       ])
     ).toThrow();
     expect(getPlan()).toEqual(before);
+  });
+});
+
+describe('reopenConcept', () => {
+  test('puts finished work back where it was planned', () => {
+    const [a, b] = conceptIds(makeCourse());
+    const plan = [
+      { conceptId: a, date: '2026-02-01', position: 0 },
+      { conceptId: b, date: '2026-02-01', position: 1 },
+    ];
+    replacePlan(plan);
+    completeConcept(a, '2026-02-03');
+
+    expect(reopenConcept(a)).toBe(true);
+
+    expect(getPlan()).toEqual(plan);
+    expect(getFinished()).toEqual([]);
+  });
+
+  test('changes nothing for work that is still planned', () => {
+    const [a] = conceptIds(makeCourse());
+    const plan = [{ conceptId: a, date: '2026-02-01', position: 0 }];
+    replacePlan(plan);
+    expect(reopenConcept(a)).toBe(true);
+    expect(getPlan()).toEqual(plan);
+  });
+
+  test('returns false for an unknown concept', () => {
+    expect(reopenConcept('nope')).toBe(false);
   });
 });
 

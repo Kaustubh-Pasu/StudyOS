@@ -42,7 +42,8 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
 
   function applySettings(data) {
     setProviders(data.providers);
-    setForm(formFor(data.providers.find((p) => p.id === data.provider)));
+    const active = data.providers.find((p) => p.id === data.provider);
+    setForm(active ? formFor(active) : EMPTY_FORM); // nothing is chosen on a first run
   }
 
   useEffect(() => {
@@ -122,11 +123,11 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
     <div className="card settings-card">
       <h2 className="settings-row-title">AI provider</h2>
       <p className="settings-row-desc" style={{ marginBottom: 'var(--space-4)' }}>
-        Used to read your files and for chat. Hosted providers receive that text, and the names and
-        dates in your course, on their servers.
+        Used to read your files and photos, and for chat. Hosted providers receive those, and the
+        names and dates in your course, on their servers.
       </p>
 
-      {provider && (
+      {providers.length > 0 && (
         <form onSubmit={handleSave}>
           <label>
             Provider
@@ -135,6 +136,7 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
               disabled={busy === 'save'}
               onChange={(e) => handleProviderChange(e.target.value)}
             >
+              {!provider && <option value="" disabled>Choose a provider</option>}
               {providers.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
@@ -143,7 +145,7 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
             </select>
           </label>
 
-          {provider.urlEditable && (
+          {provider?.urlEditable && (
             <label>
               Server URL
               <input
@@ -157,7 +159,7 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
             </label>
           )}
 
-          {provider.keyMode !== 'none' && (
+          {provider && provider.keyMode !== 'none' && (
             <label>
               <span>
                 API key
@@ -174,39 +176,41 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
               />
             </label>
           )}
-          {provider.hasKey && serverChanged && (
+          {provider?.hasKey && serverChanged && (
             <p className="settings-row-desc">
               The saved key won&apos;t be used with a different server.
             </p>
           )}
 
-          <div className="model-row">
-            <label>
-              Model
-              <input
-                type="text"
-                list="ai-models"
-                value={form.model}
-                onChange={(e) => updateField('model', e.target.value)}
-                placeholder="Load models, or type a name"
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </label>
-            <datalist id="ai-models">
-              {(models || []).map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-            <button
-              type="button"
-              className="btn-secondary"
-              disabled={busy !== null}
-              onClick={handleLoadModels}
-            >
-              {busy === 'models' ? 'Loading…' : 'Load models'}
-            </button>
-          </div>
+          {provider && (
+            <div className="model-row">
+              <label>
+                Model
+                <input
+                  type="text"
+                  list="ai-models"
+                  value={form.model}
+                  onChange={(e) => updateField('model', e.target.value)}
+                  placeholder="Load models, or type a name"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+              </label>
+              <datalist id="ai-models">
+                {(models || []).map((name) => (
+                  <option key={name} value={name} />
+                ))}
+              </datalist>
+              <button
+                type="button"
+                className="btn-secondary"
+                disabled={busy !== null}
+                onClick={handleLoadModels}
+              >
+                {busy === 'models' ? 'Loading…' : 'Load models'}
+              </button>
+            </div>
+          )}
           {models && (
             <p className="settings-row-desc" role="status">
               {models.length === 0
@@ -218,7 +222,7 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
           <button
             type="submit"
             className="btn-primary"
-            disabled={busy !== null || missingRequiredField(provider, form, keepsSavedKey)}
+            disabled={!provider || busy !== null || missingRequiredField(provider, form, keepsSavedKey)}
           >
             {busy === 'save' ? 'Saving…' : 'Save'}
           </button>
@@ -227,7 +231,7 @@ export default function AiProviderSettings({ onSaved = () => {} }) {
         </form>
       )}
 
-      {!provider && errorMessage}
+      {providers.length === 0 && errorMessage}
     </div>
   );
 }

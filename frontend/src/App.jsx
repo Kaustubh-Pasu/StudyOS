@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import CourseCreation from './components/CourseCreation';
 import CourseEditor from './components/CourseEditor';
 import ConfirmPanel from './components/ConfirmPanel';
@@ -10,6 +10,7 @@ import Dashboard from './components/Dashboard';
 import Sidebar from './components/Sidebar';
 import { useTheme } from './lib/theme';
 import { API_BASE, requestJSON } from './lib/api';
+import { CourseOrderProvider } from './lib/courseColor';
 import { localToday } from './lib/today';
 
 const VIEWS = Object.freeze({
@@ -30,13 +31,15 @@ export default function App() {
   const [setupDone, setSetupDone] = useState(null); // null until known
   const [revisiting, setRevisiting] = useState(false);
   const [aiReady, setAiReady] = useState(true);
-  const [dataVersion, setDataVersion] = useState(0); // bumped when stored data changes outside the sidebar
+  const [courses, setCourses] = useState(null); // for the sidebar; null until known
+  const [dataVersion, setDataVersion] = useState(0); // bumped when the courses changed on the same screen
   const [unsaved, setUnsaved] = useState(false); // the course editor has unsaved changes
   const [leaving, setLeaving] = useState(null); // { action, focused } waiting for an answer about them
   const mainRef = useRef(null);
   const visitRef = useRef(visit); // the current visit, for requests that finish later
   visitRef.current = visit;
   const { theme, cycle, setTheme } = useTheme();
+  const courseOrder = useMemo(() => (courses ?? []).map((course) => course.id), [courses]);
 
   function setView(next) {
     setVisit((current) => (current.view === next ? current : { view: next }));
@@ -44,8 +47,8 @@ export default function App() {
 
   // Re-checks whether saved preferences (setup) exist and an AI provider is
   // ready, syncing the flags that gate the sidebar's setup link and the
-  // AI provider banner. Reused on mount and after course deletions (deleting the last course
-  // clears preferences server-side) — so it must flip flags back to false too.
+  // AI provider banner. Reused after data was imported or deleted, so it must be able to turn
+  // them off again too.
   function refresh(signal) {
     fetch(`${API_BASE}/preferences`, { signal })
       .then((res) => setSetupDone(res.ok))
@@ -87,6 +90,16 @@ export default function App() {
 
     return () => controller.abort();
   }, []);
+
+  // Loaded again for every screen, so the sidebar shows courses added or deleted since.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_BASE}/courses?today=${localToday()}`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((data) => setCourses(Array.isArray(data) ? data : []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [view, dataVersion]);
 
   // The browser asks before closing or reloading the tab.
   useEffect(() => {
@@ -196,6 +209,17 @@ export default function App() {
     refresh();
   }
 
+  function handleSampleLoaded() {
+    handleDataChanged();
+    setView(VIEWS.DASHBOARD);
+  }
+
+  // Courses were deleted on their own screen.
+  function handleCoursesChanged() {
+    reloadSidebar();
+    refresh();
+  }
+
   // Back to a first run. The button that had keyboard focus is gone, so focus
   // moves to the new screen.
   function handleDataDeleted() {
@@ -208,91 +232,100 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
-      <Sidebar
-        view={view}
-        dataVersion={dataVersion}
-        setupDone={setupDone}
-        onNavigate={handleNavigate}
-        onAddCourse={handleAddCourse}
-        onSetup={handleSetup}
-        theme={theme}
-        onCycleTheme={cycle}
-      />
-      <main className="app-main" ref={mainRef} tabIndex={-1}>
-        {!aiReady && view !== VIEWS.SETTINGS && (
-          <div className="settings-banner">
-            <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
-            <button className="btn-primary" onClick={() => leave(() => setView(VIEWS.SETTINGS))}>
-              Open Settings
-            </button>
-          </div>
-        )}
-        <div className="app-container">
-          {view === null && (
-            <div className="dashboard__loading" aria-hidden="true">
-              <div className="skeleton" style={{ height: '3.5rem' }} />
-              <div className="skeleton" style={{ height: '3.5rem' }} />
+    <CourseOrderProvider value={courseOrder}>
+      <div className="app-shell">
+        <Sidebar
+          view={view}
+          courses={courses ?? []}
+          setupDone={setupDone}
+          onNavigate={handleNavigate}
+          onAddCourse={handleAddCourse}
+          onSetup={handleSetup}
+          theme={theme}
+          onCycleTheme={cycle}
+        />
+        <main className="app-main" ref={mainRef} tabIndex={-1}>
+          {!aiReady && view !== VIEWS.SETTINGS && (
+            <div className="settings-banner">
+              <p>Choose an AI provider in Settings to enable syllabus parsing and chat.</p>
+              <button className="btn-primary" onClick={() => leave(() => setView(VIEWS.SETTINGS))}>
+                Open Settings
+              </button>
             </div>
           )}
-          {view === VIEWS.DASHBOARD && (
-            <Dashboard
-              onAddCourse={handleAddCourse}
-              needsSetup={setupDone === false}
-              onSetup={handleSetup}
-            />
-          )}
-          {view === VIEWS.CREATE && <CourseCreation onSuccess={handleUploadSuccess} />}
-          {view === VIEWS.REVIEW && courseData && (
-            <>
-              {leaving && (
-                <ConfirmPanel
-                  title="You have unsaved changes."
-                  confirmLabel="Discard changes"
-                  cancelLabel="Keep editing"
-                  danger
-                  onConfirm={() => finishLeaving(leaving.action)}
-                  onCancel={keepEditing}
-                />
-              )}
-              <CourseEditor
-                course={courseData}
-                onSaved={handleCourseSaved}
-                onClose={() => handleNavigate(VIEWS.COURSES)}
-                onDirtyChange={setUnsaved}
+          <div className="app-container">
+            {view === null && (
+              <div className="skeleton-stack" aria-hidden="true">
+                <div className="skeleton" style={{ height: '14rem' }} />
+                <div className="skeleton" style={{ height: '4rem' }} />
+              </div>
+            )}
+            {view === VIEWS.DASHBOARD && (
+              <Dashboard
+                onAddCourse={handleAddCourse}
+                needsSetup={setupDone === false}
                 onSetup={handleSetup}
               />
-            </>
-          )}
-          {view === VIEWS.CHAT && (
-            <SetupChat
-              courseData={courseData}
-              revisiting={revisiting}
-              onComplete={handleSetupComplete}
-            />
-          )}
-          {view === VIEWS.SCHEDULE && (
-            <ScheduleView onAddCourse={handleAddCourse} />
-          )}
-          {view === VIEWS.COURSES && (
-            <CoursesView
-              onAddCourse={handleAddCourse}
-              onChanged={refresh}
-              onEdit={handleEditCourse}
-            />
-          )}
-          {view === VIEWS.SETTINGS && (
-            <Settings
-              onSaved={handleSettingsSaved}
-              onDataChanged={handleDataChanged}
-              onDataDeleted={handleDataDeleted}
-              onSetup={handleSetup}
-              theme={theme}
-              setTheme={setTheme}
-            />
-          )}
-        </div>
-      </main>
-    </div>
+            )}
+            {view === VIEWS.CREATE && (
+              <CourseCreation
+                onSuccess={handleUploadSuccess}
+                onSampleLoaded={courses?.length === 0 ? handleSampleLoaded : undefined}
+              />
+            )}
+            {view === VIEWS.REVIEW && courseData && (
+              <>
+                {leaving && (
+                  <ConfirmPanel
+                    title="You have unsaved changes."
+                    confirmLabel="Discard changes"
+                    cancelLabel="Keep editing"
+                    danger
+                    onConfirm={() => finishLeaving(leaving.action)}
+                    onCancel={keepEditing}
+                  />
+                )}
+                <CourseEditor
+                  course={courseData}
+                  onSaved={handleCourseSaved}
+                  onClose={() => handleNavigate(VIEWS.COURSES)}
+                  onDirtyChange={setUnsaved}
+                  onSetup={handleSetup}
+                />
+              </>
+            )}
+            {view === VIEWS.CHAT && (
+              <SetupChat
+                courseData={courseData}
+                courses={courses ?? []}
+                revisiting={revisiting}
+                onComplete={handleSetupComplete}
+              />
+            )}
+            {view === VIEWS.SCHEDULE && (
+              <ScheduleView onAddCourse={handleAddCourse} />
+            )}
+            {view === VIEWS.COURSES && (
+              <CoursesView
+                onAddCourse={handleAddCourse}
+                onChanged={handleCoursesChanged}
+                onEdit={handleEditCourse}
+              />
+            )}
+            {view === VIEWS.SETTINGS && (
+              <Settings
+                onSaved={handleSettingsSaved}
+                onDataChanged={handleDataChanged}
+                onDataDeleted={handleDataDeleted}
+                onSetup={handleSetup}
+                setupDone={Boolean(setupDone)}
+                theme={theme}
+                setTheme={setTheme}
+              />
+            )}
+          </div>
+        </main>
+      </div>
+    </CourseOrderProvider>
   );
 }

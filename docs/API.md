@@ -41,7 +41,8 @@ Parse a syllabus and create a new course.
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `courseName` | string | No | Defaults to `"Untitled Course"` |
-| `syllabus` | file (PDF) | One of `syllabus` / `syllabusText` required | Up to 20 MB. Wins if both are sent |
+| `syllabus` | file (PDF) | One of `syllabus`, `images` or `syllabusText` | Up to 20 MB. The first of the three that is sent is used |
+| `images` | 1 to 8 files (PNG, JPEG or WebP) | | Photos of one document, in order. Up to 12 MB together, and 20 MB each |
 | `syllabusText` | string | | Pasted text, up to 1 MB |
 
 **Response `200`:**
@@ -63,9 +64,13 @@ Parse a syllabus and create a new course.
   "version": "9f2c…",
   "dates": [{ "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }],
   "finishedIds": [],
-  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }]
+  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }],
+  "fromImages": false,
+  "unreadableImages": []
 }
 ```
+`fromImages` says that photos were read, and `unreadableImages` names those the model couldn't
+read. Their names are left out of `files`.
 `version`, `dates`, `finishedIds` and `files` are for the editor; see
 [`GET /courses/:id`](#get-coursesid).
 Every module and concept has a permanent `id`. A concept's `id` is also its task
@@ -74,9 +79,11 @@ A module can come back with no concepts; the editor points it out.
 
 **Errors:** no course is created for any of these. `lib/uploads.js` answers the first two
 kinds for both upload routes.
-- `400`: there is no file or text, the PDF can't be read or has no text, or the request is
-  unreadable (not `multipart/form-data`, or more than one file).
-- `413`: the file is over 20 MB, or the text over 1 MB.
+- `400`: there is no file, photo or text, the PDF can't be read or has no text, a photo isn't
+  a PNG, JPEG or WebP image (the contents count, not the name), there are more than 8, or the
+  request is unreadable (not `multipart/form-data`, or more than one PDF). Also when the model is
+  known not to read images.
+- `413`: the file is over 20 MB, the photos over 12 MB together, or the text over 1 MB.
 - Provider errors use the statuses under [AI provider errors](#ai-provider-errors); `500` if
   saving the course fails.
 
@@ -192,13 +199,15 @@ Planned and finished tasks by date.
       "courseName": "CS 101",
       "courseId": "cs-101-abc123",
       "difficulty": 2,
+      "minutes": 60,
       "completed": false
     }
   ]
 }
 ```
 Dates ascend and tasks follow their order in the day. `id` is the concept's
-permanent ID, so it is the same after every rebuild. A finished task
+permanent ID, so it is the same after every rebuild. `minutes` is the time the scheduler plans
+for it. A finished task
 (`completed: true`) stays on the date it was planned for, which keeps the
 calendar, course progress and streak calculation intact after a reschedule.
 
@@ -258,7 +267,7 @@ gets a day to itself. If building the plan fails, the old plan stays.
 a real weekday name, or `today` is invalid. `500` on any other failure.
 
 ### `PATCH /schedule/complete`
-Marks one task finished.
+Marks one task finished, or not finished after all.
 
 **Request body:** `{ "date": "2026-07-06", "taskId": "uuid", "today": "2026-07-06" }`
 
@@ -267,6 +276,9 @@ Marks one task finished.
 `date` is required but only the presence is checked. `today` becomes the
 finished date, and finished work counts against that day's hours when the plan is
 rebuilt. Finishing an already finished task succeeds and changes nothing.
+
+With `"completed": false` the task goes back into the plan, on the day and at the place it was
+planned for. Doing that to an unfinished task succeeds and changes nothing.
 
 **Response `200`:** `{ "ok": true }`
 
@@ -289,13 +301,15 @@ Summaries of every saved course, for the course-management view.
     "moduleCount": 6,
     "conceptCount": 34,
     "assessmentCount": 4,
+    "assessments": [{ "type": "quiz", "date": "2026-07-10", "description": "" }],
     "nextAssessment": { "type": "quiz", "date": "2026-07-10", "description": "" },
     "createdAt": "2026-07-02T18:00:00.000Z",
     "confirmedAt": "2026-07-02T18:05:00.000Z"
   }
 ]
 ```
-`assessmentCount` counts an assessment once, even when it covers several modules.
+`assessments` lists every assessment of the course, past ones and ones without a real date
+included, and `assessmentCount` is how many. One that covers several modules is there once.
 `nextAssessment` is the soonest assessment across all of the course's modules
 whose `date` is a real date, `today` or later, or `null` if there is none. Text
 such as `TBD` and dates that don't exist are skipped. Returns `[]` when
@@ -326,9 +340,13 @@ The full saved course, with what the course editor needs to save it again.
     { "id": "D1", "type": "quiz", "date": "2026-07-10", "description": "", "modules": ["6f0c…-uuid"] }
   ],
   "finishedIds": ["a41b…-uuid"],
-  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }]
+  "files": [{ "name": "syllabus.pdf", "addedAt": "2026-07-02T18:00:00.000Z" }],
+  "fromImages": false,
+  "unreadableImages": []
 }
 ```
+`fromImages` says that photos were read, and `unreadableImages` names those the model couldn't
+read. Their names are left out of `files`.
 - `confirmedAt` is only present once the course has been reviewed and saved. `mode` is
   `"on-pace"`, `"ahead"` or `null`.
 - `version` is a hash of the name, modules, topics, difficulty and dates. Finishing a
@@ -399,7 +417,8 @@ nothing: the chosen suggestions are sent with the next `PUT /courses/:id/outline
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `syllabus` | file (PDF) | One of `syllabus` / `syllabusText` required | Up to 20 MB. Wins if both are sent |
+| `syllabus` | file (PDF) | One of `syllabus`, `images` or `syllabusText` | Up to 20 MB. The first of the three that is sent is used |
+| `images` | 1 to 8 files (PNG, JPEG or WebP) | | Photos of one document, in order. Up to 12 MB together, and 20 MB each |
 | `syllabusText` | string | | Pasted text, up to 1 MB |
 | `outline` | string | Yes | The kept parts of the draft as JSON, up to 1 MB |
 
@@ -414,6 +433,8 @@ have no modules, because a draft may be half finished.
 ```json
 {
   "fileNames": ["week5-slides.pdf"],
+  "fromImages": false,
+  "unreadableImages": [],
   "matched": [{ "name": "Growable arrays", "concept": "a41b…-uuid" }],
   "modules": [{ "key": "add-1", "name": "Graphs" }],
   "concepts": [{ "module": "add-1", "name": "Breadth-first search", "difficulty": 4, "alsoIn": null }],
@@ -425,6 +446,8 @@ have no modules, because a draft may be half finished.
   "matchedDates": [{ "key": "D2", "type": "quiz", "date": null, "description": "Quiz 4" }]
 }
 ```
+- `fromImages` and `unreadableImages` are as for `POST /upload`, and `fileNames` leaves the
+  unreadable ones out.
 - `matched` pairs a topic's name in the file with the concept the course already has for it.
   It is for information only.
 - `modules` and `concepts` are new. `alsoIn` is another module that has a concept with that
@@ -445,7 +468,7 @@ have no modules, because a draft may be half finished.
 **Errors:** nothing is stored in any case.
 - `400`: as for `POST /upload`, or the course id or `outline` is invalid.
 - `404`: the course doesn't exist. The AI is not called.
-- `413`: the file, text or outline is too big.
+- `413`: the file, photos, text or outline is too big.
 - Provider errors use the statuses under [AI provider errors](#ai-provider-errors).
 
 ### `DELETE /courses/:id?today=`
@@ -486,6 +509,8 @@ API keys are never returned; `hasKey` says whether one is available.
   ]
 }
 ```
+`provider` is `null` until one is chosen, in Settings or in the environment. An install that only
+sets `GEMINI_API_KEY`, which used to be the only provider, counts as having chosen Gemini.
 `providers` lists all seven. `keyMode` is `required`, `optional` or `none`.
 `ready` means the active provider has the key, URL and model it needs; it doesn't
 contact the provider.
@@ -611,6 +636,6 @@ a message that is safe to show:
 
 | Status | Meaning |
 |---|---|
-| `400` | Settings problem (key, URL or model), or the text is too long |
+| `400` | Settings problem (no provider, key, URL or model), a model that can't read photos, or the text is too long |
 | `429` | The provider's rate limit was reached |
 | `502` | The provider can't be reached, failed, or gave an unusable answer |

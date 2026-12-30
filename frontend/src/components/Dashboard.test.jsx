@@ -57,7 +57,7 @@ function stubApi({ warnings = NO_WARNINGS, courses = COURSES, schedule = SCHEDUL
       if (reply instanceof Error) throw reply;
       return respond(reply);
     }
-    if (path === '/schedule/complete') return respond({ ok: true });
+    if (path === '/schedule/complete' || path === '/schedule/generate') return respond({ ok: true });
     if (path === '/schedule') return respond(schedule);
     if (path === '/courses') return respond(courses);
     if (path === '/chat') return respond({ message: 'What changed?' });
@@ -133,7 +133,7 @@ describe('Dashboard', () => {
     await screen.findByRole('status');
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark "Recursion" complete' }));
-    await screen.findByLabelText('Completed');
+    await screen.findByText('Completed');
 
     expect(screen.getByRole('status').textContent).toContain('12 topics');
   });
@@ -143,7 +143,7 @@ describe('Dashboard', () => {
     stubApi({ warnings: [slow.promise, NO_WARNINGS] });
     render(<Dashboard onAddCourse={() => {}} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Mark "Recursion" complete' }));
-    await waitFor(() => expect(screen.queryByLabelText('Completed')).not.toBeNull());
+    await waitFor(() => expect(screen.queryByText('Completed')).not.toBeNull());
 
     slow.resolve(WARNINGS);
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -153,7 +153,7 @@ describe('Dashboard', () => {
 
   it('leaves out assessments that have no real date', async () => {
     const withDate = (id, name, date) => ({
-      id, name, conceptCount: 1, nextAssessment: { type: 'exam', date, description: '' },
+      id, name, conceptCount: 1, assessments: [{ type: 'exam', date, description: '' }],
     });
     stubApi({
       courses: [
@@ -164,9 +164,10 @@ describe('Dashboard', () => {
     });
     render(<Dashboard onAddCourse={() => {}} />);
 
-    await screen.findByText('CS 101 exam');
-    screen.getByText('In 4d');
-    expect(screen.getAllByText('exam')).toHaveLength(1);
+    const comingUp = await screen.findByRole('region', { name: 'Coming up' });
+    expect(within(comingUp).getAllByRole('listitem')).toHaveLength(1);
+    expect(comingUp.textContent).toContain('CS 101');
+    within(comingUp).getByText('In 4d');
     expect(document.body.textContent).not.toContain('NaN');
   });
 
@@ -194,6 +195,72 @@ describe('Dashboard', () => {
     const [, options] = callsTo(fetchMock, '/schedule/complete')[0];
     expect(JSON.parse(options.body)).toEqual({ date: TODAY, taskId: 't1', today: '2026-07-07' });
     expect(callsTo(fetchMock, '/schedule/warnings')[1][0]).toContain('today=2026-07-07');
+  });
+});
+
+describe('finishing work', () => {
+  it('can be taken back', async () => {
+    const fetchMock = stubApi();
+    render(<Dashboard onAddCourse={() => {}} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark "Recursion" complete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark "Recursion" not done' }));
+
+    await screen.findByRole('button', { name: 'Mark "Recursion" complete' });
+    const [, options] = callsTo(fetchMock, '/schedule/complete').at(-1);
+    expect(JSON.parse(options.body)).toEqual({ date: TODAY, taskId: 't1', today: TODAY, completed: false });
+  });
+
+  it('says so when the day is done', async () => {
+    stubApi();
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByText(/1 topic left today/);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark "Recursion" complete' }));
+    await screen.findByText(/Everything for today is done/);
+  });
+});
+
+describe('a day without work', () => {
+  it('names what is next', async () => {
+    const [task] = SCHEDULE[TODAY];
+    stubApi({ schedule: { '2026-07-08': [task, { ...task, id: 't2', conceptName: 'Trees' }] } });
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByText('Next up is Recursion on Wed, Jul 8, with 1 more topic.');
+  });
+});
+
+describe('work left from earlier days', () => {
+  const OVERDUE = { '2026-07-04': SCHEDULE[TODAY] };
+
+  it('is planned again without AI', async () => {
+    const fetchMock = stubApi({ schedule: OVERDUE });
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByText('1 topic left from earlier days');
+    fireEvent.click(screen.getByRole('button', { name: 'Replan from today' }));
+
+    await waitFor(() => expect(callsTo(fetchMock, '/schedule')).toHaveLength(2));
+    const [, options] = callsTo(fetchMock, '/schedule/generate')[0];
+    expect(JSON.parse(options.body)).toEqual({ today: TODAY });
+    expect(callsTo(fetchMock, '/chat')).toHaveLength(0);
+  });
+
+  it('is only mentioned once when the warning offers to plan again', async () => {
+    stubApi({ schedule: OVERDUE, warnings: { ...WARNINGS, fix: { action: 'reschedule' } } });
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByText('Replan to fit them in.');
+    expect(screen.getAllByRole('button', { name: 'Replan from today' })).toHaveLength(1);
+  });
+
+  it('is not offered before setup, or when nothing is left', async () => {
+    stubApi({ schedule: OVERDUE });
+    render(<Dashboard needsSetup />);
+    await screen.findByRole('button', { name: 'Finish setup' });
+    expect(screen.queryByRole('button', { name: 'Replan from today' })).toBeNull();
+    cleanup();
+
+    stubApi();
+    render(<Dashboard onAddCourse={() => {}} />);
+    await screen.findByText('Recursion');
+    expect(screen.queryByRole('button', { name: 'Replan from today' })).toBeNull();
   });
 });
 

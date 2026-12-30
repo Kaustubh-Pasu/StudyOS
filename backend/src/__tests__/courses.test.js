@@ -103,6 +103,7 @@ describe('GET /courses', () => {
     const res = await request(app).get('/courses');
 
     expect(res.body[0].assessmentCount).toBe(3); // the final and two separate quizzes
+    expect(res.body[0].assessments).toEqual([final, quiz, quiz]);
   });
 
   it('returns one summary per course', async () => {
@@ -493,6 +494,8 @@ describe('POST /courses/:id/files/preview', () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
       fileNames: ['Pasted text'],
+      fromImages: false,
+      unreadableImages: [],
       matched: [{ name: 'Ordering algorithms', concept: arrays.concepts[1].id }],
       modules: [{ key: 'add-1', name: 'Graphs' }],
       concepts: [
@@ -505,9 +508,9 @@ describe('POST /courses/:id/files/preview', () => {
       matchedDates: [],
     });
     expect(everyTable()).toEqual(before);
-    const [outlineText, documentText] = parseAdditionalFile.mock.calls[0];
+    const [outlineText, document] = parseAdditionalFile.mock.calls[0];
     expect(outlineText).toContain('T2 Sorting');
-    expect(documentText).toBe('Week 5: hashing');
+    expect(document.text).toBe('Week 5: hashing');
   });
 
   it('describes the unsaved draft, not the stored course', async () => {
@@ -574,7 +577,7 @@ describe('POST /courses/:id/files/preview', () => {
     const nothing = await request(app)
       .post('/courses/cs101/files/preview')
       .field('outline', JSON.stringify(outline));
-    expect([nothing.status, nothing.body]).toEqual([400, { error: 'Choose a PDF or paste some text.' }]);
+    expect([nothing.status, nothing.body]).toEqual([400, { error: 'Choose a PDF, add photos, or paste some text.' }]);
 
     const notAForm = await request(app).post('/courses/cs101/files/preview').send({ outline });
     expect([notAForm.status, notAForm.body]).toEqual([400, { error: 'Could not read this request.' }]);

@@ -1,4 +1,4 @@
-export default function ProgressRing({ value = 0, size = 56, stroke = 6, done = false, children }) {
+export default function ProgressRing({ value = 0, size = 56, stroke = 6, children }) {
   const clamped = Math.min(100, Math.max(0, value));
   const r = (size - stroke) / 2;
   const circ = 2 * Math.PI * r;
@@ -8,7 +8,7 @@ export default function ProgressRing({ value = 0, size = 56, stroke = 6, done = 
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle className="progress-ring__track" cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none" />
         <circle
-          className={`progress-ring__value${done ? ' progress-ring__value--done' : ''}`}
+          className={`progress-ring__value${clamped === 0 ? ' progress-ring__value--empty' : ''}`}
           cx={size / 2} cy={size / 2} r={r} strokeWidth={stroke} fill="none"
           strokeDasharray={circ} strokeDashoffset={offset} strokeLinecap="round"
           transform={`rotate(-90 ${size / 2} ${size / 2})`}

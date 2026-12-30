@@ -16,10 +16,11 @@ Format:
 ## Known issues and fixes
 
 ### Scanned / image-only PDF parses as empty
-**Symptom:** `This PDF has no readable text. Paste the text instead.`
+**Symptom:** `This PDF has no readable text. Add photos or screenshots of its pages instead.`
 **Cause:** The PDF is image-based (scanned), so `pdf-parse` extracts no text —
 there is nothing to send to the AI model.
-**Fix:** Use a text-based PDF, or choose **Paste text**. The check is in
+**Fix:** Take screenshots of its pages and choose **Add photos**, use a text-based PDF, or choose
+**Paste text**. The check is in
 `backend/src/lib/uploads.js`, before the model is called.
 
 ### A file can't be added
@@ -29,6 +30,9 @@ Nothing is changed when a file is refused. The checks are in `backend/src/lib/up
 |---|---|
 | `This PDF couldn't be read.` (400) | It is damaged, has a password, or is another kind of file, such as a renamed Word document. Save it as a PDF again, or paste the text. |
 | `This file is too big.` (413) | The limit is 20 MB. Split the file, or paste the part you need. |
+| `… isn't a PNG, JPEG or WebP image, or it is damaged.` (400) | Shown to callers of the API. The app converts photos to JPEG before it sends them. |
+| `Add up to 8 photos at a time.` (400) | Add the rest to the course afterwards, with **Add files**. |
+| `These photos are too big together.` (413) | The limit is 12 MB. Add fewer at a time. |
 | `This text is too long.` (413) | The limit for pasted text is 1 MB. |
 | `This course is too big to add files to.` (413) | The course's own names and dates are over 1 MB. |
 
@@ -37,6 +41,15 @@ Nothing is changed when a file is refused. The checks are in `backend/src/lib/up
 **Cause:** `pdf-parse` reads all the memory behind a Node `Buffer`, and Node keeps small
 Buffers together in shared memory.
 **Fix:** Give it a plain `Uint8Array`, as `readPdf` in `backend/src/lib/uploads.js` does.
+
+### A photo can't be added or read
+| Message | Cause and fix |
+|---|---|
+| `… couldn't be converted. Export it as a JPEG and add that instead.` | The HEIC file is damaged, or a kind the converter doesn't know. |
+| `… couldn't be opened. Add a JPEG, PNG, WebP or HEIC photo.` | It isn't an image, or it is damaged. |
+| `… can't read images. …` | The chosen model only reads text. Choose another in Settings. |
+| `StudyOS couldn't confirm that this model can read images. …` | The model didn't read back the number StudyOS added as a check (`services/imageCheck.js`). Try another model. |
+| `None of these photos could be read. …` | Take sharper ones, in good light and from straight above. |
 
 ### A date from a file is offered for the wrong assessment
 **Symptom:** The review offers the day of a quiz for the final, or lists "Quiz 4" beside another
@@ -101,6 +114,7 @@ and shown to the user. The wording lives in `services/providers/http.js`.
 
 | Message | Cause and fix |
 |---|---|
+| `Choose an AI provider in Settings.` | None has been chosen yet. |
 | `… rejected the API key` | Wrong or expired key. Enter a new one in Settings. |
 | `Can't reach …` | The local server isn't running, or the URL is wrong. In Docker, use `host.docker.internal` instead of `localhost`. |
 | `… rate limit or quota was reached` | Too many requests, or the account has no credit. The message includes the provider's reason when it gives one. |
@@ -154,8 +168,7 @@ this copy of StudyOS knows, for example after switching back to an older checkou
 
 ### `No such built-in module: node:sqlite`
 **Symptom:** The backend or its tests fail to load `node:sqlite`.
-**Cause:** StudyOS needs Node 24 or newer. The desktop app's Electron 31 is
-older too, so desktop builds fail the same way until Electron is upgraded.
+**Cause:** StudyOS needs Node 24 or newer.
 **Fix:** Install Node 24+ (`node -v`), or use Docker.
 
 ### The plan starts on the wrong day

@@ -21,6 +21,11 @@ function toProviderError(config, err) {
   return err;
 }
 
+function toParts({ content, images = [] }) {
+  const photos = images.map(({ mimeType, data }) => ({ inlineData: { mimeType, data } }));
+  return [...photos, { text: content }];
+}
+
 async function generate({ config, system, messages }) {
   const model = new GoogleGenerativeAI(config.apiKey).getGenerativeModel({
     model: config.model,
@@ -28,8 +33,8 @@ async function generate({ config, system, messages }) {
   });
   const history = messages
     .slice(0, -1)
-    .map(({ role, content }) => ({ role, parts: [{ text: content }] }));
-  const lastMessage = messages[messages.length - 1].content;
+    .map((message) => ({ role: message.role, parts: toParts(message) }));
+  const lastMessage = toParts(messages[messages.length - 1]);
 
   try {
     const { response } = await model.startChat({ history }).sendMessage(lastMessage);

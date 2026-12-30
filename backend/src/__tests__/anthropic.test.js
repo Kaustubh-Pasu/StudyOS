@@ -1,12 +1,13 @@
 const mockStream = jest.fn();
 const mockList = jest.fn();
+const mockRetrieve = jest.fn();
 
 // Replaces the client but keeps the SDK's real error classes.
 jest.mock('@anthropic-ai/sdk', () => {
   const actual = jest.requireActual('@anthropic-ai/sdk');
   const Client = jest.fn(() => ({
     messages: { stream: mockStream },
-    models: { list: mockList },
+    models: { list: mockList, retrieve: mockRetrieve },
   }));
   return Object.assign(Client, {
     APIError: actual.APIError,
@@ -15,7 +16,7 @@ jest.mock('@anthropic-ai/sdk', () => {
 });
 
 const Anthropic = require('@anthropic-ai/sdk');
-const { generate, listModels } = require('../services/providers/anthropic');
+const { generate, listModels, readsImages } = require('../services/providers/anthropic');
 
 const config = {
   id: 'anthropic',
@@ -25,6 +26,7 @@ const config = {
   model: 'some-model',
 };
 const messages = [{ role: 'user', content: 'Hello' }];
+const png = (data) => ({ mimeType: 'image/png', width: 10, height: 10, data });
 const run = (overrides = {}) =>
   generate({ config, system: 'Be brief', messages, json: true, ...overrides });
 
@@ -94,6 +96,32 @@ describe('generate', () => {
   ])('explains stop reason %s', async (stopReason, message) => {
     respondWith({ stop_reason: stopReason });
     await expect(run()).rejects.toMatchObject({ status: 502, message });
+  });
+});
+
+it('sends images in order, before the text', async () => {
+  await run({ messages: [{ role: 'user', content: 'Read', images: [png('AAA'), png('BBB')] }] });
+  const image = (data) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data } });
+  expect(mockStream.mock.calls[0][0].messages).toEqual([
+    { role: 'user', content: [image('AAA'), image('BBB'), { type: 'text', text: 'Read' }] },
+  ]);
+});
+
+describe('readsImages', () => {
+  it.each([
+    [{ capabilities: { image_input: { supported: true } } }, true],
+    [{ capabilities: { image_input: { supported: false } } }, false],
+    [{ capabilities: null }, undefined],
+    [{}, undefined],
+  ])('reads %j as %s', async (model, expected) => {
+    mockRetrieve.mockResolvedValue(model);
+    expect(await readsImages({ config })).toBe(expected);
+    expect(mockRetrieve).toHaveBeenCalledWith('some-model');
+  });
+
+  it('explains a rejected key', async () => {
+    mockRetrieve.mockRejectedValue(apiError(401, 'invalid x-api-key'));
+    await expect(readsImages({ config })).rejects.toThrow(/rejected the API key/);
   });
 });
 

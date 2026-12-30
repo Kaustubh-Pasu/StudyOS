@@ -28,6 +28,7 @@ const config = {
   model: 'some-model',
 };
 const messages = [{ role: 'user', content: 'Hello' }];
+const png = (data) => ({ mimeType: 'image/png', width: 10, height: 10, data });
 const run = (overrides = {}) =>
   generate({ config, system: '', messages, json: true, ...overrides });
 
@@ -55,7 +56,7 @@ describe('generate', () => {
     expect(GoogleGenerativeAI).toHaveBeenCalledWith('secret-key');
     expect(mockGetGenerativeModel).toHaveBeenCalledWith({ model: 'some-model' });
     expect(mockStartChat).toHaveBeenCalledWith({ history: [] });
-    expect(mockSendMessage).toHaveBeenCalledWith('Hello');
+    expect(mockSendMessage).toHaveBeenCalledWith([{ text: 'Hello' }]);
   });
 
   it('passes earlier messages as history and the system prompt as an instruction', async () => {
@@ -73,7 +74,18 @@ describe('generate', () => {
         { role: 'model', parts: [{ text: 'Hi' }] },
       ],
     });
-    expect(mockSendMessage).toHaveBeenCalledWith('Bye');
+    expect(mockSendMessage).toHaveBeenCalledWith([{ text: 'Bye' }]);
+  });
+
+  it('sends images in order, before the text', async () => {
+    await run({
+      messages: [{ role: 'user', content: 'Read', images: [png('AAA'), png('BBB')] }],
+    });
+    expect(mockSendMessage).toHaveBeenCalledWith([
+      { inlineData: { mimeType: 'image/png', data: 'AAA' } },
+      { inlineData: { mimeType: 'image/png', data: 'BBB' } },
+      { text: 'Read' },
+    ]);
   });
 
   it('rejects a cut-off answer', async () => {

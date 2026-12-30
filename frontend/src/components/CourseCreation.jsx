@@ -1,9 +1,41 @@
 import { useState } from 'react';
 import { requestJSON } from '../lib/api';
-import { NO_DOCUMENT, addDocument, documentProblem } from '../lib/documents';
+import { NO_DOCUMENT, addDocument, describeDocument, documentProblem } from '../lib/documents';
+import { loadSample } from '../lib/sampleData';
 import DocumentInput from './DocumentInput';
+import WizardSteps from './WizardSteps';
 
-export default function CourseCreation({ onSuccess }) {
+// For someone who wants to look around first.
+function SampleOffer({ disabled, onLoaded, onError }) {
+  const [loading, setLoading] = useState(false);
+
+  async function handleClick() {
+    setLoading(true);
+    onError(null);
+    try {
+      await loadSample();
+      onLoaded();
+    } catch (err) {
+      onError(err.message);
+      setLoading(false);
+    }
+  }
+
+  return (
+    <aside className="sample-offer">
+      <div>
+        <h2>Just looking around?</h2>
+        <p>Open a made-up semester with four courses. No syllabus or AI key needed.</p>
+      </div>
+      <button type="button" className="btn-secondary" disabled={disabled || loading} onClick={handleClick}>
+        {loading ? 'Loading…' : 'Explore a sample'}
+      </button>
+    </aside>
+  );
+}
+
+// `onSampleLoaded` is only given when there are no courses yet.
+export default function CourseCreation({ onSuccess, onSampleLoaded }) {
   const [courseName, setCourseName] = useState('');
   const [document, setDocument] = useState(NO_DOCUMENT);
   const [loading, setLoading] = useState(false);
@@ -31,8 +63,11 @@ export default function CourseCreation({ onSuccess }) {
 
   return (
     <div className="screen screen--narrow">
+      <WizardSteps current={1} />
       <h1>Add a Course</h1>
-      <p className="subtitle">Upload a syllabus and we&rsquo;ll extract its modules and topics.</p>
+      <p className="subtitle">
+        Give StudyOS the syllabus. It finds the topics and exam dates, and you check them next.
+      </p>
       <form onSubmit={handleSubmit}>
         <label>
           Course name
@@ -40,7 +75,7 @@ export default function CourseCreation({ onSuccess }) {
             type="text"
             value={courseName}
             onChange={(e) => setCourseName(e.target.value)}
-            placeholder="e.g. COMP 3310 — Operating Systems"
+            placeholder="e.g. CS 2114: Data Structures"
           />
         </label>
 
@@ -53,10 +88,22 @@ export default function CourseCreation({ onSuccess }) {
 
         {error && <p className="error" role="alert">{error}</p>}
 
-        <button type="submit" className="btn-primary" disabled={loading}>
+        {loading && (
+          <div className="reading" role="status">
+            <span className="reading__page" aria-hidden="true" />
+            <p>
+              Reading {describeDocument(document)}… This can take a minute, or longer with a local
+              model.
+            </p>
+          </div>
+        )}
+        <button type="submit" className="btn-primary btn-primary--large" disabled={loading}>
           {loading ? 'Parsing syllabus…' : 'Parse Syllabus'}
         </button>
       </form>
+      {onSampleLoaded && (
+        <SampleOffer disabled={loading} onLoaded={onSampleLoaded} onError={setError} />
+      )}
     </div>
   );
 }
