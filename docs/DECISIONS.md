@@ -86,8 +86,7 @@ hours gets a day to itself, the one case where a day exceeds the limit.
 One editor is used for the first review and for later corrections. Nothing is stored until
 Save, which sends the whole outline to `PUT /courses/:id/outline`; the edit and the new plan
 are one transaction. Removed topics and dates must be listed, and a save made from an old
-version is refused, so an old tab or a faulty request can't delete finished work. The design
-is in `docs/superpowers/specs/2026-12-13-phase-4-files-and-editing-design.md`.
+version is refused, so an old tab or a faulty request can't delete finished work.
 
 **A file only suggests changes.**
 A file added to a course is read together with the editor's draft, and the student chooses what
@@ -125,8 +124,7 @@ The export is one versioned JSON file without AI settings or API keys. An import
 either replaces everything, restoring the plan as exported, or adds chosen courses
 and replans from today without touching existing courses, finished work or hours.
 Files are checked in full, then written in one transaction. There is no undo;
-exporting first is the way back. The design is in
-`docs/superpowers/specs/2026-12-12-own-your-data-design.md`.
+exporting first is the way back.
 
 **"Today" is the browser's date.**
 The browser sends its local date as `today`; a malformed one is a 400 and a missing
@@ -227,7 +225,7 @@ Docker already runs StudyOS locally on every system, so it was removed instead o
   engine gives consistent, explainable plans, costs nothing to re-run on every
   edit, and can be covered by fast unit tests. LLM-authored schedules would be
   non-reproducible and slow.
-- **Streaks and recall cards, although `docs/MARKET.md` advises against both** — it says to leave
+- **Streaks and recall cards, although our market research advised against both** — it says to leave
   flashcards to Anki and Quizlet, not to add streaks, because they "don't track understanding",
   and to follow comprehension instead. The advice about competing still holds: StudyOS isn't a
   flashcard app, has no shared decks and imports none. Recall is here because the plan already knows

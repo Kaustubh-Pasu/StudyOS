@@ -26,3 +26,9 @@ Thumbs.db
 
 # ── Claude Code ──────────────────────────────────────────────
 .claude/
+
+# ── Internal planning docs (kept locally, not published) ─────
+docs/superpowers/
+docs/PLAN.md
+docs/MARKET.md
+dev-flow.md
